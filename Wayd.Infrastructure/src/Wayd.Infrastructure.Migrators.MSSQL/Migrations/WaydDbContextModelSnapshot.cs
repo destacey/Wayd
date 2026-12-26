@@ -17,7 +17,7 @@ partial class WaydDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261226160634_Rename-BusinessOrganizationLevelLabels-To-Types";
+    public override string LastMigrationId => "20261226181052_Add-AccessElevations";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -3912,6 +3912,40 @@ partial class WaydDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("CK_BootstrapTokens_SingleRow", "[Id] = 1");
                     });
+            });
+
+        modelBuilder.Entity("Wayd.Infrastructure.Identity.AccessElevation", b =>
+            {
+                b.Property<string>("UserId")
+                    .HasMaxLength(450)
+                    .HasColumnType("nvarchar(450)");
+
+                b.PrimitiveCollection<string>("Areas")
+                    .IsRequired()
+                    .HasMaxLength(256)
+                    .HasColumnType("nvarchar(256)");
+
+                b.Property<DateTime>("EndsAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(512)
+                    .HasColumnType("nvarchar(512)");
+
+                b.Property<DateTime>("StartedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<byte[]>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.HasKey("UserId");
+
+                b.HasIndex("EndsAt");
+
+                b.ToTable("AccessElevations", "Identity");
             });
 
         modelBuilder.Entity("Wayd.Infrastructure.Identity.ApplicationRole", b =>
@@ -11542,6 +11576,15 @@ partial class WaydDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("Wayd.DemandManagement.Domain.Models.Scoring.IntakeRequestScore", null)
                     .WithMany("Ratings")
                     .HasForeignKey("ScoreId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Wayd.Infrastructure.Identity.AccessElevation", b =>
+            {
+                b.HasOne("Wayd.Infrastructure.Identity.ApplicationUser", null)
+                    .WithOne()
+                    .HasForeignKey("Wayd.Infrastructure.Identity.AccessElevation", "UserId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

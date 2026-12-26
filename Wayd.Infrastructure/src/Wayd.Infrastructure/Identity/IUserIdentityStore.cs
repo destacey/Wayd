@@ -78,6 +78,18 @@ public interface IUserIdentityStore : IScopedService
     Task ExecuteInTransaction(Func<CancellationToken, Task> action, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Ends the elevation the user has on, if any, and records it. Call it inside <see cref="ExecuteInTransaction"/>
+    /// with the change that takes the account away.
+    /// </summary>
+    Task EndElevation(ApplicationUser user, EventActor actor, Instant now, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Ends the user's elevation if it covers an area their roles no longer grant, and records it. Call it inside
+    /// <see cref="ExecuteInTransaction"/>, once the role change is saved.
+    /// </summary>
+    Task EndUngrantedElevation(ApplicationUser user, EventActor actor, Instant now, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Takes the first-run setup lock, held until the open transaction ends, so only one caller on any instance
     /// decides at a time whether setup is still open. Must be called inside <see cref="ExecuteInTransaction"/>.
     /// </summary>

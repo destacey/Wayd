@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Wayd.Common.Application.Identity.Elevation;
 using Wayd.Common.Domain.Employees;
 using Wayd.Infrastructure.Auth.Bootstrap;
 using Wayd.Infrastructure.Persistence.Extensions;
@@ -170,6 +171,36 @@ public class UserRefreshTokenConfig : IEntityTypeConfiguration<UserRefreshToken>
         // A Client ID Metadata Document URL; 2048 matches what browsers and proxies reliably carry.
         builder.Property(t => t.ClientId).HasMaxLength(2048);
         builder.Property(t => t.Scope).HasConversion<string>().HasMaxLength(16);
+    }
+}
+
+/// <summary>Maps <see cref="AccessElevation"/>: at most one row per user, keyed by the user.</summary>
+public class AccessElevationConfig : IEntityTypeConfiguration<AccessElevation>
+{
+    /// <inheritdoc />
+    public void Configure(EntityTypeBuilder<AccessElevation> builder)
+    {
+        builder.ToTable("AccessElevations", SchemaNames.Identity);
+
+        builder.HasKey(e => e.UserId);
+        builder.Property(e => e.UserId).HasMaxLength(450);
+
+        builder.PrimitiveCollection(e => e.Areas)
+            .HasMaxLength(256)
+            .IsRequired()
+            .ElementType(e => e.HasConversion<string>());
+
+        builder.Property(e => e.Reason).HasMaxLength(StartElevationCommand.MaxReasonLength).IsRequired();
+        builder.Property(e => e.StartedAt).IsRequired();
+        builder.Property(e => e.EndsAt).IsRequired();
+        builder.Property(e => e.Version).IsRowVersion();
+
+        builder.HasIndex(e => e.EndsAt);
+
+        builder.HasOne<ApplicationUser>()
+            .WithOne()
+            .HasForeignKey<AccessElevation>(e => e.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }
 

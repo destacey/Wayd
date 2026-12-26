@@ -229,6 +229,7 @@ Most of the app authorizes on the permission claim alone: `[MustHavePermission(a
 - **Time away**: the employee, their manager chain, or `Permissions.EmployeeTimeAway.Administer`; the handler's check is the whole gate. The `reason` never leaves through an event, a capacity DTO or a log line.
 - **Sprint lifecycle**: `Permissions.Iterations.Update` plus membership of the sprint's team, checked in the handler.
 - **Poker sessions, story maps, roadmaps, intake requests**: each record decides, through its own actor and reader.
+- **Elevation**: the `Administer` permissions on those four and on time away (`ApplicationPermission.ElevationArea`) apply only while their holder has turned on admin access, and never to a token. `GetPermissionsAsync` applies it, so handlers do not; a rule about what roles grant reads the role claims instead.
 
 ### Feature Flags
 

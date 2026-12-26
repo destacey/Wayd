@@ -56,13 +56,13 @@ public sealed class IntakeRequestOutcomeImportDefinitionTests
             isFinalChunk: true, TestContext.Current.CancellationToken);
 
     [Fact]
-    public void Definition_IsGatedOnAdministeringDemandManagement()
+    public void Definition_IsGatedOnSettingDemandManagementUp()
     {
         // Arrange & Act
         var permission = (_definition.PermissionAction, _definition.PermissionResource);
 
         // Assert
-        permission.Should().Be(("Administer", "IntakeRequests"));
+        permission.Should().Be(("Manage", "DemandManagement"));
         _definition.Passes.Select(p => p.Name).Should().Equal("RecordIntakeRequestOutcomes");
     }
 

@@ -68,7 +68,7 @@ The people who work a desk are its **members**, each in one of two roles:
 
 Being named on a desk is all it takes: no permission is needed beside it, and working one desk gives you nothing on another. Someone whose employee record becomes inactive stops being a member of every desk.
 
-No desk is set up on install: the Demand Management Admin creates the desks the company will staff, with their first members, and a company that runs no review desk has none. A requester always chooses the desk their request goes to, by the desk's description of what kind of ask it takes rather than by the name of the group behind it.
+No desk is set up on install: someone with the **Manage Demand Management Setup** [permission](#permissions) creates the desks the company will staff, with their first members, and a company that runs no review desk has none. A requester always chooses the desk their request goes to, by the desk's description of what kind of ask it takes rather than by the name of the group behind it.
 
 ### Statuses and the review workflow
 
@@ -97,7 +97,7 @@ A company shapes its own review — a single triage, staged assessment, a review
 
 A **channel** records where a request came from: business stakeholder, customer feedback, support, and so on. A channel is not the desk, so a request raised by support can be reviewed on any desk.
 
-- **One company list.** The Demand Management Admin keeps the list in [Settings → Demand Management → Channels](#managing-channels). Every desk draws from it, so requests can be compared by channel across desks.
+- **One company list.** Whoever has **Manage Demand Management Setup** keeps the list in [Settings → Demand Management → Channels](#managing-channels). Every desk draws from it, so requests can be compared by channel across desks.
 - **Each desk offers the channels that apply to it.** A new desk offers every channel, including ones added later, until a Desk Admin chooses its channels in the desk's [Settings](#running-a-desk). A channel added to the list later is not offered by a desk that chose its own.
 - **A desk can offer none.** Its submit form then does not ask where a request came from, and its requests have no channel, shown as **Not recorded**.
 - **A request keeps its channel.** Moving it to another desk never changes or clears its channel, even when the new desk does not offer it, because it records where the ask came from. An agent can change it to one the new desk offers. A request also keeps a channel after the channel is archived.
@@ -357,7 +357,7 @@ A desk nobody works is flagged **No members** wherever desks are listed, and its
 
 #### Setting up a desk
 
-The Demand Management Admin creates a desk from **Create Desk** on the **Desks** page, giving it:
+Someone with **Manage Demand Management Setup** creates a desk from **Create Desk** on the **Desks** page, giving it:
 
 - A **name**, which is what its members and administrators call it
 - **What to bring here**, the description requesters choose by. Describe the kind of ask it takes rather than the group behind it
@@ -365,6 +365,8 @@ The Demand Management Admin creates a desk from **Create Desk** on the **Desks**
 - Whether **requesters can choose it**, and whether it is **open to new requests**
 - On a private desk, whether **requesters may add participants**
 - Its **Desk Admins** and **Agents**. Someone holds one role on a desk, and a desk with no members has nobody to look at what arrives
+
+Creating a desk gives you no role on it. Name at least one Desk Admin, or only the Demand Management Admin can change it afterwards.
 
 #### Running a desk
 
@@ -474,7 +476,7 @@ A desk with requests on it cannot be deleted, because every request is always on
 
 ### Managing channels
 
-The Demand Management Admin keeps the company's list of channels in **Settings → Demand Management → Channels**:
+Someone with **Manage Demand Management Setup** keeps the company's list of channels in **Settings → Demand Management → Channels**:
 
 - **Add Channel** adds one to the end of the list. Desks offering every channel offer it at once; desks that chose their channels offer it once a Desk Admin ticks it.
 - **Edit** renames a channel or changes its description. Every request from it shows the new name.
@@ -485,7 +487,7 @@ Every change is recorded in the activity log.
 
 ### Managing tag categories
 
-The Demand Management Admin keeps the [tag](#tags) categories in **Settings → Demand Management → Request Tags**:
+Someone with **Manage Demand Management Setup** keeps the [tag](#tags) categories in **Settings → Demand Management → Request Tags**:
 
 - **Add Category** with a name, a description, and whether a request can carry several of its tags. That last choice cannot be changed later.
 - **Open a category** to add, rename, deactivate or delete its tags. Each tag shows how many requests carry it, counting only requests you can see.
@@ -493,7 +495,7 @@ The Demand Management Admin keeps the [tag](#tags) categories in **Settings → 
 - **Deactivate** a category or a tag to stop it being applied; requests that carry it keep it. **Activate** puts it back.
 - **Delete** removes a category or a tag that no request carries. Once a request has it, deactivate it instead.
 
-The **Free tags** section of the same page lists the free tags agents have added, with how many requests carry each:
+The **Free tags** section of the same page lists the free tags agents have added, with how many requests carry each. It lists only tags on requests you can see and counts only those requests, but a change reaches every desk, private ones included. To see them all, turn on [admin access](../settings/permissions.mdx#admin-access) for Demand Management, if your role allows it.
 
 - **Edit** changes a free tag's name or description. Names are unique among free tags, ignoring case.
 - **Merge into…** moves every request carrying a free tag, on every desk, to another tag and deletes the free tag — into another free tag to fold near-duplicates together, or into a tag in a category to promote it: add the tag to its category first, then merge into it.
@@ -529,12 +531,13 @@ Request numbers run across the whole company, so a gap in the numbers you see ca
 
 ## Permissions
 
-Most of what happens to a request is decided by [desk roles](#intake-desks), not permissions, so Demand Management has only two:
+Most of what happens to a request is decided by [desk roles](#intake-desks), not permissions, so Demand Management has only three:
 
 | Permission | What it allows |
 |---|---|
 | View Intake Requests | Browse other people's requests, within the desk visibility above |
-| Administer Demand Management | The Demand Management Admin: create and delete desks, change a desk's visibility, name Desk Admins, manage channels and tag categories, and act as Desk Admin on every desk |
+| Manage Demand Management Setup | Create desks, manage channels and request tags, and [import requests](./bulk-import.mdx) |
+| Administer Demand Management | The Demand Management Admin: delete desks, change a desk's visibility, name Desk Admins, and act as Desk Admin on every desk. It applies only while the person's [admin access](../settings/permissions.mdx#admin-access) is on |
 
 Submitting a request, and reading, editing (while it is proposed), withdrawing and replying to your own, need no permission. See [Demand Management: desk roles](../settings/permissions.mdx#demand-management-desk-roles).
 

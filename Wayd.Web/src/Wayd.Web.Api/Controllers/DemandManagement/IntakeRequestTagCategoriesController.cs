@@ -43,7 +43,7 @@ public class IntakeRequestTagCategoriesController(IDispatcher dispatcher) : Cont
 
     [HttpPost]
     [McpTool("IntakeRequestTagCategories_Create", "Create intake request tag category", Destructive = false)]
-    [MustHavePermission(ApplicationAction.Administer, ApplicationResource.IntakeRequests)]
+    [MustHavePermission(ApplicationAction.Manage, ApplicationResource.DemandManagement)]
     [EndpointSummary("Add an intake request tag category to the end of the list.")]
     [EndpointDescription("The category starts with no tags. `allowsMany` cannot be changed afterwards.")]
     [ApiConventionMethod(typeof(WaydApiConventions), nameof(WaydApiConventions.CreateReturn201Guid))]
@@ -58,7 +58,7 @@ public class IntakeRequestTagCategoriesController(IDispatcher dispatcher) : Cont
 
     [HttpPut("{id}")]
     [McpTool("IntakeRequestTagCategories_Update", "Update intake request tag category")]
-    [MustHavePermission(ApplicationAction.Administer, ApplicationResource.IntakeRequests)]
+    [MustHavePermission(ApplicationAction.Manage, ApplicationResource.DemandManagement)]
     [EndpointSummary("Rename an intake request tag category or change its description.")]
     [EndpointDescription("Refused on a system category.")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -75,7 +75,7 @@ public class IntakeRequestTagCategoriesController(IDispatcher dispatcher) : Cont
 
     [HttpPut("{id}/active")]
     [McpTool("IntakeRequestTagCategories_SetActive", "Activate or deactivate intake request tag category")]
-    [MustHavePermission(ApplicationAction.Administer, ApplicationResource.IntakeRequests)]
+    [MustHavePermission(ApplicationAction.Manage, ApplicationResource.DemandManagement)]
     [EndpointSummary("Take an intake request tag category out of use, or put it back.")]
     [EndpointDescription("Nothing new can be tagged in an inactive category; requests already tagged keep their tags and can still have them removed.")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -86,7 +86,7 @@ public class IntakeRequestTagCategoriesController(IDispatcher dispatcher) : Cont
 
     [HttpPut("order")]
     [McpTool("IntakeRequestTagCategories_Reorder", "Reorder intake request tag categories")]
-    [MustHavePermission(ApplicationAction.Administer, ApplicationResource.IntakeRequests)]
+    [MustHavePermission(ApplicationAction.Manage, ApplicationResource.DemandManagement)]
     [EndpointSummary("Put the intake request tag categories in the order they are presented.")]
     [EndpointDescription("The list must name every category, inactive ones included, exactly once; a partial list is refused.")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -97,7 +97,7 @@ public class IntakeRequestTagCategoriesController(IDispatcher dispatcher) : Cont
 
     [HttpDelete("{id}")]
     [McpTool("IntakeRequestTagCategories_Delete", "Delete intake request tag category")]
-    [MustHavePermission(ApplicationAction.Administer, ApplicationResource.IntakeRequests)]
+    [MustHavePermission(ApplicationAction.Manage, ApplicationResource.DemandManagement)]
     [EndpointSummary("Delete an intake request tag category and its tags.")]
     [EndpointDescription("Refused on a system category, and while any request is tagged in it; deactivate it instead.")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -108,7 +108,7 @@ public class IntakeRequestTagCategoriesController(IDispatcher dispatcher) : Cont
 
     [HttpPost("{id}/tags")]
     [McpTool("IntakeRequestTagCategories_AddTag", "Add intake request tag", Destructive = false)]
-    [MustHavePermission(ApplicationAction.Administer, ApplicationResource.IntakeRequests)]
+    [MustHavePermission(ApplicationAction.Manage, ApplicationResource.DemandManagement)]
     [EndpointSummary("Add a tag to an intake request tag category.")]
     [EndpointDescription("Tag names are unique within their category. Refused on a system category.")]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -126,7 +126,7 @@ public class IntakeRequestTagCategoriesController(IDispatcher dispatcher) : Cont
 
     [HttpPut("{id}/tags/{tagId}")]
     [McpTool("IntakeRequestTagCategories_UpdateTag", "Update intake request tag")]
-    [MustHavePermission(ApplicationAction.Administer, ApplicationResource.IntakeRequests)]
+    [MustHavePermission(ApplicationAction.Manage, ApplicationResource.DemandManagement)]
     [EndpointSummary("Rename a tag or change its description.")]
     [EndpointDescription("Every request carrying the tag reads the new name. Refused on a system category.")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -138,7 +138,7 @@ public class IntakeRequestTagCategoriesController(IDispatcher dispatcher) : Cont
 
     [HttpPut("{id}/tags/{tagId}/active")]
     [McpTool("IntakeRequestTagCategories_SetTagActive", "Activate or deactivate intake request tag")]
-    [MustHavePermission(ApplicationAction.Administer, ApplicationResource.IntakeRequests)]
+    [MustHavePermission(ApplicationAction.Manage, ApplicationResource.DemandManagement)]
     [EndpointSummary("Take a tag out of use, or put it back.")]
     [EndpointDescription("An inactive tag cannot be applied; requests already carrying it keep it and can still have it removed. Refused on a system category.")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -149,7 +149,7 @@ public class IntakeRequestTagCategoriesController(IDispatcher dispatcher) : Cont
 
     [HttpDelete("{id}/tags/{tagId}")]
     [McpTool("IntakeRequestTagCategories_DeleteTag", "Delete intake request tag")]
-    [MustHavePermission(ApplicationAction.Administer, ApplicationResource.IntakeRequests)]
+    [MustHavePermission(ApplicationAction.Manage, ApplicationResource.DemandManagement)]
     [EndpointSummary("Delete a tag.")]
     [EndpointDescription("Refused on a system category, and while any request carries the tag; deactivate it instead.")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

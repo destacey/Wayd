@@ -34,7 +34,7 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Api.DemandManagement.IntakeReques
         {
         }
         /// <summary>
-        /// Needs an agent on the request&apos;s desk; anyone else gets 404, as for a project Demand Management has no copy of. Ordered by name, with each deliverable&apos;s status category and meaning (`statusAlias`), descoped ones included. Read from Demand Management&apos;s copy, so a deliverable added moments ago may not be listed yet.
+        /// Needs an agent on the request&apos;s desk, or `Permissions.DemandManagement.Manage`; anyone else gets 404, as for a project Demand Management has no copy of. Ordered by name, with each deliverable&apos;s status category and meaning (`statusAlias`), descoped ones included. Read from Demand Management&apos;s copy, so a deliverable added moments ago may not be listed yet.
         /// </summary>
         /// <returns>A List&lt;global::Wayd.Tools.DataGeneration.Cli.Client.Models.IntakeRequestProjectDeliverableDto&gt;</returns>
         /// <param name="cancellationToken">Cancellation token to use when cancelling requests</param>
@@ -58,7 +58,7 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Api.DemandManagement.IntakeReques
             return collectionResult?.AsList();
         }
         /// <summary>
-        /// Needs an agent on the request&apos;s desk; anyone else gets 404, as for a project Demand Management has no copy of. Ordered by name, with each deliverable&apos;s status category and meaning (`statusAlias`), descoped ones included. Read from Demand Management&apos;s copy, so a deliverable added moments ago may not be listed yet.
+        /// Needs an agent on the request&apos;s desk, or `Permissions.DemandManagement.Manage`; anyone else gets 404, as for a project Demand Management has no copy of. Ordered by name, with each deliverable&apos;s status category and meaning (`statusAlias`), descoped ones included. Read from Demand Management&apos;s copy, so a deliverable added moments ago may not be listed yet.
         /// </summary>
         /// <returns>A <see cref="RequestInformation"/></returns>
         /// <param name="requestConfiguration">Configuration for the request such as headers, query parameters, and middleware options.</param>

@@ -29,8 +29,8 @@ namespace Wayd.DemandManagement.Application.IntakeRequests.Imports;
 /// never another row, so no row waits on another.
 /// </para>
 /// <para>
-/// Gated on administering Demand Management rather than an import permission: who may act on a request is
-/// decided by desk role, and the only role spanning every desk is the Demand Management Admin.
+/// Gated on setting Demand Management up rather than an import permission or a desk role, since a file can name
+/// any desk. An import adds requests and shows none, so it needs no elevation.
 /// </para>
 /// </remarks>
 public sealed class IntakeRequestImportDefinition(
@@ -51,8 +51,8 @@ public sealed class IntakeRequestImportDefinition(
 
     public override string Key => ImportKey;
     public override string DisplayName => "Intake Requests";
-    public override string PermissionAction => ApplicationAction.Administer;
-    public override string PermissionResource => ApplicationResource.IntakeRequests;
+    public override string PermissionAction => ApplicationAction.Manage;
+    public override string PermissionResource => ApplicationResource.DemandManagement;
 
     public override int MaxRows => 10_000;
 

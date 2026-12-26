@@ -4,6 +4,79 @@
  * Wayd API
  * OpenAPI spec version: v1
  */
+export type ElevationArea = typeof ElevationArea[keyof typeof ElevationArea];
+
+
+export const ElevationArea = {
+  Roadmaps: 'Roadmaps',
+  StoryMaps: 'StoryMaps',
+  PlanningPoker: 'PlanningPoker',
+  DemandManagement: 'DemandManagement',
+  TimeAway: 'TimeAway',
+} as const;
+
+/**
+ * An area that can be elevated.
+ */
+export interface ElevationAreaDto {
+  /** The area. */
+  code: ElevationArea;
+  /** The area's display name. */
+  name: string;
+  /**
+     * What elevating the area shows.
+     * @nullable
+     */
+  description?: string | null;
+  /** The permission that takes effect while the area is elevated. */
+  permission: string;
+}
+
+export type ElevationDuration = typeof ElevationDuration[keyof typeof ElevationDuration];
+
+
+export const ElevationDuration = {
+  OneHour: 'OneHour',
+  FourHours: 'FourHours',
+  EightHours: 'EightHours',
+} as const;
+
+/**
+ * A length of time an elevation can last.
+ */
+export interface ElevationDurationDto {
+  /** The duration. */
+  code: ElevationDuration;
+  /** The duration's display name. */
+  name: string;
+}
+
+/**
+ * An elevation in effect.
+ */
+export interface ActiveElevationDto {
+  /** The areas elevated, in order. */
+  areas: ElevationArea[];
+  /** Why the user needed the access. */
+  reason: string;
+  /** When it was turned on. */
+  startedAt: string & { readonly __brand: 'Instant' };
+  /** When it ends by itself. */
+  endsAt: string & { readonly __brand: 'Instant' };
+}
+
+/**
+ * What the current user can elevate, and what they have elevated now.
+ */
+export interface AccessElevationDto {
+  /** The areas the user's roles let them elevate, elevated ones included. Empty for most users. */
+  availableAreas: ElevationAreaDto[];
+  /** The durations an elevation can be started for. */
+  durations: ElevationDurationDto[];
+  /** The elevation in effect, or null when there is none. */
+  active?: ActiveElevationDto | null;
+}
+
 /**
  * Gives an inactive employee Wayd owns its access back.
  */
@@ -160,6 +233,17 @@ export interface AddChecklistItemRequest {
      * @maxLength 128
      */
   name: string;
+}
+
+/**
+ * Adds areas to the admin access the current user has on.
+ */
+export interface AddElevationAreasRequest {
+  /**
+     * The areas to add; at least one, each among the user's available areas.
+     * @minItems 1
+     */
+  areas: ElevationArea[];
 }
 
 /**
@@ -510,6 +594,7 @@ export interface ApplicationPermission {
   category: string;
   isRoot: boolean;
   isPrivileged: boolean;
+  elevationArea?: ElevationArea | null;
   name: string;
 }
 
@@ -3131,6 +3216,11 @@ export interface CreateIntakeDeskRequest {
   requesterMayAddParticipants: boolean;
   /** The employees named on the desk, each with their role. An employee holds one role on a desk. */
   members: IntakeDeskMemberRequest[];
+  /**
+     * The active estimation scale the desk's requests are estimated on. Omit it for a desk that does not estimate.
+     * @nullable
+     */
+  estimationScaleId?: string | null;
 }
 
 /**
@@ -19024,6 +19114,25 @@ export interface StartDeploymentRequest {
      * @nullable
      */
   startedAt?: string & { readonly __brand: 'Instant' } | null;
+}
+
+/**
+ * Turns on admin access for the current user.
+ */
+export interface StartElevationRequest {
+  /**
+     * The areas to elevate; at least one, each among the user's available areas.
+     * @minItems 1
+     */
+  areas: ElevationArea[];
+  /**
+     * Why the access is needed. Recorded in the user's activity.
+     * @minLength 1
+     * @maxLength 512
+     */
+  reason: string;
+  /** How long the access lasts. */
+  duration: ElevationDuration;
 }
 
 /**

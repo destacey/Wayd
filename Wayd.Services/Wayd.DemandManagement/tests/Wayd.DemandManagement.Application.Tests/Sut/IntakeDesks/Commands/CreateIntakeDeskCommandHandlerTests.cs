@@ -72,4 +72,34 @@ public sealed class CreateIntakeDeskCommandHandlerTests
         result.Error.Should().Be("Every member must be an active employee.");
         _scenario.DbContext.SaveChangesCallCount.Should().Be(0);
     }
+
+    [Fact]
+    public async Task Handle_WithAnEstimationScale_CreatesTheDeskOnItsCurrentVersion()
+    {
+        // Arrange
+        var scale = _scenario.EstimationScale();
+        _scenario.SignedInAs(_scenario.Employee());
+
+        // Act
+        var result = await CreateHandler().Handle(Command("IT") with { EstimationScaleId = scale.Id }, TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        _scenario.DbContext.IntakeDesks.Single().EstimationScaleVersionId.Should().Be(scale.CurrentVersion.Id);
+    }
+
+    [Fact]
+    public async Task Handle_WithAnUnknownEstimationScale_Fails()
+    {
+        // Arrange
+        _scenario.SignedInAs(_scenario.Employee());
+
+        // Act
+        var result = await CreateHandler().Handle(Command("IT") with { EstimationScaleId = Guid.NewGuid() }, TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Be("Estimation scale not found.");
+        _scenario.DbContext.SaveChangesCallCount.Should().Be(0);
+    }
 }

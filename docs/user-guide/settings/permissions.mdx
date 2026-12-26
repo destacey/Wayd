@@ -35,9 +35,45 @@ Some resources add specific actions — `Permissions.Projects.ManageProjectWorkI
 
 The server checks a user's permissions against their current roles on every request, so a role or permission change applies to what they can do straight away. That includes live updates: someone with a planning poker session or story map open stops receiving its changes as soon as they lose its `View` permission or their account is deactivated, or, for a private poker session or story map, as soon as it stops admitting them. The one exception is [`Permissions.RateLimits.Elevated`](#elevated-rate-limits), which by default takes up to five minutes. The menus and buttons the app shows are decided by the permissions carried in the user's sign-in token, so they catch up on the user's next token refresh.
 
+## Admin access
+
+Some records are private to the people on them, and some permissions open them all. Holding one of those permissions is not enough on its own: it applies only while its holder has **turned on admin access** for that area. Until then Wayd treats them as if they did not hold it, so private records stay out of their lists, searches and links, and they can manage only what they could without it.
+
+| Area | Permission | What it opens |
+|---|---|---|
+| **Roadmaps** | `Permissions.Roadmaps.Administer` | Every private roadmap, and managing any roadmap |
+| **Story Maps** | `Permissions.StoryMaps.Administer` | Every private story map, and managing any map |
+| **Planning Poker** | `Permissions.PokerSessions.Administer` | Every private session, and running any session |
+| **Demand Management** | `Permissions.IntakeRequests.Administer` | Requests on every desk, private desks and internal notes included, and acting as Desk Admin on any desk |
+| **Time Away** | `Permissions.EmployeeTimeAway.Administer` | Why anyone is away, and recording time away for anyone |
+
+This applies to every role that grants one of these permissions, the seeded **Admin** role included. Every other permission works all the time.
+
+To turn it on:
+
+1. Open your profile menu and choose **Turn On Admin Access**. It is shown only to people whose roles grant one of the permissions above. Opened from a page in one of the areas, that area starts selected
+2. Choose one or more **Areas**, or **All areas**. Only the areas your roles cover are offered
+3. Give a **Reason**
+4. Choose a **Duration**: 1, 4 or 8 hours
+5. Choose **Turn On**
+
+While it is on, every page shows **Admin access** in the header with the time left. Open it to see which areas are on, to **Add Areas**, or to **End Now**.
+
+- **It covers every browser you are signed in to.** Turning it on or ending it in one takes effect in the others; a page already open catches up within a minute, or when you return to it.
+- **It ends by itself** at the end of the time you chose, without signing you out. Pages reload what they show, a private record you had open closes with anything unsaved on it, and a private poker session or story map you had open stops updating.
+- **Adding an area does not extend it.** To have longer, end it and turn it on again.
+- **It never applies to a token.** A [personal access token](../../getting-started/mcp-server.mdx) or an application you connected, such as an AI agent, reads and changes only what you could without admin access, even while yours is on.
+- **An account change ends it.** Deactivating the user, or taking away the permission behind any area that is on, ends all of it. Undoing the change does not bring it back; it has to be turned on again.
+- **It is recorded.** Turning it on (with the areas, reason and duration), adding an area and its ending early appear in your user's **Activity**.
+- **An administrator still counts as one.** The rule that [Wayd keeps at least one administrator](#user-administration-and-privileged-permissions) looks at what roles grant, whether or not admin access is on.
+
+:::note[What this does and does not do]
+Admin access keeps private records out of an administrator's everyday view and records when they are opened up. It needs nobody else's approval, and it does not stop an administrator who means to look.
+:::
+
 ## Permission catalogue
 
-Every permission Wayd defines, as **Settings → Access → Roles** groups them. The seeded **Admin** role holds all of them; for everyone else, see [a baseline role for everyone](./index.mdx#a-baseline-role-for-everyone).
+Every permission Wayd defines, as **Settings → Access → Roles** groups them. The seeded **Admin** role holds all of them, though five apply only while [admin access](#admin-access) is on; for everyone else, see [a baseline role for everyone](./index.mdx#a-baseline-role-for-everyone).
 
 | Category | Resource | Permissions |
 |---|---|---|
@@ -61,6 +97,7 @@ Every permission Wayd defines, as **Settings → Access → Roles** groups them.
 | Integrations | `Connectors` | `View` |
 | Health | `HealthChecks` | `View`, `Create`, `Update` |
 | Demand Management | `IntakeRequests` | `View`, `Administer` (see [Demand Management: desk roles](#demand-management-desk-roles)) |
+| Demand Management | `DemandManagement` | `Manage` — create desks, keep channels and request tags, and import requests |
 | KPIs | `Kpis` | `Administer` (see [KPIs: who may change them](#kpis-who-may-change-them)) |
 | Organization | `EmployeeTimeAway` | `Administer` (see [Time away](#time-away-the-person-and-their-managers)) |
 | Organization | `Teams` | `View`, `Create`, `Update`, `Administer`, `ManageTeamMemberships`, `Delete`, `Import` |
@@ -186,7 +223,7 @@ A private session admits its facilitators, the employees invited to it, and the 
 
 Live updates follow the same rule: changing a session's visibility or invites disconnects anyone it no longer admits. Someone who leaves an invited team keeps their open connection until they next open the session.
 
-The seeded **Admin** role includes `Administer`.
+The seeded **Admin** role includes `Administer`, which applies only while [admin access](#admin-access) is on.
 
 ## Story Maps: owners and editors
 
@@ -204,7 +241,7 @@ A team named as an editor brings in its current members and the members of its c
 
 Live updates follow the same rule: changing a map's visibility, owners or editors disconnects anyone it no longer admits. Someone who leaves an editor team keeps their open connection until they next open the map.
 
-The seeded **Admin** role includes `Administer`.
+The seeded **Admin** role includes `Administer`, which applies only while [admin access](#admin-access) is on.
 
 ## Roadmaps: owners
 
@@ -219,11 +256,11 @@ A [roadmap](../planning/roadmaps.mdx) is changed only by its owners, so Roadmaps
 
 An owner must keep themselves among the owners when editing a roadmap; an administrator need not be an owner at all. Being named on a roadmap never replaces the `View` permission. Every roadmap change needs an account linked to an employee, because owners are employees.
 
-The seeded **Admin** role includes `Administer`.
+The seeded **Admin** role includes `Administer`, which applies only while [admin access](#admin-access) is on.
 
 ## Demand Management: desk roles
 
-[Demand Management](../demand-management/index.mdx) works differently from the rest of Wayd: a permission says what you can do anywhere, a role on a desk says what you can do on that desk, and no action needs both. Most of what happens to a request is decided by desk roles, so Demand Management has only two permissions.
+[Demand Management](../demand-management/index.mdx) works differently from the rest of Wayd: a permission says what you can do anywhere, a role on a desk says what you can do on that desk, and no action needs both. Most of what happens to a request is decided by desk roles, so Demand Management has only three permissions.
 
 | Who | What they can do | How they get it |
 |---|---|---|
@@ -231,9 +268,10 @@ The seeded **Admin** role includes `Administer`.
 | `Permissions.IntakeRequests.View` | Browse other people's requests, as far as each desk's [visibility](../demand-management/index.mdx#who-can-see-a-request) allows | A role |
 | **Agent** on a desk | Act on that desk's requests: read them in full, edit, change their status, assign, move to another desk, manage participants, tag, estimate and score them, and keep internal notes | Named on the desk |
 | **Desk Admin** on a desk | Everything an agent does, plus run the desk — its details, settings, review workflow and agents — and delete its requests | Named on the desk by the Demand Management Admin |
-| `Permissions.IntakeRequests.Administer` (the Demand Management Admin) | Create and delete desks, change a desk's visibility, name Desk Admins, manage channels and request tags, and act as Desk Admin on every desk | A role |
+| `Permissions.DemandManagement.Manage` | Create desks with their first members, manage channels and request tags, and [import requests](../demand-management/bulk-import.mdx). It opens no request and changes no desk that exists | A role |
+| `Permissions.IntakeRequests.Administer` (the Demand Management Admin) | Delete desks, change a desk's visibility, name Desk Admins, and act as Desk Admin on every desk, private ones included. Applies only while [admin access](#admin-access) is on | A role |
 
-Desk members are a list named on each desk, never derived from teams or departments, and someone whose employee record is inactive is a member of no desk. Working one desk gives you nothing on another: an agent reads the full detail of other desks' requests only where that desk's visibility allows it for everyone. The seeded **Admin** role holds both permissions.
+Desk members are a list named on each desk, never derived from teams or departments, and someone whose employee record is inactive is a member of no desk. Working one desk gives you nothing on another: an agent reads the full detail of other desks' requests only where that desk's visibility allows it for everyone. The seeded **Admin** role holds all three permissions.
 
 ## Allocations: team membership
 
@@ -278,7 +316,7 @@ Recording, changing and removing a person's [time away](../organizations/index.m
 
 - The person, for their own time away
 - Anyone the person reports up to: their manager, their manager's manager, and so on to the top
-- Anyone holding `Permissions.EmployeeTimeAway.Administer`
+- Anyone holding `Permissions.EmployeeTimeAway.Administer`, while their [admin access](#admin-access) is on
 
 The first two come from who you are, so your user account must be linked to an employee. The `Administer` permission covers everyone else: people with no manager in Wayd, and time away recorded on someone's behalf. The seeded **Admin** role includes it.
 
@@ -332,12 +370,17 @@ When a PPM or sprint action is missing from a menu or rejected on submit, it is 
 | Not leading the record | Ask an Owner or Manager of the record — or of its program or portfolio — to assign you a role, or to perform the action |
 | Not on the sprint's team | Ask to be added to the team or its team of teams, or ask a member to perform the action |
 | Not the person or one of their managers | A person's time away is recorded by them or by someone they report up to. Ask one of them, or a time away administrator |
+| Admin access is off | A record or action your role covers as an administrator is hidden until you turn on [admin access](#admin-access) for its area |
 | No linked employee record | PPM and sprint changes are attributed to an employee. Ask an administrator to link your user account to one. |
 | The user is privileged | Changing a user who holds a privileged permission, or assigning a role that grants one, needs `Permissions.PrivilegedUsers.Manage`. See [User administration](#user-administration-and-privileged-permissions) |
 | It is your own account | Nobody changes their own roles or linked employee. Ask another administrator |
 | A domain rule blocks it | The action may be invalid for the record's current state — for example, a portfolio cannot close while it still contains open projects |
 
 ## Upgrading to this version
+
+**Administrators turn on admin access to see private records.** Holders of `Permissions.Roadmaps.Administer`, `Permissions.StoryMaps.Administer`, `Permissions.PokerSessions.Administer`, `Permissions.IntakeRequests.Administer` or `Permissions.EmployeeTimeAway.Administer`, members of the seeded **Admin** role included, no longer see private records or manage records they are not on until they [turn on admin access](#admin-access). It applies to every organization on upgrade and cannot be switched off. No role changes. A script, service account or connected application that relied on one of these permissions loses what it gave, because a token never has admin access: name its account on the records it works with instead, as an owner, facilitator or desk member.
+
+**Setting up Demand Management has its own permission.** Creating desks, managing channels and request tags, and importing requests now need `Permissions.DemandManagement.Manage` in place of `Permissions.IntakeRequests.Administer`. The upgrade gives it to every role that held `IntakeRequests.Administer`, and it needs no admin access.
 
 **Links follow the record they are on.** `Permissions.Links.View`, `.Create`, `.Update` and `.Delete` are deleted from every role, with nothing in their place; see [Links](#links-the-record-they-are-on). Someone who could change links everywhere may no longer be able to on a project, program or portfolio they do not lead, or a sprint whose team they are not on. The upgrade removes links whose record was deleted, and completes an address saved with no scheme, such as `example.com/page`, with `https://`; one saved with another scheme, such as `ftp://`, is kept. New and changed addresses must start with `http://` or `https://`.
 

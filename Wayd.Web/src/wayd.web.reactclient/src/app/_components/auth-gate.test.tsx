@@ -46,6 +46,10 @@ vi.mock('@/src/components/contexts/auth', () => ({
 vi.mock('@/src/components/contexts/messaging', () => ({
   MessageProvider: ({ children }: { children: React.ReactNode }) => children,
 }))
+vi.mock('@/src/components/contexts/elevation', () => ({
+  ElevationProvider: ({ children }: { children: React.ReactNode }) => children,
+  ElevationPage: ({ children }: { children: React.ReactNode }) => children,
+}))
 vi.mock('../login/page', () => ({
   default: () => <div>Login page</div>,
 }))

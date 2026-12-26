@@ -261,6 +261,9 @@ Six roles are created, chosen to sit on real seams in the authorization model ra
 Sponsors deliberately get `Read Only`. They are excluded from delivery leadership by design, so an account
 that sponsors a portfolio and still cannot change it is the other half of the same rule.
 
+Seeding signs in with a personal access token, which never has [admin access](../../user-guide/settings/permissions.mdx#admin-access),
+so nothing it does may need one of the permissions behind it.
+
 Wayd ships exactly one role — `Admin` — and it carries `Administer ProjectPortfolioManagement`. Seeding
 every account as `Admin` would switch off the rules the environment exists to exercise, which is why the
 seed creates a spread instead and hands the bypass to almost nobody.
@@ -779,7 +782,8 @@ with the asks its departments have raised.
   created with its members. Value streams that share a domain share its desk, so no two desks have one name. A request is assigned, and a need-by commitment made, only by a member who
   already worked here on the day it was submitted. The product desks and the IT Desk estimate on the
   **T-Shirt Sizes** scale Wayd ships; Security and Compliance weighs risk rather than size, so it does not
-  estimate. A desk already on a scale keeps it.
+  estimate. A desk that already exists keeps what it
+  has: one with no scale, or on another, is left so and its requests are not estimated.
 - **Tag categories** — **Size** (one tag: Small to Extra Large) and **Theme** (several: Revenue Growth, Customer
   Experience, and so on), created through the API if the environment does not have them.
 - **Requests** — about `--requests-per-month` a month across the history, each raised by someone in the

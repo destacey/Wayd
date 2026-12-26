@@ -52,7 +52,7 @@ const MergeFreeTagForm = ({
       onCancel: onFormCancel,
       errorMessage:
         'An error occurred while merging the tags. Please try again.',
-      permission: 'Permissions.IntakeRequests.Administer',
+      permission: 'Permissions.DemandManagement.Manage',
     })
 
   const options = (tags ?? [])
@@ -75,8 +75,8 @@ const MergeFreeTagForm = ({
     >
       <Typography.Paragraph>
         Every request carrying{' '}
-        <Typography.Text strong>{tag.name}</Typography.Text> will carry the tag
-        you choose instead, and{' '}
+        <Typography.Text strong>{tag.name}</Typography.Text>, on every desk and
+        including any you cannot see, will carry the tag you choose instead, and{' '}
         <Typography.Text strong>{tag.name}</Typography.Text> will be deleted. On
         a category that takes one tag, a request&apos;s existing tag there is
         replaced.

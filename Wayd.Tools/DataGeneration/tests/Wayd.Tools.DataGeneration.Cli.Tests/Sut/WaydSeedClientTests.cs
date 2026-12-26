@@ -29,9 +29,9 @@ public class WaydSeedClientTests
         EstimationScaleName = scaleName,
     };
 
-    private static IReadOnlyList<IntakeDeskEstimationPlan> Plan(
+    private static IReadOnlyDictionary<string, IReadOnlyList<string>> Plan(
         IntakeDeskModel desk, EstimationScaleVersionNavigationDto? pinned, params IntakeEstimationScaleChoiceDto[] choices) =>
-        WaydSeedClient.PlanIntakeDeskEstimationScales(
+        WaydSeedClient.PlanIntakeDeskEstimates(
             [desk],
             new Dictionary<string, Guid> { [desk.Name] = DeskId },
             choices,
@@ -48,28 +48,43 @@ public class WaydSeedClientTests
     };
 
     [Fact]
-    public void PlanIntakeDeskEstimationScales_GivesAnUnpinnedDeskItsScale()
+    public void ToCreateDeskRequest_NamesTheScaleTheDeskWasGeneratedWith_WhenItIsOffered()
+    {
+        // Arrange
+        var employees = new Dictionary<string, Guid>();
+
+        // Act
+        var offered = WaydSeedClient.ToCreateDeskRequest(Desk(), employees, [TShirtSizes]);
+        var notOffered = WaydSeedClient.ToCreateDeskRequest(Desk("Fibonacci"), employees, [TShirtSizes]);
+
+        // Assert
+        offered.EstimationScaleId.Should().Be(TShirtSizesId);
+        notOffered.EstimationScaleId.Should().BeNull();
+    }
+
+    [Fact]
+    public void PlanIntakeDeskEstimates_LeavesOutADeskThatEstimatesOnNothing()
     {
         // Act
         var plans = Plan(Desk(), pinned: null, TShirtSizes);
 
         // Assert
-        plans.Should().ContainSingle().Which.Should().BeEquivalentTo(
-            new IntakeDeskEstimationPlan("IT Desk", DeskId, TShirtSizesId, ["S", "M", "L"]));
+        plans.Should().BeEmpty();
     }
 
     [Fact]
-    public void PlanIntakeDeskEstimationScales_EstimatesADeskAlreadyOnTheScalesCurrentVersionWithoutChangingIt()
+    public void PlanIntakeDeskEstimates_EstimatesADeskOnTheScalesCurrentVersion()
     {
         // Act
         var plans = Plan(Desk(), PinnedTo(TShirtSizesId), TShirtSizes);
 
         // Assert
-        plans.Should().ContainSingle().Which.PinScaleId.Should().BeNull();
+        plans.Should().ContainSingle().Which.Key.Should().Be("IT Desk");
+        plans["IT Desk"].Should().Equal("S", "M", "L");
     }
 
     [Fact]
-    public void PlanIntakeDeskEstimationScales_LeavesOutADeskOnAnotherScaleOrAnOlderVersion()
+    public void PlanIntakeDeskEstimates_LeavesOutADeskOnAnotherScaleOrAnOlderVersion()
     {
         // Act
         var onAnother = Plan(Desk(), PinnedTo(Guid.NewGuid()), TShirtSizes);
@@ -81,11 +96,11 @@ public class WaydSeedClientTests
     }
 
     [Fact]
-    public void PlanIntakeDeskEstimationScales_LeavesOutADeskThatDoesNotEstimateOrWhoseScaleIsNotOffered()
+    public void PlanIntakeDeskEstimates_LeavesOutADeskThatDoesNotEstimateOrWhoseScaleIsNotOffered()
     {
         // Act
-        var notEstimating = Plan(Desk(scaleName: null), pinned: null, TShirtSizes);
-        var notOffered = Plan(Desk(scaleName: "Fibonacci"), pinned: null, TShirtSizes);
+        var notEstimating = Plan(Desk(scaleName: null), PinnedTo(TShirtSizesId), TShirtSizes);
+        var notOffered = Plan(Desk(scaleName: "Fibonacci"), PinnedTo(TShirtSizesId), TShirtSizes);
 
         // Assert
         notEstimating.Should().BeEmpty();

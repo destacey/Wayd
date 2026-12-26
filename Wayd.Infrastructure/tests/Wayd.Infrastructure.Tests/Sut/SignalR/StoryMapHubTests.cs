@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.FeatureManagement;
 using Wayd.Common.Application.Exceptions;
+using Wayd.Common.Domain.Authorization;
 using Wayd.Common.Domain.FeatureManagement;
 using Wayd.Infrastructure.Auth.Permissions;
 using Wayd.Infrastructure.SignalR;
@@ -96,13 +97,13 @@ public class StoryMapHubTests
         if (mapAdmits && mapAdmitsOnceJoined && mapAdmitsOnRefresh && !userDeletedByRefresh)
         {
             access
-                .Setup(a => a.CanUserAccess(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .Setup(a => a.CanUserAccess(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(true);
         }
         else
         {
             var answers = access
-                .SetupSequence(a => a.CanUserAccess(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .SetupSequence(a => a.CanUserAccess(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(mapAdmits)
                 .ReturnsAsync(mapAdmitsOnceJoined);
             if (userDeletedByRefresh)
@@ -519,7 +520,7 @@ public class StoryMapHubTests
         // Assert
         groups.Verify(g => g.RemoveFromGroupAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
         callerProxy.Verify(p => p.SendCoreAsync("AccessRevoked", It.IsAny<object?[]>(), It.IsAny<CancellationToken>()), Times.Never);
-        PresenceHub.ConnectionsOf<StoryMapHub>(TestUserId).Should().Contain((connectionId, mapId.ToString()));
+        PresenceHub.ConnectionsOf<StoryMapHub>(TestUserId).Should().Contain((connectionId, mapId.ToString(), true));
     }
 
     [Theory]
@@ -544,7 +545,7 @@ public class StoryMapHubTests
             p => p.SendCoreAsync("AccessRevoked", It.Is<object?[]>(a => a.Length == 1 && (string?)a[0] == mapId.ToString()), It.IsAny<CancellationToken>()),
             Times.Once);
         othersProxy.Verify(p => p.SendCoreAsync("ParticipantLeft", It.IsAny<object?[]>(), It.IsAny<CancellationToken>()), Times.Once);
-        PresenceHub.ConnectionsOf<StoryMapHub>(TestUserId).Should().NotContain((connectionId, mapId.ToString()));
+        PresenceHub.ConnectionsOf<StoryMapHub>(TestUserId).Should().NotContain((connectionId, mapId.ToString(), true));
     }
 
     [Fact]
@@ -561,7 +562,7 @@ public class StoryMapHubTests
         // Assert
         groups.Verify(g => g.RemoveFromGroupAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
         callerProxy.Verify(p => p.SendCoreAsync("AccessRevoked", It.IsAny<object?[]>(), It.IsAny<CancellationToken>()), Times.Never);
-        PresenceHub.ConnectionsOf<StoryMapHub>(TestUserId).Should().Contain((connectionId, mapId.ToString()));
+        PresenceHub.ConnectionsOf<StoryMapHub>(TestUserId).Should().Contain((connectionId, mapId.ToString(), true));
     }
 
     [Fact]
@@ -581,7 +582,7 @@ public class StoryMapHubTests
         callerProxy.Verify(
             p => p.SendCoreAsync("AccessRevoked", It.Is<object?[]>(a => a.Length == 1 && (string?)a[0] == mapId.ToString()), It.IsAny<CancellationToken>()),
             Times.Once);
-        PresenceHub.ConnectionsOf<StoryMapHub>(TestUserId).Should().NotContain((connectionId, mapId.ToString()));
+        PresenceHub.ConnectionsOf<StoryMapHub>(TestUserId).Should().NotContain((connectionId, mapId.ToString(), true));
     }
 
     /// <summary>Joins a map that admits the user, then fails every later check as a database fault would.</summary>
@@ -592,12 +593,55 @@ public class StoryMapHubTests
         var joined = false;
         var access = new Mock<IStoryMapAccess>();
         access
-            .Setup(a => a.CanUserAccess(mapId, It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Setup(a => a.CanUserAccess(mapId, It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
             .Returns(() => joined ? Task.FromException<bool>(new TimeoutException()) : Task.FromResult(true));
         var user = Principal((ClaimTypes.NameIdentifier, TestUserId), (ClaimTypes.Email, TestEmail));
         var (hub, callerProxy, _, groups) = BuildHubWithGroups(user, connectionId, access: access);
         await hub.JoinMap(mapId);
         joined = true;
         return (hub, callerProxy, groups);
+    }
+
+    /// <summary>A token is asked about without its user's elevation, on joining and on every refresh.</summary>
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData(TokenScopes.Write, false)]
+    public async Task JoinMap_AndRefresh_CountTheUsersElevationOnlyForASignIn(string? scope, bool expected)
+    {
+        // Arrange
+        var user = scope is null
+            ? Principal((ClaimTypes.NameIdentifier, TestUserId), (ClaimTypes.Email, TestEmail))
+            : Principal((ClaimTypes.NameIdentifier, TestUserId), (ClaimTypes.Email, TestEmail), (TokenScopes.ClaimType, scope));
+        var asked = new List<bool>();
+        var access = new Mock<IStoryMapAccess>();
+        access
+            .Setup(a => a.CanUserAccess(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
+            .Callback((Guid _, string _, bool mayBeElevated, CancellationToken _) => asked.Add(mayBeElevated))
+            .ReturnsAsync(true);
+        var hub = BuildHubWithGroups(user, access: access).Hub;
+
+        // Act
+        await hub.JoinMap(Guid.NewGuid());
+        await hub.OnAuthenticationRefreshedAsync();
+
+        // Assert
+        asked.Should().HaveCount(3).And.AllBeEquivalentTo(expected);
+    }
+
+    [Fact]
+    public async Task OnAuthenticationRefreshedAsync_ToAToken_StopsCountingTheUsersElevation()
+    {
+        // Arrange
+        var connectionId = Guid.NewGuid().ToString();
+        var user = Principal((ClaimTypes.NameIdentifier, TestUserId), (ClaimTypes.Email, TestEmail));
+        var hub = BuildHubWithGroups(user, connectionId).Hub;
+        await hub.JoinMap(Guid.NewGuid());
+
+        // Act
+        user.AddIdentity(new ClaimsIdentity([new Claim(TokenScopes.ClaimType, TokenScopes.Write)], "test"));
+        await hub.OnAuthenticationRefreshedAsync();
+
+        // Assert
+        PresenceHub.ConnectionsOf<StoryMapHub>(TestUserId).Single(c => c.ConnectionId == connectionId).MayBeElevated.Should().BeFalse();
     }
 }

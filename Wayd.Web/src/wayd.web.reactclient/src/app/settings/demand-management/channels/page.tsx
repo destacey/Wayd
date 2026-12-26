@@ -157,7 +157,7 @@ const IntakeChannelsPageWithAuthorization = requireFeatureFlag(
   authorizePage(
     IntakeChannelsPage,
     'Permission',
-    'Permissions.IntakeRequests.Administer',
+    'Permissions.DemandManagement.Manage',
   ),
   'demand-management',
 )

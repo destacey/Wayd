@@ -8,7 +8,7 @@ The root [AGENTS.md](../AGENTS.md) applies here too. This file holds the rules f
 
 ## Demand Management Authorization
 
-- **Acting on an intake request is decided by desk role alone**: Agent or Desk Admin on its desk (`IntakeRequestReader.IsAgentOn` / `IsDeskAdminOn`, read from `IntakeDeskMember`; an inactive employee is a member of nothing). Its endpoints carry `[Authorize]` only, so the handler is the whole gate. `Permissions.IntakeRequests.View` only widens browsing; `Administer` is Desk Admin on every desk. Never add a resource permission beside a desk role. [Permission-based vs membership-based](../docs/contributing/architecture.mdx#permission-based-vs-membership-based-authorization)
+- **Acting on an intake request is decided by desk role alone**: Agent or Desk Admin on its desk (`IntakeRequestReader.IsAgentOn` / `IsDeskAdminOn`, read from `IntakeDeskMember`; an inactive employee is a member of nothing). Its endpoints carry `[Authorize]` only, so the handler is the whole gate. `Permissions.IntakeRequests.View` only widens browsing; `Administer` is Desk Admin on every desk, while elevated. Setup that belongs to no desk (creating one, channels, request tags, imports) needs `Permissions.DemandManagement.Manage` instead. Never add a resource permission beside a desk role. [Permission-based vs membership-based](../docs/contributing/architecture.mdx#permission-based-vs-membership-based-authorization)
 
 ## Planning Poker Authorization
 

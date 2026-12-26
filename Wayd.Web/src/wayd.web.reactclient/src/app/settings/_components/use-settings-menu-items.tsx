@@ -146,13 +146,13 @@ const buildSettingsMenuItems = (
           undefined,
           [
             restrictedPermissionMenuItem(
-              'Permissions.IntakeRequests.Administer',
+              'Permissions.DemandManagement.Manage',
               'Channels',
               'demand-management.channels',
               '/settings/demand-management/channels',
             ),
             restrictedPermissionMenuItem(
-              'Permissions.IntakeRequests.Administer',
+              'Permissions.DemandManagement.Manage',
               'Request Tags',
               'demand-management.request-tags',
               '/settings/demand-management/request-tags',

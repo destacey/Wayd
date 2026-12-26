@@ -43,9 +43,14 @@ public sealed record CreateIntakeDeskRequest
     /// </summary>
     public List<IntakeDeskMemberRequest> Members { get; set; } = [];
 
+    /// <summary>
+    /// The active estimation scale the desk's requests are estimated on. Omit it for a desk that does not estimate.
+    /// </summary>
+    public Guid? EstimationScaleId { get; set; }
+
     public CreateIntakeDeskCommand ToCreateIntakeDeskCommand() =>
         new(Name, Description, Visibility, IsRequesterSelectable, IsOpen, RequesterMayAddParticipants,
-            [.. Members.Select(m => m.ToMemberDetails())]);
+            [.. Members.Select(m => m.ToMemberDetails())], EstimationScaleId);
 }
 
 public sealed class CreateIntakeDeskRequestValidator : CustomValidator<CreateIntakeDeskRequest>
@@ -58,6 +63,7 @@ public sealed class CreateIntakeDeskRequestValidator : CustomValidator<CreateInt
         RuleFor(d => d.Members).NotNull()
             .Must(members => members.Select(m => m.EmployeeId).Distinct().Count() == members.Count)
             .WithMessage("An employee can hold only one role on a desk.");
+        RuleFor(d => d.EstimationScaleId).NotEqual(Guid.Empty);
         RuleForEach(d => d.Members).SetValidator(new IntakeDeskMemberRequestValidator());
     }
 }

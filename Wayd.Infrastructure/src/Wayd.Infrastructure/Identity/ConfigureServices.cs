@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
+using Wayd.Common.Application.Identity.Elevation;
 using Wayd.Common.Models;
 
 namespace Wayd.Infrastructure.Identity;
@@ -8,6 +9,8 @@ internal static class ConfigureServices
 {
     internal static IServiceCollection AddIdentity(this IServiceCollection services) =>
         services
+            // The marker-interface scan registers a class under its first interface only, which is IUserService.
+            .AddTransient<IAccessElevationService, UserService>()
             .AddIdentity<ApplicationUser, ApplicationRole>(options =>
                 {
                     options.Password.RequiredLength = 8;

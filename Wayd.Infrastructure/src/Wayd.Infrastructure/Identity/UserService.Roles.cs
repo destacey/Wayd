@@ -83,6 +83,8 @@ internal partial class UserService
                 _logger.LogError("Failed to add roles to user.");
                 throw new InternalServerException("Failed to add roles to user.");
             }
+
+            await _userIdentityStore.EndUngrantedElevation(user, CurrentActor(), _dateTimeProvider.Now, ct);
         }, cancellationToken);
 
         return Result.Success();
@@ -162,7 +164,13 @@ internal partial class UserService
                     CurrentActor(),
                     _dateTimeProvider.Now);
 
-                var result = await _userManager.RemoveFromRoleAsync(user, roleName);
+                var result = IdentityResult.Success;
+                await _userIdentityStore.ExecuteInTransaction(async ct =>
+                {
+                    result = await _userManager.RemoveFromRoleAsync(user, roleName);
+                    if (result.Succeeded)
+                        await _userIdentityStore.EndUngrantedElevation(user, CurrentActor(), _dateTimeProvider.Now, ct);
+                }, cancellationToken);
                 if (!result.Succeeded)
                 {
                     user.ClearDomainEvents();

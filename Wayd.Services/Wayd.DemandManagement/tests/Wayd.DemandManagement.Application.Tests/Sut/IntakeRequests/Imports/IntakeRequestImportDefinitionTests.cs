@@ -81,13 +81,13 @@ public sealed class IntakeRequestImportDefinitionTests
             Guid.CreateVersion7(), CreatePass, Rows(rows), isFinalChunk: true, TestContext.Current.CancellationToken);
 
     [Fact]
-    public void Definition_IsGatedOnAdministeringDemandManagement()
+    public void Definition_IsGatedOnSettingDemandManagementUp()
     {
         // Arrange & Act
         var permission = (_definition.PermissionAction, _definition.PermissionResource);
 
         // Assert — who acts on a request is a desk role, and the only one spanning every desk is the admin
-        permission.Should().Be(("Administer", "IntakeRequests"));
+        permission.Should().Be(("Manage", "DemandManagement"));
         _definition.Passes.Select(p => p.Name).Should().Equal("CreateIntakeRequests");
     }
 

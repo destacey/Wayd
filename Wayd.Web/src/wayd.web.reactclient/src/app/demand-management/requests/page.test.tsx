@@ -236,6 +236,7 @@ describe('IntakeRequestsPage', () => {
   it('offers no Create Desk, which lives on the Desks page, even to the Demand Management Admin', () => {
     // Arrange
     mockClaims.add('Permissions.IntakeRequests.Administer')
+    mockClaims.add('Permissions.DemandManagement.Manage')
     mockEmployeeId = null
 
     // Act

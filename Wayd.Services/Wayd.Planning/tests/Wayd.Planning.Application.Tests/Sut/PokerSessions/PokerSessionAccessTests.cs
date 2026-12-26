@@ -143,7 +143,7 @@ public class PokerSessionAccessTests : IDisposable
         _userService.Setup(u => u.HasPermissionAsync(UserId, PokerSessionAccess.ViewPermission, It.IsAny<CancellationToken>())).ReturnsAsync(false);
 
         // Act
-        var canAccess = await _access.CanUserAccess(session.Id, UserId, TestContext.Current.CancellationToken);
+        var canAccess = await _access.CanUserAccess(session.Id, UserId, mayBeElevated: true, TestContext.Current.CancellationToken);
 
         // Assert
         canAccess.Should().BeFalse();
@@ -157,7 +157,7 @@ public class PokerSessionAccessTests : IDisposable
         _dbContext.AddPokerSession(session);
 
         // Act
-        var canAccess = await _access.CanUserAccess(session.Id, UserId, TestContext.Current.CancellationToken);
+        var canAccess = await _access.CanUserAccess(session.Id, UserId, mayBeElevated: true, TestContext.Current.CancellationToken);
 
         // Assert
         canAccess.Should().BeTrue();
@@ -167,7 +167,7 @@ public class PokerSessionAccessTests : IDisposable
     public async Task CanUserAccess_UnknownSession_ShouldBeFalse()
     {
         // Act
-        var canAccess = await _access.CanUserAccess(Guid.NewGuid(), UserId, TestContext.Current.CancellationToken);
+        var canAccess = await _access.CanUserAccess(Guid.NewGuid(), UserId, mayBeElevated: true, TestContext.Current.CancellationToken);
 
         // Assert
         canAccess.Should().BeFalse();
@@ -184,12 +184,13 @@ public class PokerSessionAccessTests : IDisposable
         var cancellationToken = TestContext.Current.CancellationToken;
 
         // Act & Assert
-        (await _access.CanUserAccess(invited.Id, UserId, cancellationToken)).Should().BeTrue();
-        (await _access.CanUserAccess(throughTeam.Id, UserId, cancellationToken)).Should().BeTrue();
-        (await _access.CanUserAccess(closed.Id, UserId, cancellationToken)).Should().BeFalse();
+        (await _access.CanUserAccess(invited.Id, UserId, mayBeElevated: true, cancellationToken)).Should().BeTrue();
+        (await _access.CanUserAccess(throughTeam.Id, UserId, mayBeElevated: true, cancellationToken)).Should().BeTrue();
+        (await _access.CanUserAccess(closed.Id, UserId, mayBeElevated: true, cancellationToken)).Should().BeFalse();
 
         _userService.Setup(u => u.HasPermissionAsync(UserId, PokerSessionAccess.AdministratorPermission, It.IsAny<CancellationToken>())).ReturnsAsync(true);
-        (await _access.CanUserAccess(closed.Id, UserId, cancellationToken)).Should().BeTrue();
+        (await _access.CanUserAccess(closed.Id, UserId, mayBeElevated: true, cancellationToken)).Should().BeTrue();
+        (await _access.CanUserAccess(closed.Id, UserId, mayBeElevated: false, cancellationToken)).Should().BeFalse("a token never gets what elevation shows");
     }
 
     [Theory]
@@ -299,10 +300,10 @@ public class PokerSessionAccessTests : IDisposable
         var hosted = AddPrivateSession(f => f.WithDeskHost(_deskId).WithFacilitators(Guid.NewGuid()));
 
         // Act & Assert
-        (await _access.CanUserAccess(hosted.Id, UserId, cancellationToken)).Should().BeFalse();
+        (await _access.CanUserAccess(hosted.Id, UserId, mayBeElevated: true, cancellationToken)).Should().BeFalse();
 
         ManagesDesk();
-        (await _access.CanUserAccess(hosted.Id, UserId, cancellationToken)).Should().BeTrue();
+        (await _access.CanUserAccess(hosted.Id, UserId, mayBeElevated: true, cancellationToken)).Should().BeTrue();
     }
 
     [Fact]
@@ -312,7 +313,7 @@ public class PokerSessionAccessTests : IDisposable
         var session = AddPrivateSession(f => f.WithDeskHost(_deskId).WithFacilitators(Guid.NewGuid()).WithInvitedEmployees(_employeeId));
 
         // Act
-        var canAccess = await _access.CanUserAccess(session.Id, UserId, TestContext.Current.CancellationToken);
+        var canAccess = await _access.CanUserAccess(session.Id, UserId, mayBeElevated: true, TestContext.Current.CancellationToken);
 
         // Assert
         canAccess.Should().BeTrue();
@@ -325,7 +326,7 @@ public class PokerSessionAccessTests : IDisposable
         var session = AddPrivateSession(f => f.WithDeskHost(_deskId).WithFacilitators(_employeeId));
 
         // Act
-        var canAccess = await _access.CanUserAccess(session.Id, UserId, TestContext.Current.CancellationToken);
+        var canAccess = await _access.CanUserAccess(session.Id, UserId, mayBeElevated: true, TestContext.Current.CancellationToken);
 
         // Assert
         canAccess.Should().BeTrue();

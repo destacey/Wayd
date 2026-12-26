@@ -49,7 +49,7 @@ const EditTagForm = ({
       onCancel: onFormCancel,
       errorMessage:
         'An error occurred while updating the tag. Please try again.',
-      permission: 'Permissions.IntakeRequests.Administer',
+      permission: 'Permissions.DemandManagement.Manage',
     })
 
   useEffect(() => {
@@ -81,7 +81,7 @@ const EditTagForm = ({
           // Requests reference the tag by id, so a rename reaches all of them.
           extra={
             tag.requestCount > 0
-              ? `Renaming is safe — the new name shows on all ${tag.requestCount} tagged request(s) at once.`
+              ? `Renaming is safe — the new name shows at once on every tagged request, ${tag.requestCount} of which you can see.`
               : 'Must be unique in this category.'
           }
         >

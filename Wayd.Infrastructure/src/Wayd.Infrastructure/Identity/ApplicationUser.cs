@@ -285,6 +285,21 @@ public class ApplicationUser : IdentityUser, IEntity
     public void RecordConnectedApplicationApproval(string clientId, TokenScope scope, EventActor actor, Instant timestamp) =>
         AddDomainEvent(new ApplicationUserConnectedApplicationApprovedEvent(Id, clientId, scope, actor, timestamp));
 
+    /// <summary>
+    /// Records the user turning on admin access. Nothing on the user changes: the save that stores the
+    /// <see cref="AccessElevation"/> records it, as it does the two changes below.
+    /// </summary>
+    public void RecordElevationStart(ElevationArea[] areas, string reason, Instant endsAt, EventActor actor, Instant timestamp) =>
+        AddDomainEvent(new ApplicationUserElevationStartedEvent(Id, areas, reason, endsAt, actor, timestamp));
+
+    /// <summary>Records the user adding areas to the admin access they have on.</summary>
+    public void RecordElevationAreasAdded(ElevationArea[] added, ElevationArea[] areas, EventActor actor, Instant timestamp) =>
+        AddDomainEvent(new ApplicationUserElevationAreasAddedEvent(Id, added, areas, actor, timestamp));
+
+    /// <summary>Records the user's admin access ending before it ran out, by their choice or an account change.</summary>
+    public void RecordElevationEnd(ElevationArea[] areas, EventActor actor, Instant timestamp) =>
+        AddDomainEvent(new ApplicationUserElevationEndedEvent(Id, areas, actor, timestamp));
+
     IReadOnlyCollection<DomainEvent> IEntity.DomainEvents => _domainEvents.AsReadOnly();
 
     IReadOnlyCollection<Action> IEntity.PostPersistenceActions => _postPersistenceActions.AsReadOnly();

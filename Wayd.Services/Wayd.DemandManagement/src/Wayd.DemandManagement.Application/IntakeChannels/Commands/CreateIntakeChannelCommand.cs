@@ -4,7 +4,7 @@ using Wayd.DemandManagement.Domain.Models;
 namespace Wayd.DemandManagement.Application.IntakeChannels.Commands;
 
 /// <summary>
-/// Adds a channel to the end of the company's list. The Administer permission is checked by the endpoint.
+/// Adds a channel to the end of the company's list. The Manage permission is checked by the endpoint.
 /// </summary>
 /// <remarks>
 /// Desks offering every channel offer it at once; desks that chose their channels do not, until a Desk Admin

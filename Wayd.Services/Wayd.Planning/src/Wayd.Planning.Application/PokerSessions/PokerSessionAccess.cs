@@ -31,7 +31,7 @@ public interface IPokerSessionAccess
     /// Whether a user, who need not be the caller, can see a session and receive its live updates: they hold the
     /// poker View permission and the session admits them. False for a session that does not exist.
     /// </summary>
-    Task<bool> CanUserAccess(Guid sessionId, string userId, CancellationToken cancellationToken);
+    Task<bool> CanUserAccess(Guid sessionId, string userId, bool mayBeElevated, CancellationToken cancellationToken);
 
     /// <summary>
     /// Whether the employee manages the host, as the host's module decides. False for no host, and for a kind of
@@ -133,7 +133,7 @@ public sealed class PokerSessionAccess(
     }
 
     /// <inheritdoc />
-    public async Task<bool> CanUserAccess(Guid sessionId, string userId, CancellationToken cancellationToken)
+    public async Task<bool> CanUserAccess(Guid sessionId, string userId, bool mayBeElevated, CancellationToken cancellationToken)
     {
         if (!await _userService.HasPermissionAsync(userId, ViewPermission, cancellationToken))
             return false;
@@ -150,7 +150,7 @@ public sealed class PokerSessionAccess(
             return true;
 
         var employeeId = await _userService.GetEmployeeIdAsync(userId, cancellationToken);
-        var isAdministrator = await _userService.HasPermissionAsync(userId, AdministratorPermission, cancellationToken);
+        var isAdministrator = mayBeElevated && await _userService.HasPermissionAsync(userId, AdministratorPermission, cancellationToken);
         if (isAdministrator)
             return true;
 

@@ -21,7 +21,8 @@ public interface ICurrentPrincipal
     /// <summary>
     /// Whether the user holds <paramref name="permission"/>, whatever the scope of the token the request carries. Use
     /// it only to decide what the caller may see, so a read-only token reads what its user can: a permission such as
-    /// Review or Administer also widens what its holder sees.
+    /// Review or Administer also widens what its holder sees. A permission that needs elevation is held only while its
+    /// area is elevated, and never by a token.
     /// </summary>
     /// <remarks>
     /// A rule that reads and commands share may use it: a read-only token never reaches a command, because the API

@@ -32,6 +32,6 @@ public sealed class FakeStoryMapAccess : IStoryMapAccess
     public Task<StoryMapReader> ResolveReader(CancellationToken cancellationToken) =>
         Task.FromResult(Reader);
 
-    public Task<bool> CanUserAccess(Guid storyMapId, string userId, CancellationToken cancellationToken) =>
+    public Task<bool> CanUserAccess(Guid storyMapId, string userId, bool mayBeElevated, CancellationToken cancellationToken) =>
         Task.FromResult(UserAccess);
 }

@@ -7,11 +7,13 @@ import {
   EyeOutlined,
   FileTextOutlined,
   LogoutOutlined,
+  UnlockOutlined,
   UserOutlined,
 } from '@ant-design/icons'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import useAuth from '../../components/contexts/auth'
+import useElevation from '../../components/contexts/elevation'
 import { useFeatureFlag } from '../../hooks'
 import ThemeManagerDrawer from './theme-manager-drawer'
 
@@ -20,6 +22,7 @@ const { useBreakpoint } = Grid
 
 const ProfileMenu = () => {
   const { logout, user } = useAuth()
+  const { availableAreas, active, openElevation } = useElevation()
   const router = useRouter()
   const screens = useBreakpoint()
   const isXs = !screens.sm
@@ -54,6 +57,17 @@ const ProfileMenu = () => {
             label: 'Notifications',
             icon: <BellOutlined />,
             onClick: () => router.push('/account/notifications'),
+          },
+        ]
+      : []),
+    // While it is on, the header's indicator is where it is changed and ended.
+    ...(availableAreas.length > 0 && !active
+      ? [
+          {
+            key: 'admin-access',
+            label: 'Turn On Admin Access',
+            icon: <UnlockOutlined />,
+            onClick: openElevation,
           },
         ]
       : []),

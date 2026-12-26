@@ -47,8 +47,8 @@ public sealed class IntakeRequestOutcomeImportDefinition(
 
     public override string Key => ImportKey;
     public override string DisplayName => "Intake Request Outcomes";
-    public override string PermissionAction => ApplicationAction.Administer;
-    public override string PermissionResource => ApplicationResource.IntakeRequests;
+    public override string PermissionAction => ApplicationAction.Manage;
+    public override string PermissionResource => ApplicationResource.DemandManagement;
 
     public override int MaxRows => 10_000;
 

@@ -1,0 +1,188 @@
+'use client'
+
+import {
+  createContext,
+  Fragment,
+  type PropsWithChildren,
+  use,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react'
+import { usePathname } from 'next/navigation'
+import useAuth from '@/src/components/contexts/auth'
+import { useAppDispatch } from '@/src/hooks'
+import { refreshOnce } from '@/src/services/api-fetch'
+import type {
+  AccessElevationDto,
+  ActiveElevationDto,
+  ElevationArea,
+  ElevationAreaDto,
+} from '@/src/services/api/wayd.schemas'
+import { apiSlice } from '@/src/store/features/apiSlice'
+import {
+  ElevationPollingInterval,
+  useGetElevationQuery,
+} from '@/src/store/features/user-management/elevation-api'
+import { instantTime } from '@/src/utils/instant'
+import { areaForPath } from './area-for-path'
+import ElevationForm from './elevation-form'
+import { refreshCache } from './refresh-cache'
+
+export interface ElevationContextType {
+  /** The areas the user's roles let them elevate; empty for most users. */
+  availableAreas: ElevationAreaDto[]
+  /** The elevation in effect, or null. */
+  active: ActiveElevationDto | null
+  /**
+   * Opens the form that turns admin access on, or adds areas to it while it is
+   * on. The area of the page it is opened from starts selected.
+   */
+  openElevation: () => void
+  /** Changes when the page has to be mounted afresh. */
+  pageKey: number
+  /** Mounts the page afresh, with nothing cached. */
+  reloadPage: () => void
+}
+
+export const ElevationContext = createContext<ElevationContextType>({
+  availableAreas: [],
+  active: null,
+  openElevation: () => {},
+  pageKey: 0,
+  reloadPage: () => {},
+})
+
+/** The least time between checks for an end that the server has yet to reach. */
+const END_CHECK_MS = 5_000
+
+const NO_AREAS: ElevationArea[] = []
+
+/**
+ * Knows the signed-in user's timed admin access and keeps this browser in step
+ * with it. Whatever changed it (this tab, another browser, or time running
+ * out), the access token is refreshed, because pages read permissions from it,
+ * and the cache is brought in step, so no private record stays on screen.
+ */
+export const ElevationProvider = ({ children }: PropsWithChildren) => {
+  const { hasPermissionClaim, refreshUser } = useAuth()
+  const dispatch = useAppDispatch()
+  const pathname = usePathname()
+  const [known, setKnown] = useState<AccessElevationDto>()
+  const [pageKey, setPageKey] = useState(0)
+  const [formArea, setFormArea] = useState<{ area?: ElevationArea }>()
+
+  const canElevate = (known?.availableAreas.length ?? 0) > 0
+  // Until the first answer it is unknown whether this user can elevate, so a
+  // failed first request is tried again. Everyone else asks once.
+  const keepAsking = canElevate || !known
+  const { data, fulfilledTimeStamp, refetch } = useGetElevationQuery(
+    undefined,
+    {
+      pollingInterval: keepAsking ? ElevationPollingInterval : 0,
+      skipPollingIfUnfocused: true,
+      refetchOnFocus: keepAsking,
+    },
+  )
+
+  // Reloading a page clears this query too; the last answer stands until the
+  // next, so the indicator does not blink off.
+  if (data && data !== known) setKnown(data)
+
+  const active = known?.active ?? null
+  const elevatedAreas = active?.areas ?? NO_AREAS
+
+  const lastAreas = useRef<ElevationArea[]>(undefined)
+  useEffect(() => {
+    if (!known) return
+    const last = lastAreas.current
+    lastAreas.current = elevatedAreas
+    if (!last) return
+    const ended = last.filter((area) => !elevatedAreas.includes(area))
+    if (ended.length > 0 || elevatedAreas.length > last.length)
+      dispatch(refreshCache(ended))
+  }, [known, elevatedAreas, dispatch])
+
+  const reloadPage = useCallback(() => {
+    dispatch(apiSlice.util.resetApiState())
+    setPageKey((key) => key + 1)
+  }, [dispatch])
+
+  // Once per answer from the server, so a token that still disagrees after a
+  // refresh waits for the next answer rather than being refreshed in a loop.
+  const checkedAnswer = useRef<number>(undefined)
+  const tokenIsStale =
+    known?.availableAreas.some(
+      (area) =>
+        hasPermissionClaim(area.permission) !==
+        (active?.areas.includes(area.code) ?? false),
+    ) ?? false
+  useEffect(() => {
+    if (!tokenIsStale || !fulfilledTimeStamp) return
+    if (checkedAnswer.current === fulfilledTimeStamp) return
+    checkedAnswer.current = fulfilledTimeStamp
+    // apiFetch reports a failed refresh; the next answer tries again.
+    refreshOnce()?.then(refreshUser, () => {})
+  }, [tokenIsStale, fulfilledTimeStamp, refreshUser])
+
+  const endsAt = active?.endsAt
+  useEffect(() => {
+    if (!endsAt || !fulfilledTimeStamp) return
+    const timer = setTimeout(
+      refetch,
+      Math.max(instantTime(endsAt) - Date.now() + 1_000, END_CHECK_MS),
+    )
+    return () => clearTimeout(timer)
+  }, [endsAt, fulfilledTimeStamp, refetch])
+
+  const availableAreas = known?.availableAreas ?? []
+  const closeForm = () => setFormArea(undefined)
+
+  return (
+    <ElevationContext.Provider
+      value={{
+        availableAreas,
+        active,
+        openElevation: () => setFormArea({ area: areaForPath(pathname) }),
+        pageKey,
+        reloadPage,
+      }}
+    >
+      {children}
+      {formArea && known && (
+        <ElevationForm
+          elevation={known}
+          initialArea={formArea.area}
+          onFormComplete={closeForm}
+          onFormCancel={closeForm}
+        />
+      )}
+    </ElevationContext.Provider>
+  )
+}
+
+/**
+ * Holds the page, so that {@link useReloadOnElevation} can mount it afresh. It
+ * has to sit outside every route segment: Next.js keeps showing a not-found
+ * page until the path changes or what surrounds it is mounted again.
+ */
+export const ElevationPage = ({ children }: PropsWithChildren) => {
+  const { pageKey } = use(ElevationContext)
+  return <Fragment key={pageKey}>{children}</Fragment>
+}
+
+/**
+ * Loads the page again when the elevated areas change, for a page that has
+ * already given up on its record, which may now be visible.
+ */
+export const useReloadOnElevation = () => {
+  const { active, reloadPage } = use(ElevationContext)
+  const areas = active?.areas.join() ?? ''
+  const shownFor = useRef(areas)
+  useEffect(() => {
+    if (shownFor.current === areas) return
+    shownFor.current = areas
+    reloadPage()
+  }, [areas, reloadPage])
+}

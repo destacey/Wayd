@@ -109,7 +109,7 @@ describe('ChangeIntakeChannelStateForm', () => {
 
     // Assert
     expect(mockHasPermissionClaim).toHaveBeenCalledWith(
-      'Permissions.IntakeRequests.Administer',
+      'Permissions.DemandManagement.Manage',
     )
   })
 

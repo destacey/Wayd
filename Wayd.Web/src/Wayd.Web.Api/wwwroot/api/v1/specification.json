@@ -63861,7 +63861,7 @@
           },
           "order": {
             "type": "integer",
-            "description": "Its position in the list, lowest first.",
+            "description": "Its position in the list, from 1, lowest first.",
             "format": "int32"
           },
           "isActive": {

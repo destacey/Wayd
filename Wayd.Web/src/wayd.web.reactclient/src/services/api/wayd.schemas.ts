@@ -1622,7 +1622,7 @@ export interface BusinessOrganizationTypeDto {
      * @nullable
      */
   description?: string | null;
-  /** Its position in the list, lowest first. */
+  /** Its position in the list, from 1, lowest first. */
   order: number;
   /** Whether it is offered to organizations that do not have it. */
   isActive: boolean;

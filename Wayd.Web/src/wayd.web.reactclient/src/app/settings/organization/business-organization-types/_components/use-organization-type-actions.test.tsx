@@ -25,7 +25,7 @@ const organizationType = (
 ): BusinessOrganizationTypeDto => ({
   id: 'cat-1',
   name: 'Flow',
-  order: 0,
+  order: 1,
   isActive: true,
   organizationCount: 0,
   ...overrides,

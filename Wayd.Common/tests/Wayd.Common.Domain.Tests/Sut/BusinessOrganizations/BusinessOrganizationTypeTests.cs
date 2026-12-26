@@ -9,7 +9,7 @@ public sealed class BusinessOrganizationTypeTests
     private static readonly Instant Now = Instant.FromUtc(2026, 11, 16, 9, 30);
     private static readonly EventActor Actor = EventActor.User("user-1", Guid.NewGuid());
 
-    private static BusinessOrganizationType NewType(string name = "Division", int order = 0)
+    private static BusinessOrganizationType NewType(string name = "Division", int order = 1)
     {
         var type = BusinessOrganizationType.Create(name, null, order, Actor, Now).Value;
         type.ClearDomainEvents();
@@ -90,34 +90,34 @@ public sealed class BusinessOrganizationTypeTests
     public void Reorder_ShouldRaiseOnlyForTheTypesThatMoved()
     {
         // Arrange
-        var division = NewType("Division", 0);
-        var department = NewType("Department", 1);
-        var group = NewType("Group", 2);
+        var division = NewType("Division", 1);
+        var department = NewType("Department", 2);
+        var group = NewType("Group", 3);
 
         // Act
         var result = BusinessOrganizationType.Reorder([division, department, group], [department.Id, division.Id, group.Id], Actor, Now);
 
         // Assert
         result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
-        (division.Order, department.Order, group.Order).Should().Be((1, 0, 2));
+        (division.Order, department.Order, group.Order).Should().Be((2, 1, 3));
         group.DomainEvents.Should().BeEmpty();
         var moved = department.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<BusinessOrganizationTypeReorderedEvent>().Subject;
-        (moved.FromOrder, moved.ToOrder).Should().Be((1, 0));
+        (moved.FromOrder, moved.ToOrder).Should().Be((2, 1));
     }
 
     [Fact]
     public void Reorder_ShouldFail_WhenTheOrderIsMissingAType()
     {
         // Arrange
-        var division = NewType("Division", 0);
-        var department = NewType("Department", 1);
+        var division = NewType("Division", 1);
+        var department = NewType("Department", 2);
 
         // Act
         var result = BusinessOrganizationType.Reorder([division, department], [department.Id], Actor, Now);
 
         // Assert
         result.IsFailure.Should().BeTrue();
-        (division.Order, department.Order).Should().Be((0, 1));
+        (division.Order, department.Order).Should().Be((1, 2));
     }
 
     [Fact]

@@ -116,7 +116,7 @@ describe('OrganizationTypeForm', () => {
       id: 'cat-1',
       name: 'Flow',
       description: 'How work moves.',
-      order: 0,
+      order: 1,
       isActive: true,
       organizationCount: 3,
     })

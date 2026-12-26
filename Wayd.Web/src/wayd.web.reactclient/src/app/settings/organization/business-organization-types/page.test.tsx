@@ -83,7 +83,7 @@ describe('BusinessOrganizationTypesPage', () => {
         {
           id: 'type-1',
           name: 'Division',
-          order: 0,
+          order: 1,
           isActive: false,
           organizationCount: 4,
         },

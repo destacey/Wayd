@@ -470,7 +470,7 @@ public sealed class BusinessOrganizationPersistenceTests(SqlServerDbContextFixtu
     {
         // Arrange
         var ct = TestContext.Current.CancellationToken;
-        BusinessOrganizationType[] types = [.. new[] { "First", "Second", "Third" }.Select((name, order) => BusinessOrganizationType.Create(name, null, order, EventActor.System, _now).Value)];
+        BusinessOrganizationType[] types = [.. new[] { "First", "Second", "Third" }.Select((name, order) => BusinessOrganizationType.Create(name, null, order + 1, EventActor.System, _now).Value)];
         await using (var setup = _fixture.CreateContext())
         {
             await Seed(setup);

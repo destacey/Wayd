@@ -65,7 +65,7 @@ public sealed class BusinessOrganizationType : BaseAuditableEntity
         private set => _description = value.NullIfWhiteSpacePlusTrim();
     }
 
-    /// <summary>Its position in the list, lowest first.</summary>
+    /// <summary>Its position in the list, from 1, lowest first.</summary>
     public int Order { get; private set; }
 
     /// <summary>Whether it is offered to organizations that do not have it.</summary>
@@ -128,7 +128,7 @@ public sealed class BusinessOrganizationType : BaseAuditableEntity
     }
 
     /// <summary>
-    /// Puts the types in the given order, numbering them from zero. Each type whose position changed raises
+    /// Puts the types in the given order, numbering them from one. Each type whose position changed raises
     /// its own event.
     /// </summary>
     /// <param name="types">Every type.</param>
@@ -142,9 +142,9 @@ public sealed class BusinessOrganizationType : BaseAuditableEntity
         if (orderedIds.Count != byId.Count || orderedIds.Distinct().Count() != orderedIds.Count || !orderedIds.All(byId.ContainsKey))
             return Result.Failure("The new order must list every organization type exactly once.");
 
-        for (var position = 0; position < orderedIds.Count; position++)
+        for (var position = 1; position <= orderedIds.Count; position++)
         {
-            var type = byId[orderedIds[position]];
+            var type = byId[orderedIds[position - 1]];
             if (type.Order == position)
                 continue;
 

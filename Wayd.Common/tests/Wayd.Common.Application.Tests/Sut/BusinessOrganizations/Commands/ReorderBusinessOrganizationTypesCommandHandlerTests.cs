@@ -25,7 +25,7 @@ public sealed class ReorderBusinessOrganizationTypesCommandHandlerTests
         // Assert
         missing.IsFailure.Should().BeTrue();
         result.IsSuccess.Should().BeTrue();
-        (unit.Order, division.Order).Should().Be((0, 1));
+        (unit.Order, division.Order).Should().Be((1, 2));
         _harness.DbContext.SaveChangesCallCount.Should().Be(1);
         _harness.DbContext.CommitCallCount.Should().Be(1);
     }

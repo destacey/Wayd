@@ -8,7 +8,7 @@ namespace Wayd.Common.Application.BusinessOrganizations.Dtos;
 /// <param name="Id">The type's id.</param>
 /// <param name="Name">What the type is called.</param>
 /// <param name="Description">What it is for.</param>
-/// <param name="Order">Its position in the list, lowest first.</param>
+/// <param name="Order">Its position in the list, from 1, lowest first.</param>
 /// <param name="IsActive">Whether it is offered to organizations that do not have it.</param>
 /// <param name="OrganizationCount">How many business organizations have it, ended ones included.</param>
 public sealed record BusinessOrganizationTypeDto(Guid Id, string Name, string? Description, int Order, bool IsActive, int OrganizationCount);

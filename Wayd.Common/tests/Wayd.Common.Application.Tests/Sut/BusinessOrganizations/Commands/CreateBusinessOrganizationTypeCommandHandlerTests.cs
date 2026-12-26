@@ -13,6 +13,16 @@ public sealed class CreateBusinessOrganizationTypeCommandHandlerTests
     public CreateBusinessOrganizationTypeCommandHandlerTests() => _handler = new(_harness.Scope);
 
     [Fact]
+    public async Task Handle_NumbersTheFirstTypeOne()
+    {
+        // Act
+        var result = await _handler.Handle(new CreateBusinessOrganizationTypeCommand("Division", null), TestContext.Current.CancellationToken);
+
+        // Assert
+        _harness.DbContext.BusinessOrganizationTypes.Single(l => l.Id == result.Value).Order.Should().Be(1);
+    }
+
+    [Fact]
     public async Task Handle_AddsTheTypeLast()
     {
         // Arrange
@@ -24,7 +34,7 @@ public sealed class CreateBusinessOrganizationTypeCommandHandlerTests
 
         // Assert
         var created = _harness.DbContext.BusinessOrganizationTypes.Single(l => l.Id == result.Value);
-        (created.Name, created.Order).Should().Be(("Group", 2));
+        (created.Name, created.Order).Should().Be(("Group", 3));
         _harness.DbContext.SaveChangesCallCount.Should().Be(1);
     }
 

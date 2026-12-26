@@ -35,7 +35,7 @@ public sealed class CreateBusinessOrganizationTypeCommandHandler(BusinessOrganiz
 
         var last = await _scope.DbContext.BusinessOrganizationTypes.Select(c => (int?)c.Order).MaxAsync(cancellationToken);
 
-        var created = BusinessOrganizationType.Create(name, command.Description, (last ?? -1) + 1, _scope.Actor, _scope.Now);
+        var created = BusinessOrganizationType.Create(name, command.Description, (last ?? 0) + 1, _scope.Actor, _scope.Now);
         if (created.IsFailure)
             return Result.Failure<Guid>(created.Error);
 

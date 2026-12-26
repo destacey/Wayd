@@ -63,7 +63,7 @@ public sealed class BusinessOrganizationTestHarness
     /// <summary>Adds an organization type last in the list.</summary>
     public BusinessOrganizationType AddType(string name, bool isActive = true)
     {
-        var type = BusinessOrganizationType.Create(name, null, DbContext.BusinessOrganizationTypes.Count(), EventActor.System, BusinessTree.Now).Value;
+        var type = BusinessOrganizationType.Create(name, null, DbContext.BusinessOrganizationTypes.Count() + 1, EventActor.System, BusinessTree.Now).Value;
         if (!isActive)
             type.Deactivate(EventActor.System, BusinessTree.Now);
         type.ClearDomainEvents();

@@ -6,6 +6,12 @@ vi.mock('@/src/components/contexts/auth', () => ({
   default: () => ({ hasClaim: () => true, hasPermissionClaim: () => true }),
 }))
 
+let mockFlagOn = true
+vi.mock(import('@/src/hooks'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  useFeatureFlag: () => ({ isEnabled: mockFlagOn, isLoading: false }),
+}))
+
 // The canvas needs a browser; what belongs here is what the page asks it to draw.
 vi.mock('@/src/components/common/organization-chart', () => ({
   WaydOrganizationChart: ({
@@ -65,6 +71,7 @@ const chooseOwner = async (label: string) => {
 describe('FunctionalOrgChartPage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mockFlagOn = true
     showChart(
       unit('atlas', 1, 'Atlas', retail),
       unit('borealis', 2, 'Borealis', wholesale),
@@ -80,6 +87,19 @@ describe('FunctionalOrgChartPage', () => {
 
     // Assert
     expect(drawn()).toEqual(['Atlas'])
+    expect(screen.queryByRole('combobox')).toBeNull()
+    expect(screen.queryByRole('switch')).toBeNull()
+  })
+
+  it('offers no owner to filter or group by while the flag is off, whatever a cached chart names', async () => {
+    // Arrange
+    mockFlagOn = false
+
+    // Act
+    await renderPage()
+
+    // Assert
+    expect(drawn()).toEqual(['Atlas', 'Borealis'])
     expect(screen.queryByRole('combobox')).toBeNull()
     expect(screen.queryByRole('switch')).toBeNull()
   })

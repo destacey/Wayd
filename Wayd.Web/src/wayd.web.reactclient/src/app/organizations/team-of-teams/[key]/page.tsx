@@ -112,6 +112,9 @@ const TeamOfTeamsDetailsPage = (props: {
     'team-capacity-management',
   )
   const { isEnabled: kpisEnabled } = useFeatureFlag('kpis')
+  const { isEnabled: ownershipEnabled } = useFeatureFlag(
+    'business-organizations',
+  )
 
   useDocumentTitle('Team of Teams Details')
 
@@ -150,6 +153,8 @@ const TeamOfTeamsDetailsPage = (props: {
     refetch: refetchTeam,
   } = useGetTeamOfTeamsDetailsQuery(teamKey)
   const teamNotFound = toApiResponseError(error)?.status === 404
+  // A team cached before the flag was turned off still names its owner.
+  const showsOwnership = ownershipEnabled && !!team?.owner
   const pathname = usePathname()
   const router = useRouter()
 
@@ -297,7 +302,7 @@ const TeamOfTeamsDetailsPage = (props: {
           teamType: 'Team of Teams',
         })
       case TeamOfTeamsTabs.Ownership:
-        return team!.owner ? (
+        return showsOwnership ? (
           <RecordOwnerSection
             subject={{
               subjectType: OwnershipSubjectTypes.Team,
@@ -389,8 +394,7 @@ const TeamOfTeamsDetailsPage = (props: {
       ? [{ id: TeamOfTeamsTabs.Capacity, label: 'Capacity' }]
       : []),
     { id: TeamOfTeamsTabs.TeamMemberships, label: 'Team Memberships' },
-    // The server names an owner only while business organizations are on.
-    ...(team?.owner
+    ...(showsOwnership
       ? [{ id: TeamOfTeamsTabs.Ownership, label: 'Ownership' }]
       : []),
     { id: TeamOfTeamsTabs.Activities, label: 'Activity' },
@@ -480,7 +484,7 @@ const TeamOfTeamsDetailsPage = (props: {
             <ActivityLogExportButton activityLog={activityLog} />
           ) : activeTab === TeamOfTeamsTabs.Products && canViewProducts ? (
             <ManageTeamProductsButton teamId={team!.id} teamName={team.name} />
-          ) : activeTab === TeamOfTeamsTabs.Ownership && team.owner ? (
+          ) : activeTab === TeamOfTeamsTabs.Ownership && showsOwnership ? (
             <ChangeRecordOwnerButton
               subject={{
                 subjectType: OwnershipSubjectTypes.Team,

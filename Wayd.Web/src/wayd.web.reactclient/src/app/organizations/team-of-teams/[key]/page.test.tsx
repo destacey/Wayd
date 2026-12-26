@@ -15,9 +15,13 @@ vi.mock('@/src/components/contexts/auth', () => ({
   default: () => ({ hasClaim: () => true, hasPermissionClaim: () => true }),
 }))
 
+let mockFlagOn = true
 vi.mock(import('@/src/hooks'), async (importOriginal) => ({
   ...(await importOriginal()),
-  useFeatureFlag: () => ({ isEnabled: false, isLoading: false }),
+  useFeatureFlag: (name: string) => ({
+    isEnabled: name === 'business-organizations' && mockFlagOn,
+    isLoading: false,
+  }),
 }))
 
 // The layout has its own suite; what belongs here is what the page gives it.
@@ -100,6 +104,10 @@ const renderPage = async (owner: unknown) => {
 }
 
 describe('TeamOfTeamsDetailsPage ownership', () => {
+  beforeEach(() => {
+    mockFlagOn = true
+  })
+
   it('shows the owners of the team, and offers to change them', async () => {
     // Act
     await renderPage({
@@ -113,6 +121,23 @@ describe('TeamOfTeamsDetailsPage ownership', () => {
     expect(
       screen.getByRole('button', { name: 'Change Owner of team-1' }),
     ).toBeInTheDocument()
+  })
+
+  it('has no such section while the flag is off, whatever a cached team names', async () => {
+    // Arrange
+    mockFlagOn = false
+
+    // Act
+    await renderPage({
+      organization: { id: 'retail', key: 2, name: 'Retail', code: 'RETAIL' },
+      isSet: true,
+    })
+
+    // Assert
+    expect(screen.getByText('Team Memberships')).toBeInTheDocument()
+    expect(screen.queryByText('Ownership')).toBeNull()
+    expect(screen.queryByText('Owners of team-1')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Change Owner/ })).toBeNull()
   })
 
   it('has no such section when the server names no owner', async () => {

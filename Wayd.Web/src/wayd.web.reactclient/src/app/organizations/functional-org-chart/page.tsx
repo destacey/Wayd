@@ -1,7 +1,7 @@
 'use client'
 
 import { authorizePage } from '@/src/components/hoc'
-import { useDocumentTitle } from '@/src/hooks'
+import { useDocumentTitle, useFeatureFlag } from '@/src/hooks'
 import { useState } from 'react'
 import { PageTitle } from '@/src/components/common'
 import { useGetFunctionalOrganizationChartQuery } from '@/src/store/features/organizations/team-api'
@@ -17,6 +17,7 @@ const FunctionalOrgChartPage: React.FC = () => {
   const [chosenOwnerId, setChosenOwnerId] = useState<string>()
   const [groupByOwner, setGroupByOwner] = useState(false)
   const { hasPermissionClaim } = useAuth()
+  const { isEnabled: showsOwner } = useFeatureFlag('business-organizations')
 
   useDocumentTitle('Functional Org Chart')
 
@@ -28,16 +29,15 @@ const FunctionalOrgChartPage: React.FC = () => {
     skip: !asOfDate,
   })
 
-  // Empty while business organizations are off, when the server names no owner.
   const topUnits = orgChartData?.organization ?? []
-  const owners = ownersOf(topUnits)
+  const owners = showsOwner ? ownersOf(topUnits) : []
   // Another date's chart may have no team the chosen one owns.
   const ownerId = owners.some(({ id }) => id === chosenOwnerId)
     ? chosenOwnerId
     : undefined
   const data = buildOrgChartGraph(topUnits, {
     ownerId,
-    groupByOwner,
+    groupByOwner: showsOwner && groupByOwner,
     canOpenOwners: hasPermissionClaim('Permissions.BusinessOrganizations.View'),
   })
 

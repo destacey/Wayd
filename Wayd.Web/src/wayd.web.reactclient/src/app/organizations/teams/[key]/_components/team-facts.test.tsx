@@ -8,6 +8,12 @@ vi.mock('@/src/store/features/organizations/team-api', () => ({
     mockMemberships(...args),
 }))
 
+let mockFlagOn = true
+vi.mock(import('@/src/hooks'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  useFeatureFlag: () => ({ isEnabled: mockFlagOn, isLoading: false }),
+}))
+
 let mockCanOpenOrganizations = true
 vi.mock('@/src/components/contexts/auth', () => ({
   default: () => ({ hasPermissionClaim: () => mockCanOpenOrganizations }),
@@ -43,6 +49,7 @@ describe('TeamFacts', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockCanOpenOrganizations = true
+    mockFlagOn = true
     mockMemberships.mockReturnValue({ data: [], isLoading: false })
   })
 
@@ -75,6 +82,17 @@ describe('TeamFacts', () => {
   it('shows no business organization while the server names none', () => {
     // Act
     render(<TeamFacts team={team} />)
+
+    // Assert
+    expect(screen.queryByText('Business Organization')).toBeNull()
+  })
+
+  it('shows no business organization while the flag is off, whatever a cached team names', () => {
+    // Arrange
+    mockFlagOn = false
+
+    // Act
+    render(<TeamFacts team={{ ...team, owner }} />)
 
     // Assert
     expect(screen.queryByText('Business Organization')).toBeNull()

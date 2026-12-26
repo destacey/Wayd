@@ -192,6 +192,9 @@ const TeamDetailsPage = (props: { params: Promise<{ key: string }> }) => {
     'team-capacity-management',
   )
   const { isEnabled: kpisEnabled } = useFeatureFlag('kpis')
+  const { isEnabled: ownershipEnabled } = useFeatureFlag(
+    'business-organizations',
+  )
 
   // The active section lives in the URL (?section=), owned by RecordLayout.
   // Read here only to enable the queries that load lazily on first visit.
@@ -233,6 +236,8 @@ const TeamDetailsPage = (props: { params: Promise<{ key: string }> }) => {
     refetch: refetchTeam,
   } = useGetTeamDetailsQuery(teamKey)
   const teamNotFound = toApiResponseError(error)?.status === 404
+  // A team cached before the flag was turned off still names its owner.
+  const showsOwnership = ownershipEnabled && !!team?.owner
   const pathname = usePathname()
   const router = useRouter()
   const isScrumTeam = team?.operatingModel?.methodology === Methodology.Scrum
@@ -443,7 +448,7 @@ const TeamDetailsPage = (props: { params: Promise<{ key: string }> }) => {
           teamType: 'Team',
         })
       case TeamTabs.Ownership:
-        return team!.owner ? (
+        return showsOwnership ? (
           <RecordOwnerSection
             subject={{
               subjectType: OwnershipSubjectTypes.Team,
@@ -605,8 +610,9 @@ const TeamDetailsPage = (props: { params: Promise<{ key: string }> }) => {
         ? [{ id: TeamTabs.Capacity, label: 'Capacity' }]
         : []),
       { id: TeamTabs.TeamMemberships, label: 'Team Memberships' },
-      // The server names an owner only while business organizations are on.
-      ...(team?.owner ? [{ id: TeamTabs.Ownership, label: 'Ownership' }] : []),
+      ...(showsOwnership
+        ? [{ id: TeamTabs.Ownership, label: 'Ownership' }]
+        : []),
       { id: TeamTabs.Activities, label: 'Activity' },
     )
     return items
@@ -725,7 +731,7 @@ const TeamDetailsPage = (props: { params: Promise<{ key: string }> }) => {
             <ActivityLogExportButton activityLog={activityLog} />
           ) : activeTab === TeamTabs.Products && canViewProducts ? (
             <ManageTeamProductsButton teamId={team!.id!} teamName={team.name} />
-          ) : activeTab === TeamTabs.Ownership && team.owner ? (
+          ) : activeTab === TeamTabs.Ownership && showsOwnership ? (
             <ChangeRecordOwnerButton
               subject={{
                 subjectType: OwnershipSubjectTypes.Team,

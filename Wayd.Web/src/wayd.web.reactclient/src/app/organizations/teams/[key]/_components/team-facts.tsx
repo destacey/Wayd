@@ -11,6 +11,7 @@ import {
 } from '@/src/components/common/record'
 import { formatReportingCadence } from '@/src/components/common/scheduling'
 import { caseInsensitiveCompare } from '@/src/components/common/wayd-grid'
+import { useFeatureFlag } from '@/src/hooks'
 import {
   TeamDetailsDto,
   TeamOfTeamsDetailsDto,
@@ -43,6 +44,9 @@ const TeamFacts = ({
   operatingModel,
   hasChildTeams = false,
 }: TeamFactsProps) => {
+  const { isEnabled: ownershipEnabled } = useFeatureFlag(
+    'business-organizations',
+  )
   const { data: memberships } = useGetTeamOfTeamsMembershipsQuery(
     { teamId: team.id },
     { skip: !hasChildTeams || !team.id },
@@ -111,7 +115,7 @@ const TeamFacts = ({
           )}
         </LabeledContent>
 
-        {team.owner && (
+        {ownershipEnabled && team.owner && (
           <LabeledContent
             label="Business Organization"
             tooltip="The part of the business accountable for the team. It decides nothing about who can see or change it."
@@ -125,9 +129,7 @@ const TeamFacts = ({
                 </Link>
               </Text>
             )}
-            {!team.owner.isSet && (
-              <Text type="secondary">No owner set</Text>
-            )}
+            {!team.owner.isSet && <Text type="secondary">No owner set</Text>}
           </LabeledContent>
         )}
 

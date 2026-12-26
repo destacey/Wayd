@@ -191,18 +191,28 @@ internal sealed class AuthorizationServer(
         if (authorization is null)
             return Result.Failure<string>(NotPending);
 
+        var user = await _userManager.FindByIdAsync(userId)
+            ?? throw new UnauthorizedException("Invalid token.");
+
         var requested = authorization.Scope ?? TokenScopes.Default;
+        var granted = scope < requested ? scope : requested;
         var now = _dateTimeProvider.Now;
-        authorization.Scope = scope < requested ? scope : requested;
+        authorization.Scope = granted;
         var code = OAuthSecrets.Create();
         authorization.Status = OAuthAuthorizationStatus.Approved;
         authorization.UserId = userId;
         authorization.DecidedAt = now;
         authorization.CodeHash = OAuthSecrets.Hash(code);
         authorization.CodeExpiresAt = now.Plus(Duration.FromTimeSpan(_options.CodeLifetime));
+        user.RecordConnectedApplicationApproval(authorization.ClientId, granted, EventActor.User(user.Id, user.EmployeeId), now);
 
         if (!await TrySave(cancellationToken))
+        {
+            user.ClearDomainEvents();
             return Result.Failure<string>(NotPending);
+        }
+
+        _logger.LogInformation("User {UserId} approved client {ClientId} to connect with {Scope} access.", user.Id, authorization.ClientId, granted);
 
         return QueryHelpers.AddQueryString(authorization.RedirectUri, new Dictionary<string, string?>
         {

@@ -44,6 +44,7 @@ export const ActivityCategory = {
   Health: 'Health',
   Removed: 'Removed',
   Baseline: 'Baseline',
+  Access: 'Access',
 } as const;
 
 export type EventActorKind = typeof EventActorKind[keyof typeof EventActorKind];

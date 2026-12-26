@@ -272,6 +272,19 @@ public class ApplicationUser : IdentityUser, IEntity
         AddDomainEvent(new ApplicationUserLockedOutEvent(Id, Instant.FromDateTimeOffset(lockoutEnd), actor, timestamp));
     }
 
+    /// <summary>
+    /// Records a sign-in to the web app. Nothing on the user changes: the save that opens the session records it.
+    /// </summary>
+    public void RecordSignIn(string loginProvider, EventActor actor, Instant timestamp) =>
+        AddDomainEvent(new ApplicationUserSignedInEvent(Id, loginProvider, actor, timestamp));
+
+    /// <summary>
+    /// Records the user approving an application's request to connect. Nothing on the user changes: the save that
+    /// approves the request records it.
+    /// </summary>
+    public void RecordConnectedApplicationApproval(string clientId, TokenScope scope, EventActor actor, Instant timestamp) =>
+        AddDomainEvent(new ApplicationUserConnectedApplicationApprovedEvent(Id, clientId, scope, actor, timestamp));
+
     IReadOnlyCollection<DomainEvent> IEntity.DomainEvents => _domainEvents.AsReadOnly();
 
     IReadOnlyCollection<Action> IEntity.PostPersistenceActions => _postPersistenceActions.AsReadOnly();

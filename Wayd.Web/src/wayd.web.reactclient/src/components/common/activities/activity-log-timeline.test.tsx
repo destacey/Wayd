@@ -101,6 +101,7 @@ describe('ActivityLogTimeline', () => {
     [ActivityCategory.ScheduleChanged, 'Schedule Change'],
     [ActivityCategory.StatusChanged, 'Status Change'],
     [ActivityCategory.StateChanged, 'State Change'],
+    [ActivityCategory.Access, 'Access'],
     [ActivityCategory.Health, 'Health'],
     [ActivityCategory.Removed, 'Removed'],
     [ActivityCategory.Baseline, 'Baseline'],

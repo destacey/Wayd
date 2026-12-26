@@ -69,7 +69,7 @@ Local users created by an administrator have a **Must Change Password** flag tha
 
 **Activate**, **Deactivate**, **Unlock** and the two **Cancel Pending … Migration** actions ask you to confirm first, and a refused action leaves the dialog open with the reason. **Manage Roles** holds its dialog while the user's roles reload, and closes it if they can't be loaded, so it never saves over roles you didn't see. If a user's page or its identity history can't be loaded, the page says so and offers **Retry**.
 
-A user's detail page carries an **Activity** section: the changes made to the account — its details, roles, lockouts, password changes and identity-provider moves — together with the history of every personal access token the user owns: each token created, renamed, given a new expiration, revoked or deleted, and by whom. A token entry names the token it was raised on. See [Activity Log](../activity-log.mdx).
+A user's detail page carries an **Activity** section: the changes made to the account — its details, roles, lockouts, password changes and identity-provider moves — together with the history of every personal access token the user owns: each token created, renamed, given a new expiration, revoked or deleted, and by whom. A token entry names the token it was raised on. The section also records each sign-in to the web app, with the login provider used, and each application the user approved to [connect as them](../../getting-started/mcp-server.mdx#connecting-with-sign-in), with its address and the access granted. Using a personal access token or a connected application is not a sign-in, so it adds no entry. See [Activity Log](../activity-log.mdx).
 
 #### Creating users
 

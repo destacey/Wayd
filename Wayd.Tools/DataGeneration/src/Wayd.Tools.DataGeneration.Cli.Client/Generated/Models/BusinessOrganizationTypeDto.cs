@@ -33,7 +33,7 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 #else
         public string Name { get; set; }
 #endif
-        /// <summary>Its position in the list, lowest first.</summary>
+        /// <summary>Its position in the list, from 1, lowest first.</summary>
         public int? Order { get; set; }
         /// <summary>How many business organizations have it, ended ones included.</summary>
         public int? OrganizationCount { get; set; }

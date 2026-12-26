@@ -45,11 +45,20 @@ vi.mock(import('@/src/hooks'), async (importOriginal) =>
   ),
 )
 
+vi.mock('@/src/services/api/search', () => ({
+  searchSearch: () => mockSearch(),
+}))
+
 let mockPathname = '/'
 vi.mock('next/navigation', () => ({ usePathname: () => mockPathname }))
 
 import { useState } from 'react'
+import {
+  type DiscussionTarget,
+  discussionTag,
+} from '@/src/store/features/common/discussion-tags'
 import { QueryTags } from '@/src/store/features/query-tags'
+import { useGlobalSearchQuery } from '@/src/store/features/search/search-api'
 import {
   ElevationPollingInterval,
   useEndElevationMutation,
@@ -87,6 +96,8 @@ const elevation = (
 const mockRoadmaps = vi.fn()
 const mockProject = vi.fn()
 const mockSlowReport = vi.fn()
+const mockNotes = vi.fn()
+const mockSearch = vi.fn()
 const probeApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     probeRoadmaps: builder.query<string, void>({
@@ -103,6 +114,10 @@ const probeApi = apiSlice.injectEndpoints({
     probeSlowReport: builder.query<string, void>({
       queryFn: async () => ({ data: await mockSlowReport() }),
       providesTags: [QueryTags.Forecast],
+    }),
+    probeNotes: builder.query<string, DiscussionTarget>({
+      queryFn: async (target) => mockNotes(target),
+      providesTags: (_result, _error, target) => [discussionTag(target)],
     }),
   }),
 })
@@ -137,6 +152,17 @@ const EndButton = () => {
 }
 
 const SlowReport = () => <>{probeApi.useProbeSlowReportQuery().data}</>
+
+const Notes = (target: DiscussionTarget) => (
+  <div data-testid={target.channelType}>
+    {probeApi.useProbeNotesQuery(target).data}
+  </div>
+)
+
+const Search = () => {
+  const { data } = useGlobalSearchQuery({ query: 'plan' })
+  return <div data-testid="search">{JSON.stringify(data)}</div>
+}
 
 const NotFound = () => {
   useReloadOnElevation()
@@ -337,6 +363,91 @@ describe('ElevationProvider', () => {
 
     // Assert
     expect(await screen.findByText('Private roadmap')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['is refused', () => Promise.reject(new Error('Offline'))],
+    ['never answers', () => new Promise(() => {})],
+  ])(
+    'ends access when time runs out even if the server %s',
+    async (_, answer) => {
+      // Arrange
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      mockRoadmaps.mockReturnValue('Public and private')
+      mockGet.mockResolvedValue(
+        elevation(
+          ['Roadmaps'],
+          undefined,
+          toInstant(new Date(Date.now() + 30_000)),
+        ),
+      )
+      renderPage()
+      await waitFor(() =>
+        expect(screen.getByTestId('active')).toHaveTextContent('Roadmaps'),
+      )
+
+      // Act
+      mockGet.mockImplementation(answer)
+      mockRoadmaps.mockReturnValue(undefined)
+      await act(() => vi.advanceTimersByTimeAsync(40_000))
+
+      // Assert
+      expect(screen.getByTestId('active')).toHaveTextContent('none')
+      expect(screen.getByTestId('roadmaps')).toBeEmptyDOMElement()
+    },
+  )
+
+  it('clears the conversations on intake requests, and no others, when Demand Management ends', async () => {
+    // Arrange
+    mockGet.mockResolvedValue(elevation(['DemandManagement']))
+    mockNotes.mockResolvedValue({ data: 'Agents only' })
+    const store = renderPage(
+      <>
+        <Notes channelType="demand.intake-request" ownerId="r-1" />
+        <Notes channelType="ppm.project" ownerId="p-1" />
+      </>,
+    )
+    await waitFor(() =>
+      expect(screen.getByTestId('ppm.project')).toHaveTextContent('Agents'),
+    )
+    await waitFor(() => expect(mockGet).toHaveBeenCalled())
+
+    // Act
+    mockGet.mockResolvedValue(elevation())
+    mockNotes.mockResolvedValue({ error: 'Refused' })
+    await refetchElevation(store)
+
+    // Assert
+    await waitFor(() =>
+      expect(screen.getByTestId('demand.intake-request')).toBeEmptyDOMElement(),
+    )
+    expect(screen.getByTestId('ppm.project')).toHaveTextContent('Agents only')
+  })
+
+  it('searches again when access turns on, and drops the results when it ends', async () => {
+    // Arrange
+    mockGet.mockResolvedValue(elevation())
+    mockSearch.mockResolvedValue({ found: 'Public' })
+    const store = renderPage(<Search />)
+    await waitFor(() =>
+      expect(screen.getByTestId('search')).toHaveTextContent('Public'),
+    )
+
+    // Act
+    mockGet.mockResolvedValue(elevation(['Roadmaps']))
+    mockSearch.mockResolvedValue({ found: 'Private' })
+    await refetchElevation(store)
+    await waitFor(() =>
+      expect(screen.getByTestId('search')).toHaveTextContent('Private'),
+    )
+    mockGet.mockResolvedValue(elevation())
+    mockSearch.mockRejectedValue(new Error('Refused'))
+    await refetchElevation(store)
+
+    // Assert
+    await waitFor(() =>
+      expect(screen.getByTestId('search')).toBeEmptyDOMElement(),
+    )
   })
 
   it('asks again after a failed first request, and only then', async () => {

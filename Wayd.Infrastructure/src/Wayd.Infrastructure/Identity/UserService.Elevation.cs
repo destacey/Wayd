@@ -1,7 +1,6 @@
 using CSharpFunctionalExtensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Wayd.Infrastructure.Persistence.Extensions;
 using NodaTime;
 using Wayd.Common.Application.Identity.Elevation;
 using Wayd.Common.Extensions;
@@ -12,7 +11,6 @@ internal partial class UserService
 {
     private const string AlreadyElevated = "Admin access is already on. Add areas to it, or end it first.";
     private const string NotElevated = "Admin access is not on, or has ended.";
-    private const string ElevationChanged = "Admin access was changed in another browser. Try again.";
 
     public async Task<AccessElevationDto> GetElevation(string userId, CancellationToken cancellationToken)
     {
@@ -24,8 +22,44 @@ internal partial class UserService
         return ToDto(available, elevation);
     }
 
-    public async Task<Result<AccessElevationDto>> StartElevation(string userId, StartElevationCommand command, CancellationToken cancellationToken)
+    public Task<Result<AccessElevationDto>> StartElevation(string userId, StartElevationCommand command, CancellationToken cancellationToken) =>
+        WhileLocked(userId, (user, ct) => Start(user, command, ct), cancellationToken);
+
+    public Task<Result<AccessElevationDto>> AddElevationAreas(string userId, IReadOnlyCollection<ElevationArea> areas, CancellationToken cancellationToken) =>
+        WhileLocked(userId, (user, ct) => AddAreas(user, areas, ct), cancellationToken);
+
+    public Task EndElevation(string userId, CancellationToken cancellationToken) =>
+        WhileLocked(userId, async (user, ct) =>
+        {
+            await _userIdentityStore.EndElevation(user, CurrentActor(), _dateTimeProvider.Now, ct);
+            return Result.Success();
+        }, cancellationToken);
+
+    /// <summary>
+    /// Runs a change to the user's elevation in a transaction holding the elevation lock, with the user as they are
+    /// once it is held: a deactivation or role change it waited for has been saved by then, and one that comes after
+    /// finds what this saved.
+    /// </summary>
+    private async Task<T> WhileLocked<T>(string userId, Func<ApplicationUser, CancellationToken, Task<T>> change, CancellationToken cancellationToken)
     {
+        T result = default!;
+        await _userIdentityStore.ExecuteInTransaction(async ct =>
+        {
+            await _userIdentityStore.AcquireElevationLock(ct);
+
+            var user = await _db.Users.FirstAsync(u => u.Id == userId, ct);
+            // The request may have loaded the user before the lock was held, and a query keeps what is tracked.
+            await _db.Entry(user).ReloadAsync(ct);
+
+            result = await change(user, ct);
+        }, cancellationToken);
+
+        return result;
+    }
+
+    private async Task<Result<AccessElevationDto>> Start(ApplicationUser user, StartElevationCommand command, CancellationToken cancellationToken)
+    {
+        var userId = user.Id;
         var available = await ElevatableAreas(userId, cancellationToken);
         var areas = Ordered(command.Areas);
         if (NotAllowed(areas, available) is { } refusal)
@@ -48,18 +82,16 @@ internal partial class UserService
         elevation.StartedAt = now;
         elevation.EndsAt = now + Duration.FromHours((int)command.Duration);
 
-        var user = await _db.Users.FirstAsync(u => u.Id == userId, cancellationToken);
         user.RecordElevationStart(areas, elevation.Reason, elevation.EndsAt, CurrentActor(), now);
-
-        if (!await SaveElevation(user, cancellationToken))
-            return Result.Failure<AccessElevationDto>(ElevationChanged);
+        await _db.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation("User {UserId} elevated {Areas} until {EndsAt}.", userId, areas, elevation.EndsAt);
         return ToDto(available, elevation);
     }
 
-    public async Task<Result<AccessElevationDto>> AddElevationAreas(string userId, IReadOnlyCollection<ElevationArea> areas, CancellationToken cancellationToken)
+    private async Task<Result<AccessElevationDto>> AddAreas(ApplicationUser user, IReadOnlyCollection<ElevationArea> areas, CancellationToken cancellationToken)
     {
+        var userId = user.Id;
         var available = await ElevatableAreas(userId, cancellationToken);
         var requested = Ordered(areas);
         if (NotAllowed(requested, available) is { } refusal)
@@ -76,39 +108,11 @@ internal partial class UserService
 
         elevation.Areas = [.. Ordered(elevation.Areas.Concat(added))];
 
-        var user = await _db.Users.FirstAsync(u => u.Id == userId, cancellationToken);
         user.RecordElevationAreasAdded(added, [.. elevation.Areas], CurrentActor(), now);
-
-        if (!await SaveElevation(user, cancellationToken))
-            return Result.Failure<AccessElevationDto>(ElevationChanged);
+        await _db.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation("User {UserId} added {Areas} to their elevation.", userId, added);
         return ToDto(available, elevation);
-    }
-
-    public async Task EndElevation(string userId, CancellationToken cancellationToken)
-    {
-        // Retried rather than refused: whatever another browser just changed, the user asked for the access to stop.
-        for (var attempt = 0; attempt < 3; attempt++)
-        {
-            var now = _dateTimeProvider.Now;
-            var elevation = await _db.AccessElevations.FirstOrDefaultAsync(e => e.UserId == userId, cancellationToken);
-            if (elevation is null || !elevation.IsActiveAt(now))
-                return;
-
-            elevation.EndsAt = now;
-
-            var user = await _db.Users.FirstAsync(u => u.Id == userId, cancellationToken);
-            user.RecordElevationEnd([.. elevation.Areas], CurrentActor(), now);
-
-            if (await SaveElevation(user, cancellationToken))
-            {
-                _logger.LogInformation("User {UserId} ended their elevation.", userId);
-                return;
-            }
-        }
-
-        throw new ConflictException(ElevationChanged);
     }
 
     /// <summary>
@@ -142,27 +146,6 @@ internal partial class UserService
 
         var refused = requested.Except(available).Select(a => a.GetDisplayName()).ToList();
         return refused.Count == 0 ? null : $"Your roles do not let you elevate: {string.Join(", ", refused)}.";
-    }
-
-    /// <summary>
-    /// Saves the elevation with the event recording it. False when another browser changed it first; nothing is then
-    /// saved, and nothing is left tracked for a later save to pick up.
-    /// </summary>
-    private async Task<bool> SaveElevation(ApplicationUser user, CancellationToken cancellationToken)
-    {
-        try
-        {
-            await _db.SaveChangesAsync(cancellationToken);
-            return true;
-        }
-        catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException || ex.IsUniqueViolation())
-        {
-            user.ClearDomainEvents();
-            foreach (var entry in _db.ChangeTracker.Entries<AccessElevation>().ToList())
-                entry.State = EntityState.Detached;
-
-            return false;
-        }
     }
 
     private AccessElevationDto ToDto(IReadOnlyList<ElevationArea> available, AccessElevation? elevation)

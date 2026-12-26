@@ -35,7 +35,7 @@ public sealed class IntakeRequestImportDefinitionTests
     public IntakeRequestImportDefinitionTests()
     {
         _definition = new IntakeRequestImportDefinition(
-            _scenario.DbContext, _scenario.Statuses.Object, _scenario.User.Object, _scenario.Clock, _featureFlags.Object,
+            _scenario.DbContext, _scenario.Statuses.Object, _scenario.User.Object, _scenario.Principal.Object, _scenario.Clock, _featureFlags.Object,
             new ImportPayloadSerializer());
 
         _requester = _scenario.Employee();
@@ -478,5 +478,24 @@ public sealed class IntakeRequestImportDefinitionTests
 
         // Assert
         _scenario.DbContext.IntakeRequests.Single().Estimate.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DescribeCreatedRecords_NamesAPrivateDesksRequests_OnlyToThoseWhoMaySeeThem(bool administers)
+    {
+        // Arrange
+        var requester = _scenario.Employee();
+        var visible = _scenario.Request(_scenario.Desk(), requester);
+        var hidden = _scenario.Request(_scenario.Desk(IntakeDeskVisibility.Private), requester);
+        _scenario.Principal.Setup(p => p.HoldsPermission("Permissions.IntakeRequests.View", It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _scenario.Principal.Setup(p => p.HoldsPermission("Permissions.IntakeRequests.Administer", It.IsAny<CancellationToken>())).ReturnsAsync(administers);
+
+        // Act
+        var links = await _definition.DescribeCreatedRecords([visible.Id, hidden.Id], TestContext.Current.CancellationToken);
+
+        // Assert
+        links.Keys.Should().BeEquivalentTo(administers ? [visible.Id, hidden.Id] : new[] { visible.Id });
     }
 }

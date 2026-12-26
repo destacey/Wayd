@@ -60,6 +60,7 @@ internal partial class UserService
         // from leaving the removals, and the event recording both, committed on their own.
         await _userIdentityStore.ExecuteInTransaction(async ct =>
         {
+            await _userIdentityStore.AcquireElevationLock(ct);
             var result = await _userManager.RemoveFromRolesAsync(user, rolesToRemove);
             if (!result.Succeeded)
             {
@@ -167,6 +168,7 @@ internal partial class UserService
                 var result = IdentityResult.Success;
                 await _userIdentityStore.ExecuteInTransaction(async ct =>
                 {
+                    await _userIdentityStore.AcquireElevationLock(ct);
                     result = await _userManager.RemoveFromRoleAsync(user, roleName);
                     if (result.Succeeded)
                         await _userIdentityStore.EndUngrantedElevation(user, CurrentActor(), _dateTimeProvider.Now, ct);

@@ -23,7 +23,7 @@ public class AccessElevation
     /// <summary>When it runs out, moved to the moment the user ended it if they did so early.</summary>
     public Instant EndsAt { get; set; }
 
-    /// <summary>Changes on every write, so two browsers changing the elevation at once cannot both commit.</summary>
+    /// <summary>Changes on every write, so a writer that did not take the elevation lock cannot overwrite one that did.</summary>
     public byte[]? Version { get; set; }
 
     public bool IsActiveAt(Instant instant) => instant < EndsAt;

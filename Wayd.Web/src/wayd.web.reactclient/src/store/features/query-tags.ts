@@ -44,6 +44,7 @@ export enum QueryTags {
   UnreadNotificationCount = 'Common.UnreadNotificationCount',
   RecordMuteStatus = 'Common.RecordMuteStatus',
   MyMutes = 'Common.MyMutes',
+  GlobalSearch = 'Common.GlobalSearch',
   Discussion = 'Common.Discussion',
   DiscussionSettings = 'Common.DiscussionSettings',
   HealthCheck = 'Common.HealthCheck',

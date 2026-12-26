@@ -196,9 +196,13 @@ internal class RoleService(
 
         await using (var unitOfWork = await _db.BeginUnitOfWork(cancellationToken))
         {
+            var removesElevation = toRemove.Any(c => ApplicationPermissions.ElevationAreaOf(c.ClaimValue!) is not null);
+            if (removesElevation)
+                await _db.AcquireElevationLock(cancellationToken);
+
             await _db.SaveChangesAsync(cancellationToken);
 
-            if (toRemove.Any(c => ApplicationPermissions.ElevationAreaOf(c.ClaimValue!) is not null))
+            if (removesElevation)
             {
                 var memberIds = await _db.UserRoles.Where(ur => ur.RoleId == role.Id).Select(ur => ur.UserId).ToListAsync(cancellationToken);
                 await _db.EndUngrantedElevations(memberIds, CurrentActor(), _dateTimeProvider.Now, cancellationToken);

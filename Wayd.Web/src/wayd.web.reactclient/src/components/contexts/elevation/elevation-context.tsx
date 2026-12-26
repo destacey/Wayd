@@ -57,6 +57,9 @@ export const ElevationContext = createContext<ElevationContextType>({
 /** The least time between checks for an end that the server has yet to reach. */
 const END_CHECK_MS = 5_000
 
+/** How long past its end access may stay on screen while the server is asked. */
+const END_ANSWER_MS = 5_000
+
 const NO_AREAS: ElevationArea[] = []
 
 /**
@@ -70,6 +73,9 @@ export const ElevationProvider = ({ children }: PropsWithChildren) => {
   const dispatch = useAppDispatch()
   const pathname = usePathname()
   const [known, setKnown] = useState<AccessElevationDto>()
+  // The answer whose access ran out while the server could not be reached. It
+  // stays the query's data until a request succeeds, and must not count again.
+  const [expired, setExpired] = useState<AccessElevationDto>()
   const [pageKey, setPageKey] = useState(0)
   const [formArea, setFormArea] = useState<{ area?: ElevationArea }>()
 
@@ -88,7 +94,7 @@ export const ElevationProvider = ({ children }: PropsWithChildren) => {
 
   // Reloading a page clears this query too; the last answer stands until the
   // next, so the indicator does not blink off.
-  if (data && data !== known) setKnown(data)
+  if (data && data !== known && data !== expired) setKnown(data)
 
   const active = known?.active ?? null
   const elevatedAreas = active?.areas ?? NO_AREAS
@@ -126,15 +132,32 @@ export const ElevationProvider = ({ children }: PropsWithChildren) => {
     refreshOnce()?.then(refreshUser, () => {})
   }, [tokenIsStale, fulfilledTimeStamp, refreshUser])
 
+  // The server says whether access has ended, since this clock may be wrong.
+  // Without an answer it ends here, so being offline does not extend it.
   const endsAt = active?.endsAt
   useEffect(() => {
-    if (!endsAt || !fulfilledTimeStamp) return
+    if (!endsAt) return
+    let settled = false
+    let deadline: ReturnType<typeof setTimeout>
+    const expire = () => {
+      if (settled) return
+      settled = true
+      setExpired(data)
+      setKnown((last) => last && { ...last, active: null })
+    }
     const timer = setTimeout(
-      refetch,
+      () => {
+        deadline = setTimeout(expire, END_ANSWER_MS)
+        void refetch().then(({ isError }) => isError && expire())
+      },
       Math.max(instantTime(endsAt) - Date.now() + 1_000, END_CHECK_MS),
     )
-    return () => clearTimeout(timer)
-  }, [endsAt, fulfilledTimeStamp, refetch])
+    return () => {
+      settled = true
+      clearTimeout(timer)
+      clearTimeout(deadline)
+    }
+  }, [endsAt, data, fulfilledTimeStamp, refetch])
 
   const availableAreas = known?.availableAreas ?? []
   const closeForm = () => setFormArea(undefined)

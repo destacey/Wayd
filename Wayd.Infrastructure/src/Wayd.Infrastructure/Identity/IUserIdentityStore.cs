@@ -78,6 +78,12 @@ public interface IUserIdentityStore : IScopedService
     Task ExecuteInTransaction(Func<CancellationToken, Task> action, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Takes the lock that keeps an elevation and the grants behind it from changing at once, held until the open
+    /// transaction ends. Must be called inside <see cref="ExecuteInTransaction"/>, before its first write.
+    /// </summary>
+    Task AcquireElevationLock(CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Ends the elevation the user has on, if any, and records it. Call it inside <see cref="ExecuteInTransaction"/>
     /// with the change that takes the account away.
     /// </summary>

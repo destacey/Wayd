@@ -1,6 +1,7 @@
 import type { ElevationArea } from '@/src/services/api/wayd.schemas'
 import type { AppDispatch, RootState } from '@/src/store'
 import { apiSlice } from '@/src/store/features/apiSlice'
+import { DiscussionChannelTypes } from '@/src/store/features/common/discussion-tags'
 import { QueryTags } from '@/src/store/features/query-tags'
 
 type QueryCacheKey = keyof RootState['api']['provided']['keys']
@@ -31,6 +32,15 @@ const TAGS_BY_AREA: Record<ElevationArea, QueryTags[]> = {
   TimeAway: [QueryTags.EmployeeTimeAway],
 }
 
+/**
+ * The conversations on intake requests, which hold notes for a desk's agents
+ * alone. Conversations on other records share the tag and stay.
+ */
+const intakeDiscussionTags = ({ api }: RootState) =>
+  Object.keys(api.provided.tags[QueryTags.Discussion] ?? {})
+    .filter((id) => id.startsWith(`${DiscussionChannelTypes.IntakeRequest}:`))
+    .map((id) => ({ type: QueryTags.Discussion, id }))
+
 const EVERY_OTHER_TAG = Object.values(QueryTags).filter(
   (tag) => tag !== QueryTags.AccessElevation,
 )
@@ -48,11 +58,14 @@ export const refreshCache =
   (dispatch: AppDispatch, getState: () => RootState) => {
     if (ended.length > 0) {
       const { queries, provided } = getState().api
-      const hidden = apiSlice.util.selectInvalidatedBy(
-        getState(),
-        ended.flatMap((area) => TAGS_BY_AREA[area]),
-      )
-      // An untagged response, such as a search result, could be of any area.
+      const hidden = apiSlice.util.selectInvalidatedBy(getState(), [
+        QueryTags.GlobalSearch,
+        ...ended.flatMap((area) => TAGS_BY_AREA[area]),
+        ...(ended.includes('DemandManagement')
+          ? intakeDiscussionTags(getState())
+          : []),
+      ])
+      // An untagged response could be of any area.
       const untagged = Object.keys(queries).filter(
         (key) => !provided.keys[key as QueryCacheKey]?.length,
       )

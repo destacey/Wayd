@@ -172,6 +172,9 @@ internal sealed class UserIdentityStore(WaydDbContext db, ILogger<UserIdentitySt
         await unitOfWork.CommitAsync(cancellationToken);
     }
 
+    public Task AcquireElevationLock(CancellationToken cancellationToken = default) =>
+        _db.AcquireElevationLock(cancellationToken);
+
     public Task EndElevation(ApplicationUser user, EventActor actor, Instant now, CancellationToken cancellationToken = default) =>
         _db.EndElevation(user, actor, now, cancellationToken);
 

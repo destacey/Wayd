@@ -20,8 +20,8 @@ using Wayd.Infrastructure.Persistence.Context;
 namespace Wayd.Infrastructure.IntegrationTests.Sut.Identity;
 
 /// <summary>
-/// What an account change does to an elevation that is on, and how a save that fails is told apart from one another
-/// browser got to first. Both rest on the database: the transaction, the row version and its errors.
+/// What an account change does to an elevation that is on, or is being turned on at that moment. Both rest on the
+/// database: the transaction and the lock.
 /// </summary>
 [Collection(nameof(SqlServerTestCollection))]
 public sealed class UserServiceElevationTests(SqlServerDbContextFixture fixture) : IAsyncLifetime
@@ -143,30 +143,83 @@ public sealed class UserServiceElevationTests(SqlServerDbContextFixture fixture)
         result.Value.Active!.Areas.Should().Equal(ElevationArea.StoryMaps);
     }
 
-    [Fact]
-    public async Task Start_IsRefusedAsChangedElsewhere_WhenAnotherBrowserStartedFirst()
+    /// <summary>
+    /// Each has to wait for whoever holds the lock before it writes, or an elevation could be saved on a grant being
+    /// taken away and come back with it.
+    /// </summary>
+    [Theory]
+    [InlineData("start")]
+    [InlineData("add")]
+    [InlineData("end")]
+    [InlineData("deactivate")]
+    [InlineData("user's roles")]
+    [InlineData("role's members")]
+    [InlineData("role's permissions")]
+    public async Task EveryChangeToAnElevationOrItsGrants_WaitsForTheLock(string change)
     {
-        // Arrange — the other browser's row lands after this one found none, while it names its actor
+        // Arrange
         var ct = TestContext.Current.CancellationToken;
-        var user = await SeedUser(await SeedRole(ElevationArea.Roadmaps));
-        var stored = false;
-        _currentUser.Setup(u => u.GetUserId()).Returns(() =>
-        {
-            if (!stored)
-            {
-                stored = true;
-                Store(user.Id, ElevationArea.Roadmaps, ct).GetAwaiter().GetResult();
-            }
-
-            return "integration-test-user";
-        });
+        var role = await SeedRole(ElevationArea.Roadmaps, ElevationArea.StoryMaps);
+        var user = await SeedUser(role);
+        if (change != "start")
+            await Store(user.Id, ElevationArea.Roadmaps, ct);
+        var sut = CreateUserService();
+        await using var holder = _fixture.CreateContext();
+        var held = await holder.BeginUnitOfWork(ct);
+        await holder.AcquireElevationLock(ct);
 
         // Act
-        var result = await CreateUserService().StartElevation(user.Id, Start(ElevationArea.Roadmaps), ct);
+        Task running = change switch
+        {
+            "start" => sut.StartElevation(user.Id, Start(ElevationArea.Roadmaps), ct),
+            "add" => sut.AddElevationAreas(user.Id, [ElevationArea.StoryMaps], ct),
+            "end" => sut.EndElevation(user.Id, ct),
+            "deactivate" => sut.DeactivateUserAsync(new DeactivateUserCommand(user.Id), ct),
+            "user's roles" => sut.AssignRolesAsync(new AssignUserRolesCommand(user.Id, []), ct),
+            "role's members" => sut.ManageRoleUsersAsync(new ManageRoleUsersCommand(role.Id, [], [user.Id]), ct),
+            _ => CreateRoleService().UpdatePermissions(new UpdateRolePermissionsCommand(role.Id, []), ct),
+        };
+        var waited = await WaitsForTheLock(running, ct);
+        await held.DisposeAsync();
+        await running;
+
+        // Assert
+        waited.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("grant", false)]
+    [InlineData("grant", true)]
+    [InlineData("account", false)]
+    [InlineData("account", true)]
+    public async Task StartOrAdd_IsRefused_WhenWhatItWaitedForTookTheGrantAway(string taken, bool adding)
+    {
+        // Arrange
+        var ct = TestContext.Current.CancellationToken;
+        var role = await SeedRole(ElevationArea.Roadmaps, ElevationArea.StoryMaps);
+        var user = await SeedUser(role);
+        if (adding)
+            await Store(user.Id, ElevationArea.Roadmaps, ct);
+        var sut = CreateUserService();
+        await using var revoking = _fixture.CreateContext();
+        await using var unitOfWork = await revoking.BeginUnitOfWork(ct);
+        await revoking.AcquireElevationLock(ct);
+
+        // Act
+        var running = adding
+            ? sut.AddElevationAreas(user.Id, [ElevationArea.StoryMaps], ct)
+            : sut.StartElevation(user.Id, Start(ElevationArea.StoryMaps), ct);
+        await WaitsForTheLock(running, ct);
+        if (taken == "grant")
+            await revoking.RoleClaims.Where(c => c.RoleId == role.Id).ExecuteDeleteAsync(ct);
+        else
+            await revoking.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.IsActive, false), ct);
+        await unitOfWork.CommitAsync(ct);
+        var result = await running;
 
         // Assert
         result.IsFailure.Should().BeTrue();
-        result.Error.Should().Contain("another browser");
+        result.Error.Should().Contain("do not let you elevate");
     }
 
     [Fact]
@@ -183,6 +236,30 @@ public sealed class UserServiceElevationTests(SqlServerDbContextFixture fixture)
 
         // Assert
         await act.Should().ThrowAsync<DbUpdateException>();
+    }
+
+    /// <summary>Whether the change queues for the elevation lock, rather than finishing while another holds it.</summary>
+    private async Task<bool> WaitsForTheLock(Task change, CancellationToken cancellationToken)
+    {
+        await using var context = _fixture.CreateContext();
+        var deadline = DateTime.UtcNow.AddSeconds(20);
+        while (!change.IsCompleted && DateTime.UtcNow < deadline)
+        {
+            var waiting = await context.Database
+                .SqlQueryRaw<int>(
+                    """
+                    SELECT COUNT(*) AS [Value] FROM sys.dm_tran_locks
+                    WHERE resource_type = N'APPLICATION' AND request_status = N'WAIT'
+                      AND resource_description LIKE N'%Wayd.AccessElevations%'
+                    """)
+                .SingleAsync(cancellationToken);
+            if (waiting > 0)
+                return true;
+
+            await Task.Delay(TimeSpan.FromMilliseconds(50), cancellationToken);
+        }
+
+        return false;
     }
 
     private static StartElevationCommand Start(params ElevationArea[] areas) => new(areas, "Clean up", ElevationDuration.OneHour);

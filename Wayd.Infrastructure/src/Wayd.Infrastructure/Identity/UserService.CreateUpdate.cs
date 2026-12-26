@@ -1456,6 +1456,7 @@ internal partial class UserService
             {
                 await _userIdentityStore.ExecuteInTransaction(async ct =>
                 {
+                    await _userIdentityStore.AcquireElevationLock(ct);
                     result = await _userManager.UpdateAsync(user);
                     if (result.Succeeded)
                     {

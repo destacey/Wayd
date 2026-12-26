@@ -1,6 +1,13 @@
 // @vitest-environment jsdom
 import { configureStore } from '@reduxjs/toolkit'
 import { refused } from '@/src/services/api-response-error-test-utils'
+import {
+  TeamRelationships,
+  ThemeCounting,
+  UnestimatedHandling,
+  WorkDistributionDimension,
+  WorkDistributionMeasure,
+} from '@/src/services/api/wayd.schemas'
 import { asCalendarDate } from '@/src/utils/calendar-date'
 import { apiSlice } from '../apiSlice'
 import { businessOrganizationsApi } from './business-organizations-api'
@@ -14,6 +21,7 @@ const {
   getOwnedTeams,
   getOrganization,
   getTeam,
+  getDistribution,
   getActivity,
   addMembership,
   updateMembership,
@@ -30,6 +38,7 @@ const {
   getOwnedTeams: vi.fn(),
   getOrganization: vi.fn(),
   getTeam: vi.fn(),
+  getDistribution: vi.fn(),
   getActivity: vi.fn(),
   addMembership: vi.fn(),
   updateMembership: vi.fn(),
@@ -59,6 +68,7 @@ vi.mock(
 vi.mock(import('@/src/services/api/teams'), async (importOriginal) => ({
   ...(await importOriginal()),
   teamsGetById: getTeam,
+  teamsGetTeamWorkDistribution: getDistribution,
   teamsGetActivities: getActivity,
   teamsAddTeamMembership: addMembership,
   teamsUpdateTeamMembership: updateMembership,
@@ -212,6 +222,58 @@ describe('recordOwnersApi', () => {
       // Assert
       expect(call).toHaveBeenCalledWith('retail', request)
       expectReloads(1)
+    },
+  )
+
+  it.each([
+    [
+      WorkDistributionDimension.BusinessOrganization,
+      TeamRelationships.Historical,
+      2,
+    ],
+    [WorkDistributionDimension.Portfolio, TeamRelationships.Current, 2],
+    [WorkDistributionDimension.Portfolio, TeamRelationships.Historical, 1],
+  ])(
+    'after a change, reloads the work distribution report by %s with %s relationships as it needs',
+    async (dimension, teamRelationships, loads) => {
+      // Arrange
+      getDistribution.mockResolvedValue({ groups: [] })
+      const store = await openRecords()
+      await store.dispatch(
+        teamApi.endpoints.getTeamWorkDistribution.initiate({
+          teamType: 'team',
+          teamIdOrCode: 'PAY',
+          from: '2026-07-01',
+          to: '2026-09-28',
+          dimension,
+          measure: WorkDistributionMeasure.Count,
+          unestimated: UnestimatedHandling.Exclude,
+          themeCounting: ThemeCounting.SplitEvenly,
+          teamRelationships,
+        }),
+      )
+
+      // Act
+      await store.dispatch(
+        recordOwnersApi.endpoints.changeRecordOwner.initiate({
+          ...subject,
+          request: {
+            organizationId: 'retail',
+            effectiveOn: asCalendarDate('2027-01-01'),
+          },
+        }),
+      )
+      await flush()
+
+      // Assert
+      expect(getDistribution).toHaveBeenCalledTimes(loads)
+      expect(getDistribution).toHaveBeenLastCalledWith(
+        'PAY',
+        expect.objectContaining({
+          Dimension: dimension,
+          TeamRelationships: teamRelationships,
+        }),
+      )
     },
   )
 

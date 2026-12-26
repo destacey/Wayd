@@ -93,6 +93,7 @@ import type { BaseOptionType } from 'antd/es/select'
 import {
   BacklogHealthThresholds,
   DependencyDto,
+  TeamRelationships,
   WorkDistributionDimension,
   WorkDistributionMeasure,
   TeamWorkDistributionDto,
@@ -124,6 +125,7 @@ export interface GetTeamWorkDistributionRequest {
   measure: WorkDistributionMeasure
   unestimated: UnestimatedHandling
   themeCounting: ThemeCounting
+  teamRelationships: TeamRelationships
 }
 
 export interface GetTeamDependencyAnalysisRequest {
@@ -290,6 +292,7 @@ export const teamApi = apiSlice.injectEndpoints({
             Measure: request.measure,
             Unestimated: request.unestimated,
             ThemeCounting: request.themeCounting,
+            TeamRelationships: request.teamRelationships,
           }
           return request.teamType === 'team-of-teams'
             ? await teamsOfTeamsGetWorkDistribution(
@@ -298,10 +301,16 @@ export const teamApi = apiSlice.injectEndpoints({
               )
             : await teamsGetTeamWorkDistribution(request.teamIdOrCode, params)
         }),
-      // Built from synced work items, so it goes stale whenever the backlog does.
+      // Built from synced work items, so it goes stale whenever the backlog does. By business
+      // organization it follows changes of owner, and by current relationships closures and moves, which
+      // reload owners too.
       providesTags: (result, error, arg) => [
         QueryTags.TeamBacklog,
         { type: QueryTags.TeamBacklog, id: arg.teamIdOrCode },
+        ...(arg.dimension === WorkDistributionDimension.BusinessOrganization ||
+        arg.teamRelationships === TeamRelationships.Current
+          ? [QueryTags.RecordOwner]
+          : []),
       ],
     }),
 

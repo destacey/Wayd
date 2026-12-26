@@ -39,7 +39,17 @@ public sealed record TeamStructure(
     IReadOnlyList<TeamStructureMembership> Memberships,
     IReadOnlyList<TeamSizingPeriod> SizingPeriods);
 
-public sealed record TeamStructureTeam(Guid Id, int Key, string Code, string Name, TeamType Type);
+/// <param name="ActiveFrom">The team's first active day; null when not known, which counts as always.</param>
+/// <param name="ActiveTo">The team's last active day, inclusive; null while none is set.</param>
+public sealed record TeamStructureTeam(
+    Guid Id, int Key, string Code, string Name, TeamType Type, LocalDate? ActiveFrom = null, LocalDate? ActiveTo = null)
+{
+    /// <summary>Whether the team was active on <paramref name="date"/>, both ends inclusive.</summary>
+    public bool IsActiveOn(LocalDate date) => (ActiveFrom is null || ActiveFrom <= date) && (ActiveTo is null || date <= ActiveTo);
+
+    /// <summary>Whether the team was active on any day from <paramref name="from"/> to <paramref name="to"/>, both ends inclusive.</summary>
+    public bool IsActiveWithin(LocalDate from, LocalDate to) => (ActiveFrom is null || ActiveFrom <= to) && (ActiveTo is null || from <= ActiveTo);
+}
 
 /// <param name="End">Inclusive; null while the membership is open-ended.</param>
 public sealed record TeamStructureMembership(Guid ChildId, Guid ParentId, LocalDate Start, LocalDate? End)

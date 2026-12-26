@@ -16,15 +16,20 @@ import type { TimeRangePickerProps } from 'antd'
 import { Dayjs } from 'dayjs'
 import { FC, ReactNode, useState } from 'react'
 import {
+  TeamRelationships,
   WorkDistributionDimension,
   WorkDistributionMeasure,
   TeamWorkDistributionDto,
   ThemeCounting,
   UnestimatedHandling,
 } from '@/src/services/api/wayd.schemas'
+import { useFeatureFlag } from '@/src/hooks'
 import { useGetTeamWorkDistributionQuery } from '@/src/store/features/organizations/team-api'
 import { parseCalendarDate, todayInZone } from '@/src/utils/calendar-date'
-import { toApiResponseError } from '@/src/utils/problem-details'
+import {
+  apiErrorMessage,
+  toApiResponseError,
+} from '@/src/utils/problem-details'
 import { METRIC_CARD_FLEX, MetricCard } from '../../metrics'
 import WaydTooltip from '../../wayd-tooltip'
 import WaydEmpty from '../../wayd-empty'
@@ -37,7 +42,9 @@ import {
   formatShare,
   groupSwatches,
 } from './work-distribution-formatting'
+import WorkDistributionLeftOut from './work-distribution-left-out'
 import WorkDistributionOverTime from './work-distribution-over-time'
+import WorkDistributionOwnerChanges from './work-distribution-owner-changes'
 import WorkDistributionTeamMatrix from './work-distribution-team-matrix'
 
 const { Title, Text } = Typography
@@ -111,6 +118,7 @@ export interface WorkDistributionSettings {
   measure: WorkDistributionMeasure
   unestimated: UnestimatedHandling
   themeCounting: ThemeCounting
+  teamRelationships: TeamRelationships
 }
 
 export interface WorkDistributionReportViewProps {
@@ -121,6 +129,8 @@ export interface WorkDistributionReportViewProps {
   onSettingsChange: (settings: WorkDistributionSettings) => void
   /** A team of teams rolls up the teams beneath it, which the By Team view breaks out. */
   isTeamOfTeams: boolean
+  /** Whether work can be allocated by business organization, which only exists with its feature on. */
+  offersBusinessOrganizations: boolean
   /**
    * The team's time zone, which decides what today is until the report says
    * which zone it used (the system time zone for a team without one).
@@ -231,6 +241,12 @@ const SummaryCards: FC<{
   )
 }
 
+/** On a single team the choice decides only the owner, so it is explained by that alone. */
+const relationshipsTooltip = (isTeamOfTeams: boolean, withOwner: boolean) =>
+  isTeamOfTeams
+    ? `Historical counts each item where its team was on the day it was done${withOwner ? ', under the owner it had then' : ''}. Current counts all the work of the teams that are here now, even from before they joined${withOwner ? ", under today's owner" : ''}. A closed team stays in the last team of teams it was in.`
+    : "Historical puts each item under the business organization that owned the team on the day it was done. Current puts everything under today's owner, or for a closed team, the owner of the last team of teams it was in."
+
 export const WorkDistributionReportView: FC<
   WorkDistributionReportViewProps
 > = ({
@@ -240,6 +256,7 @@ export const WorkDistributionReportView: FC<
   settings,
   onSettingsChange,
   isTeamOfTeams,
+  offersBusinessOrganizations,
   timeZone,
 }) => {
   const { token } = theme.useToken()
@@ -249,8 +266,11 @@ export const WorkDistributionReportView: FC<
     onSettingsChange({ ...settings, ...change })
 
   const { dimension, measure } = settings
+  // While a new request runs the report still shows the last one, so its results are described by what it holds
+  // rather than by the settings.
+  const shownDimension = distribution?.dimension ?? dimension
   const overlapping =
-    dimension === WorkDistributionDimension.StrategicTheme &&
+    shownDimension === WorkDistributionDimension.StrategicTheme &&
     settings.themeCounting === ThemeCounting.CountFully
   const swatches = distribution ? groupSwatches(distribution.groups, token) : []
   const activeView = !isTeamOfTeams && view === 'teams' ? 'breakdown' : view
@@ -265,7 +285,7 @@ export const WorkDistributionReportView: FC<
         return (
           <WorkDistributionTeamMatrix
             distribution={distribution}
-            dimension={dimension}
+            dimension={shownDimension}
             measure={measure}
           />
         )
@@ -274,7 +294,7 @@ export const WorkDistributionReportView: FC<
           <WorkDistributionOverTime
             distribution={distribution}
             swatches={swatches}
-            dimension={dimension}
+            dimension={shownDimension}
           />
         )
       default:
@@ -282,7 +302,7 @@ export const WorkDistributionReportView: FC<
           <WorkDistributionBreakdown
             distribution={distribution}
             swatches={swatches}
-            dimension={dimension}
+            dimension={shownDimension}
             measure={measure}
             overlapping={overlapping}
             showContributor={isTeamOfTeams}
@@ -300,7 +320,7 @@ export const WorkDistributionReportView: FC<
         <WaydTooltip
           title={
             isTeamOfTeams
-              ? 'Where the work completed by this team of teams, and every team beneath it, went. Each team counts toward the parent it had on the day the work was done.'
+              ? 'Where the work completed by this team of teams, and every team beneath it, went.'
               : "Where the team's completed work went."
           }
           helpCursor
@@ -354,10 +374,16 @@ export const WorkDistributionReportView: FC<
           <Segmented<WorkDistributionDimension>
             value={dimension}
             onChange={(value) => set({ dimension: value })}
-            options={Object.values(WorkDistributionDimension).map((value) => ({
-              value,
-              label: DIMENSION_LABELS[value],
-            }))}
+            options={Object.values(WorkDistributionDimension)
+              .filter(
+                (value) =>
+                  offersBusinessOrganizations ||
+                  value !== WorkDistributionDimension.BusinessOrganization,
+              )
+              .map((value) => ({
+                value,
+                label: DIMENSION_LABELS[value],
+              }))}
           />
         </Space>
         {measure !== WorkDistributionMeasure.Count && (
@@ -392,6 +418,27 @@ export const WorkDistributionReportView: FC<
             />
           </Space>
         )}
+        {(isTeamOfTeams ||
+          dimension === WorkDistributionDimension.BusinessOrganization) && (
+          <Space>
+            <Text type="secondary">Team relationships</Text>
+            <WaydTooltip
+              title={relationshipsTooltip(
+                isTeamOfTeams,
+                offersBusinessOrganizations,
+              )}
+            >
+              <Segmented<TeamRelationships>
+                value={settings.teamRelationships}
+                onChange={(value) => set({ teamRelationships: value })}
+                options={[
+                  { value: TeamRelationships.Historical, label: 'Historical' },
+                  { value: TeamRelationships.Current, label: 'Current' },
+                ]}
+              />
+            </WaydTooltip>
+          </Space>
+        )}
       </Flex>
 
       {error ? (
@@ -400,7 +447,9 @@ export const WorkDistributionReportView: FC<
           showIcon
           title="The work distribution report could not be loaded."
           description={
-            validationMessages(error).length > 0 && (
+            validationMessages(error).length === 0 ? (
+              apiErrorMessage(error, '')
+            ) : (
               <ul style={{ margin: 0, paddingInlineStart: 20 }}>
                 {validationMessages(error).map((message) => (
                   <li key={message}>{message}</li>
@@ -419,6 +468,17 @@ export const WorkDistributionReportView: FC<
             />
           </Flex>
 
+          <WorkDistributionLeftOut leftOut={distribution?.leftOut} />
+
+          {distribution &&
+            shownDimension ===
+              WorkDistributionDimension.BusinessOrganization && (
+              <WorkDistributionOwnerChanges
+                changes={distribution.ownerChanges}
+                relationships={distribution.teamRelationships}
+              />
+            )}
+
           <Tabs
             activeKey={activeView}
             onChange={(key) => setView(key as WorkDistributionView)}
@@ -429,12 +489,20 @@ export const WorkDistributionReportView: FC<
             ]}
           />
           <Spin spinning={isLoading && !!distribution}>{content}</Spin>
-          {dimension === WorkDistributionDimension.StrategicTheme && (
+          {shownDimension === WorkDistributionDimension.StrategicTheme && (
             <Text type="secondary" style={{ fontSize: 12 }}>
               A project uses its own themes, or its program&apos;s when it has
               none.
               {settings.themeCounting === ThemeCounting.SplitEvenly &&
                 ' Work on a project with several themes is split evenly between them.'}
+            </Text>
+          )}
+          {shownDimension ===
+            WorkDistributionDimension.BusinessOrganization && (
+            <Text type="secondary" style={{ fontSize: 12 }}>
+              Work is under the owner of the team that did it. A team with no
+              owner set belongs to the top of the business organization tree.
+              Organizations have their present names.
             </Text>
           )}
           {measure === WorkDistributionMeasure.TeamEffort && (
@@ -475,6 +543,7 @@ const defaultSettings = (
   measure: WorkDistributionMeasure.Count,
   unestimated: UnestimatedHandling.Exclude,
   themeCounting: ThemeCounting.SplitEvenly,
+  teamRelationships: TeamRelationships.Historical,
 })
 
 export const WorkDistributionReport: FC<WorkDistributionReportProps> = ({
@@ -482,9 +551,18 @@ export const WorkDistributionReport: FC<WorkDistributionReportProps> = ({
   teamCode,
   timeZone,
 }) => {
-  const [settings, setSettings] = useState<WorkDistributionSettings>(() =>
+  const [chosen, setSettings] = useState<WorkDistributionSettings>(() =>
     defaultSettings(timeZone),
   )
+  const { isEnabled: offersBusinessOrganizations } = useFeatureFlag(
+    'business-organizations',
+  )
+  // The API refuses the dimension once the feature is turned off, which can happen while it is chosen.
+  const settings: WorkDistributionSettings =
+    chosen.dimension === WorkDistributionDimension.BusinessOrganization &&
+    !offersBusinessOrganizations
+      ? { ...chosen, dimension: WorkDistributionDimension.Portfolio }
+      : chosen
 
   const { data, isFetching, error } = useGetTeamWorkDistributionQuery({
     teamType,
@@ -495,6 +573,7 @@ export const WorkDistributionReport: FC<WorkDistributionReportProps> = ({
     measure: settings.measure,
     unestimated: settings.unestimated,
     themeCounting: settings.themeCounting,
+    teamRelationships: settings.teamRelationships,
   })
 
   return (
@@ -505,6 +584,7 @@ export const WorkDistributionReport: FC<WorkDistributionReportProps> = ({
       settings={settings}
       onSettingsChange={setSettings}
       isTeamOfTeams={teamType === 'team-of-teams'}
+      offersBusinessOrganizations={offersBusinessOrganizations}
       timeZone={timeZone}
     />
   )

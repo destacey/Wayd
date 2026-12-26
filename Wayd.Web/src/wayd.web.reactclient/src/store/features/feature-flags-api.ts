@@ -33,6 +33,7 @@ export const clientFeatureFlagsApi = apiSlice.injectEndpoints({
               apiSlice.util.invalidateTags([
                 QueryTags.Team,
                 QueryTags.FunctionalOrganizationChart,
+                QueryTags.RecordOwner,
               ]),
             )
           }

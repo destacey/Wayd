@@ -45,7 +45,7 @@ Wayd supports:
 - [Cycle Time Report](docs/user-guide/work-management/cycle-time-report.mdx): Cycle time analysis for team-owned and employee-assigned work items
 - [Backlog Health Report](docs/user-guide/work-management/backlog-health-report.mdx): Grading a team's backlog for runway, flow, staleness, readiness, and ordering problems
 - [Dependency Analysis Report](docs/user-guide/work-management/dependency-analysis-report.mdx): Where a team's cross-team dependencies ran over a date range
-- [Work Distribution Report](docs/user-guide/work-management/work-distribution-report.mdx): Where a team's completed work went, by portfolio, program, project, strategic theme, or work type
+- [Work Distribution Report](docs/user-guide/work-management/work-distribution-report.mdx): Where a team's completed work went, by portfolio, program, project, strategic theme, work type, or business organization
 - [Delivery Forecasting](docs/user-guide/work-management/delivery-forecasting.mdx): Monte Carlo completion and throughput forecasts for work items, objectives, projects, and teams
 - [PPM Overview](docs/user-guide/ppm/index.mdx): How PPM connects strategy and execution
 - [Portfolios & Programs](docs/user-guide/ppm/portfolios-programs.mdx): Portfolio lifecycle, programs, roles, scoring-model assignment, project ranking

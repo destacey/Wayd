@@ -66,7 +66,7 @@ const TREE: BusinessOrganizationTreeDto = {
       key: 2,
       code: 'RETAIL',
       name: 'Retail',
-      levelLabel: 'Division',
+      type: 'Division',
       parentId: 'company',
       level: 2,
     },

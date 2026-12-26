@@ -48,7 +48,7 @@ vi.mock('./business-organization-tree-select', () => ({
   ),
 }))
 
-const mockLabels = vi.fn()
+const mockTypes = vi.fn()
 const mockCreate = vi.fn()
 const mockUpdate = vi.fn()
 vi.mock(
@@ -56,7 +56,7 @@ vi.mock(
   () => ({
     useCreateBusinessOrganizationMutation: () => [mockCreate],
     useUpdateBusinessOrganizationMutation: () => [mockUpdate],
-    useGetBusinessOrganizationLevelLabelsQuery: () => mockLabels(),
+    useGetBusinessOrganizationTypesQuery: () => mockTypes(),
   }),
 )
 
@@ -69,8 +69,8 @@ const organization: BusinessOrganizationDetailsDto = {
   code: 'RETAIL',
   name: 'Retail',
   description: 'Shops.',
-  levelLabelId: 'label-old',
-  levelLabel: 'Segment',
+  typeId: 'type-old',
+  type: 'Segment',
   isRoot: false,
   state: 'Active',
   ancestors: [],
@@ -103,8 +103,8 @@ const fillNew = async () => {
 describe('BusinessOrganizationForm', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    mockLabels.mockReturnValue({
-      data: [{ id: 'label-1', name: 'Division' }],
+    mockTypes.mockReturnValue({
+      data: [{ id: 'type-1', name: 'Division' }],
       isLoading: false,
     })
     mockCreate.mockReturnValue(resolves({ id: 'org-2', key: 8 }))
@@ -125,7 +125,7 @@ describe('BusinessOrganizationForm', () => {
       name: 'Stores',
       code: 'STORES',
       description: undefined,
-      levelLabelId: undefined,
+      typeId: undefined,
       parentId: 'org-1',
       startsOn: todayCalendarDate(),
     })
@@ -163,7 +163,7 @@ describe('BusinessOrganizationForm', () => {
     expect(mockCreate).not.toHaveBeenCalled()
   })
 
-  it('edits only the descriptive fields, keeping a label that is no longer offered', async () => {
+  it('edits only the descriptive fields, keeping a type that is no longer offered', async () => {
     // Arrange
     const { onFormComplete } = await renderForm({ organization })
     const name = screen.getByRole('textbox', { name: /Name/ })
@@ -183,15 +183,15 @@ describe('BusinessOrganizationForm', () => {
         name: 'Retail Group',
         code: 'RETAIL',
         description: 'Shops.',
-        levelLabelId: 'label-old',
+        typeId: 'type-old',
       },
     })
   })
 
-  it('offers a retry when the level labels fail to load, and still saves with the label it had', async () => {
+  it('offers a retry when the organization types fail to load, and still saves with the type it had', async () => {
     // Arrange
     const refetch = vi.fn()
-    mockLabels.mockReturnValue({
+    mockTypes.mockReturnValue({
       error: refused({ status: 500 }),
       isFetching: false,
       refetch,
@@ -207,7 +207,7 @@ describe('BusinessOrganizationForm', () => {
     expect(refetch).toHaveBeenCalled()
     expect(mockUpdate).toHaveBeenCalledWith({
       id: 'org-1',
-      request: expect.objectContaining({ levelLabelId: 'label-old' }),
+      request: expect.objectContaining({ typeId: 'type-old' }),
     })
   })
 

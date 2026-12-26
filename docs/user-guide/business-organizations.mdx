@@ -1,6 +1,6 @@
 ---
 title: Business Organizations
-description: The structure of the company as a dated tree — viewing it on any day, creating, moving, correcting and ending organizations, and the level labels that describe them.
+description: The structure of the company as a dated tree — viewing it on any day, creating, moving, correcting and ending organizations, and the organization types that describe them.
 sidebar_position: 0.6
 audience: [user, agent]
 ---
@@ -26,12 +26,12 @@ An organization's state comes from its dates: **Planned** before its first day, 
 
 Open **Organizations > Business Organizations**. The page has two views:
 
-- **Tree** — Each organization beneath its parent on one day, with its Code, Level Label and Level. **As of** chooses the day, and **Back to today** returns to today. The day is part of the page's address, so a link you share opens on the same day.
+- **Tree** — Each organization beneath its parent on one day, with its Code, Type and Level. **As of** chooses the day, and **Back to today** returns to today. The day is part of the page's address, so a link you share opens on the same day.
 - **List** — Every organization that is active or planned, with its State, Parent Today, Start Date and Last Day. Turn on **Include Ended** in the grid's control menu to list the ended ones too.
 
 ## Business organization page
 
-Click a name to open the organization. The details panel shows its Key, Level Label, Level, Start Date, Last Day and Parent.
+Click a name to open the organization. The details panel shows its Key, Type, Level, Start Date, Last Day and Parent.
 
 - **Overview** — Its description, the organizations above it, and those directly beneath it today
 - **Teams** — The teams and teams of teams with nothing above them that it owns today, for viewers with `Permissions.Teams.View`. Every team beneath one has the same owner. Teams owned by the organizations beneath it are on their own pages. The top of the tree also owns every team nobody has set an owner for, and its **Owner Set** column tells them apart
@@ -45,10 +45,10 @@ Select **Create Business Organization** on the page, or **Add Organization Benea
 - **Name** — Up to 128 characters. Two organizations may share a name
 - **Code** — 2 to 10 letters and numbers, stored in upper case. No other organization, ended ones included, may have it
 - **Start Date** and **Parent** — The first day it is in the tree, and the organization it is beneath. The parents offered are those in the tree on the start date
-- **Level Label** — Optional. See [Level labels](#level-labels)
+- **Type** — Optional. See [Organization types](#organization-types)
 - **Description** — Optional
 
-An organization cannot be created beneath one that has a last day, because it would outlast its parent. **Edit** changes the name, code, level label and description. Moving and ending are separate actions.
+An organization cannot be created beneath one that has a last day, because it would outlast its parent. **Edit** changes the name, code, type and description. Moving and ending are separate actions.
 
 To create many at once, use the [business organizations import](./organizations/bulk-import.mdx#business-organizations-import).
 
@@ -72,20 +72,20 @@ Everything beneath an organization moves with it. A parent that has no level lef
 - **Remove Last Day** takes back a planned end. Once the organization has ended, the same action is called **Reinstate**. Neither brings back what a new owner has taken over.
 - **Delete** is for an organization created by mistake. It is offered only while nothing has ever been, or is planned to be, beneath it, and it has never owned a team that still exists. End any other organization instead.
 
-## Level labels
+## Organization types
 
-A level label is what your company calls a kind of organization, such as Division or Department. It is a description only: it does not decide how deep an organization sits, and organizations on the same level can have different labels.
+An organization type is a kind of organization, such as Division, Business Unit or Function. It is a description only: it does not decide how deep an organization sits, and organizations on the same level can have different types.
 
-Keep the list in **Settings > Organization > Business Level Labels**:
+Keep the list in **Settings > Organization > Business Organization Types**:
 
-1. Select **Add Label** and give it a unique **Name** and, optionally, a **Description**
-2. Drag the rows into the order in which the labels are offered
-3. **Deactivate** a label from its row menu to stop offering it. Organizations that have it keep it
-4. **Delete** a label that no organization has
+1. Select **Add Type** and give it a unique **Name** and, optionally, a **Description**
+2. Drag the rows into the order in which the types are offered
+3. **Deactivate** a type from its row menu to stop offering it. Organizations that have it keep it
+4. **Delete** a type that no organization has
 
 ## Permissions
 
 - `Permissions.BusinessOrganizations.View` — See the pages, and choose an organization as an owner
-- `Permissions.BusinessOrganizations.Manage` — Create, import, edit, move, correct, end, reinstate and delete organizations, and keep the level labels. Needs `Permissions.BusinessOrganizations.View` as well. With both, set the owner of any team you can view
+- `Permissions.BusinessOrganizations.Manage` — Create, import, edit, move, correct, end, reinstate and delete organizations, and keep the organization types. Needs `Permissions.BusinessOrganizations.View` as well. With both, set the owner of any team you can view
 
 AI assistants can read and change the tree through the [MCP server](../getting-started/mcp-server.mdx), with the same permissions.

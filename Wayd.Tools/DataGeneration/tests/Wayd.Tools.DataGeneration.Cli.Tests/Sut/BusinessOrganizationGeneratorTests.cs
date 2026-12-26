@@ -34,7 +34,7 @@ public class BusinessOrganizationGeneratorTests
         {
             Regex.IsMatch(r.Code, "^[A-Z0-9]{2,10}$").Should().BeTrue(r.Code);
             (r.EndsOn is null || r.EndsOn >= r.StartsOn).Should().BeTrue(r.Code);
-            BusinessOrganizationGenerator.LevelLabels.Select(l => l.Name).Should().Contain(r.LevelLabel);
+            BusinessOrganizationGenerator.OrganizationTypes.Select(l => l.Name).Should().Contain(r.Type);
             if (r.ParentCode is not null)
             {
                 BusinessOrganizationCsvRow parent = byCode[r.ParentCode];
@@ -51,7 +51,7 @@ public class BusinessOrganizationGeneratorTests
         var org = Generate();
 
         // Act
-        var names = org.BusinessOrganizations.ToLookup(r => r.LevelLabel, r => r.Name);
+        var names = org.BusinessOrganizations.ToLookup(r => r.Type, r => r.Name);
 
         // Assert
         names[BusinessOrganizationGenerator.BusinessUnit].Should().BeEquivalentTo(org.Structure.ValueStreams.Select(v => v.Domain).Distinct());
@@ -63,7 +63,7 @@ public class BusinessOrganizationGeneratorTests
     {
         // Arrange
         var fixedCodes = Generate().BusinessOrganizations
-            .Where(r => r.LevelLabel != BusinessOrganizationGenerator.BusinessUnit)
+            .Where(r => r.Type != BusinessOrganizationGenerator.BusinessUnit)
             .Select(r => r.Code);
 
         // Act

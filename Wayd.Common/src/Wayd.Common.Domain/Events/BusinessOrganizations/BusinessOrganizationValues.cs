@@ -4,7 +4,7 @@ using Wayd.Common.Models;
 namespace Wayd.Common.Domain.Events.BusinessOrganizations;
 
 /// <summary>A business organization's descriptive fields, as an event records what an edit replaced.</summary>
-public sealed record BusinessOrganizationDetailsValues(string Name, BusinessOrganizationCode Code, string? Description, Guid? LevelLabelId);
+public sealed record BusinessOrganizationDetailsValues(string Name, BusinessOrganizationCode Code, string? Description, Guid? TypeId);
 
 /// <summary>One of a business organization's parent periods, as an event records it.</summary>
 /// <param name="Id">The period's id.</param>

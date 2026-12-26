@@ -60,14 +60,14 @@ public sealed class BusinessOrganizationTestHarness
         return organization;
     }
 
-    /// <summary>Adds a level label last in the list.</summary>
-    public BusinessOrganizationLevelLabel AddLabel(string name, bool isActive = true)
+    /// <summary>Adds an organization type last in the list.</summary>
+    public BusinessOrganizationType AddType(string name, bool isActive = true)
     {
-        var label = BusinessOrganizationLevelLabel.Create(name, null, DbContext.BusinessOrganizationLevelLabels.Count(), EventActor.System, BusinessTree.Now).Value;
+        var type = BusinessOrganizationType.Create(name, null, DbContext.BusinessOrganizationTypes.Count(), EventActor.System, BusinessTree.Now).Value;
         if (!isActive)
-            label.Deactivate(EventActor.System, BusinessTree.Now);
-        label.ClearDomainEvents();
-        DbContext.AddLevelLabels(label);
-        return label;
+            type.Deactivate(EventActor.System, BusinessTree.Now);
+        type.ClearDomainEvents();
+        DbContext.AddTypes(type);
+        return type;
     }
 }

@@ -13,13 +13,13 @@ internal static class BusinessOrganizationTreeReader
             .Include(o => o.ParentPeriods)
             .ToListAsync(cancellationToken), []);
 
-    /// <summary>Every level label's name by its id.</summary>
-    public static async Task<Dictionary<Guid, string>> ReadLabelNames(this IBusinessOrganizationsDbContext dbContext, CancellationToken cancellationToken) =>
-        await dbContext.BusinessOrganizationLevelLabels
+    /// <summary>Every organization type's name by its id.</summary>
+    public static async Task<Dictionary<Guid, string>> ReadTypeNames(this IBusinessOrganizationsDbContext dbContext, CancellationToken cancellationToken) =>
+        await dbContext.BusinessOrganizationTypes
             .Select(l => new { l.Id, l.Name })
             .ToDictionaryAsync(l => l.Id, l => l.Name, cancellationToken);
 
-    /// <summary>The name of the organization's label, or null when it has none.</summary>
-    public static string? LabelOf(this IReadOnlyDictionary<Guid, string> labels, BusinessOrganization organization) =>
-        organization.LevelLabelId is { } id ? labels.GetValueOrDefault(id) : null;
+    /// <summary>The name of the organization's type, or null when it has none.</summary>
+    public static string? TypeOf(this IReadOnlyDictionary<Guid, string> types, BusinessOrganization organization) =>
+        organization.TypeId is { } id ? types.GetValueOrDefault(id) : null;
 }

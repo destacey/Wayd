@@ -12,7 +12,7 @@ namespace Wayd.Tests.Shared.Infrastructure;
 public sealed class FakeBusinessOrganizationsDbContext : IBusinessOrganizationsDbContext
 {
     private readonly List<BusinessOrganization> _organizations = [];
-    private readonly List<BusinessOrganizationLevelLabel> _labels = [];
+    private readonly List<BusinessOrganizationType> _types = [];
     private readonly List<RecordOwnership> _ownerships = [];
     private int _reads;
 
@@ -25,7 +25,7 @@ public sealed class FakeBusinessOrganizationsDbContext : IBusinessOrganizationsD
         }
     }
 
-    public DbSet<BusinessOrganizationLevelLabel> BusinessOrganizationLevelLabels => _labels.AsDbSet();
+    public DbSet<BusinessOrganizationType> BusinessOrganizationTypes => _types.AsDbSet();
 
     public DbSet<RecordOwnership> RecordOwnerships => _ownerships.AsDbSet();
 
@@ -48,7 +48,7 @@ public sealed class FakeBusinessOrganizationsDbContext : IBusinessOrganizationsD
 
     public void AddOwnerships(params IEnumerable<RecordOwnership> ownerships) => _ownerships.AddRange(ownerships);
 
-    public void AddLevelLabels(params IEnumerable<BusinessOrganizationLevelLabel> labels) => _labels.AddRange(labels);
+    public void AddTypes(params IEnumerable<BusinessOrganizationType> types) => _types.AddRange(types);
 
     public Task<IUnitOfWork> BeginBusinessOrganizationTreeChange(CancellationToken cancellationToken)
     {

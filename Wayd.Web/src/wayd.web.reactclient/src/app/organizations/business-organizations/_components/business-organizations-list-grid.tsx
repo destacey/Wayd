@@ -27,9 +27,9 @@ const columns: ColumnDef<BusinessOrganizationListDto, any>[] = [
   },
   { id: 'code', accessorKey: 'code', header: 'Code', size: 130 },
   {
-    id: 'levelLabel',
-    accessorFn: (row) => row.levelLabel ?? '',
-    header: 'Level Label',
+    id: 'type',
+    accessorFn: (row) => row.type ?? '',
+    header: 'Type',
     size: 180,
     meta: { filterType: 'set' },
   },

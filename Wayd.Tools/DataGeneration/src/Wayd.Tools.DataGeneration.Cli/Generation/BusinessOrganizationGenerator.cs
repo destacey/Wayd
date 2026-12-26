@@ -19,8 +19,8 @@ public sealed class BusinessOrganizationGenerator(OrgStructure org, GenerationCo
     internal const string EndedFunction = "Professional Services";
     internal const string PlannedFunction = "Partnerships";
 
-    /// <summary>The level labels the tree uses, highest first, each with what it means.</summary>
-    internal static readonly IReadOnlyList<(string Name, string Description)> LevelLabels =
+    /// <summary>The organization types the tree uses, highest first, each with what it means.</summary>
+    internal static readonly IReadOnlyList<(string Name, string Description)> OrganizationTypes =
     [
         (Division, "A major part of the company with its own leadership."),
         (BusinessUnit, "A line of business, accountable for its products and their results."),
@@ -66,7 +66,7 @@ public sealed class BusinessOrganizationGenerator(OrgStructure org, GenerationCo
     }
 
     private string Add(
-        string code, string name, string levelLabel, string? parentCode, DateOnly startsOn, DateOnly? endsOn = null, string? description = null)
+        string code, string name, string type, string? parentCode, DateOnly startsOn, DateOnly? endsOn = null, string? description = null)
     {
         _rows.Add(new BusinessOrganizationCsvRow
         {
@@ -74,7 +74,7 @@ public sealed class BusinessOrganizationGenerator(OrgStructure org, GenerationCo
             Code = code,
             Name = name,
             Description = description,
-            LevelLabel = levelLabel,
+            Type = type,
             ParentCode = parentCode,
             StartsOn = startsOn,
             EndsOn = endsOn,

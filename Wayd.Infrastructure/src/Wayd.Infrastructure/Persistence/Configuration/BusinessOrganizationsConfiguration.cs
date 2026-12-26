@@ -41,10 +41,10 @@ public class BusinessOrganizationConfiguration : IEntityTypeConfiguration<Busine
         // Two people editing one organization at once collide here rather than the second silently undoing the first.
         builder.Property<byte[]>("RowVersion").IsRowVersion();
 
-        // Restrict: a label organizations have is deactivated, never deleted.
-        builder.HasOne<BusinessOrganizationLevelLabel>()
+        // Restrict: a type organizations have is deactivated, never deleted.
+        builder.HasOne<BusinessOrganizationType>()
             .WithMany()
-            .HasForeignKey(o => o.LevelLabelId)
+            .HasForeignKey(o => o.TypeId)
             .IsRequired(false)
             .OnDelete(DeleteBehavior.Restrict);
 
@@ -151,23 +151,23 @@ public class RecordOwnerPeriodConfiguration : IEntityTypeConfiguration<RecordOwn
 }
 
 /// <summary>
-/// Maps <see cref="BusinessOrganizationLevelLabel"/> to <c>BusinessOrganizations.LevelLabels</c>.
+/// Maps <see cref="BusinessOrganizationType"/> to <c>BusinessOrganizations.OrganizationTypes</c>.
 /// </summary>
-public class BusinessOrganizationLevelLabelConfiguration : IEntityTypeConfiguration<BusinessOrganizationLevelLabel>
+public class BusinessOrganizationTypeConfiguration : IEntityTypeConfiguration<BusinessOrganizationType>
 {
     /// <inheritdoc/>
-    public void Configure(EntityTypeBuilder<BusinessOrganizationLevelLabel> builder)
+    public void Configure(EntityTypeBuilder<BusinessOrganizationType> builder)
     {
-        builder.ToTable("LevelLabels", SchemaNames.BusinessOrganizations);
+        builder.ToTable("OrganizationTypes", SchemaNames.BusinessOrganizations);
 
         builder.HasKey(l => l.Id);
         builder.Property(l => l.Id).ValueGeneratedNever();
 
-        // Two labels cannot share a name; the default collation makes it case-insensitive.
+        // Two types cannot share a name; the default collation makes it case-insensitive.
         builder.HasIndex(l => l.Name).IsUnique();
 
-        builder.Property(l => l.Name).IsRequired().HasMaxLength(BusinessOrganizationLevelLabel.NameMaxLength);
-        builder.Property(l => l.Description).HasMaxLength(BusinessOrganizationLevelLabel.DescriptionMaxLength);
+        builder.Property(l => l.Name).IsRequired().HasMaxLength(BusinessOrganizationType.NameMaxLength);
+        builder.Property(l => l.Description).HasMaxLength(BusinessOrganizationType.DescriptionMaxLength);
         builder.Property(l => l.Order).IsRequired();
         builder.Property(l => l.IsActive).IsRequired();
     }

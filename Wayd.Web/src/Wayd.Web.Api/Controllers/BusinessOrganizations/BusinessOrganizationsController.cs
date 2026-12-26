@@ -42,7 +42,7 @@ public class BusinessOrganizationsController(IDispatcher dispatcher, ICsvService
     [MustHavePermission(ApplicationAction.View, ApplicationResource.BusinessOrganizations)]
     [EndpointSummary("Get the tree of business organizations on a day.")]
     [EndpointDescription(
-        "`asAt` is a `YYYY-MM-DD` day, past or future; omit it for today. Returns only the organizations in the tree that day, each parent before its children, with its `parentId` and `level` (the root is 1). Names, codes and labels are today's: only the place in the tree is dated.")]
+        "`asAt` is a `YYYY-MM-DD` day, past or future; omit it for today. Returns only the organizations in the tree that day, each parent before its children, with its `parentId` and `level` (the root is 1). Names, codes and types are today's: only the place in the tree is dated.")]
     [McpTool("BusinessOrganizations_GetTree", "Get business organization tree")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -171,9 +171,9 @@ public class BusinessOrganizationsController(IDispatcher dispatcher, ICsvService
 
     [HttpPut("{id:guid}")]
     [MustHavePermission(ApplicationAction.Manage, ApplicationResource.BusinessOrganizations)]
-    [EndpointSummary("Change a business organization's name, code, description and level label.")]
+    [EndpointSummary("Change a business organization's name, code, description and organization type.")]
     [EndpointDescription(
-        "Sets all four from the request, so an omitted `description` or `levelLabelId` is cleared: read the organization first and send back what should stay. Its place in the tree is not changed; use BusinessOrganizations_Move or BusinessOrganizations_CorrectParentPeriod for that. The root can be renamed too.")]
+        "Sets all four from the request, so an omitted `description` or `typeId` is cleared: read the organization first and send back what should stay. Its place in the tree is not changed; use BusinessOrganizations_Move or BusinessOrganizations_CorrectParentPeriod for that. The root can be renamed too.")]
     [McpTool("BusinessOrganizations_Update", "Update business organization")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]

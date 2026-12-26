@@ -18,7 +18,7 @@ public sealed class GetBusinessOrganizationTreeQueryHandler(IBusinessOrganizatio
     {
         var asAt = request.AsAt ?? await _systemCalendar.Today(cancellationToken);
         var tree = await _dbContext.ReadTree(cancellationToken);
-        var labels = await _dbContext.ReadLabelNames(cancellationToken);
+        var types = await _dbContext.ReadTypeNames(cancellationToken);
 
         var childrenOf = tree.ChildrenByParentOn(asAt);
 
@@ -31,7 +31,7 @@ public sealed class GetBusinessOrganizationTreeQueryHandler(IBusinessOrganizatio
         void AddWithDescendants(BusinessOrganization organization, Guid? parentId, int level)
         {
             nodes.Add(new BusinessOrganizationTreeNodeDto(
-                organization.Id, organization.Key, organization.Code, organization.Name, labels.LabelOf(organization), parentId, level));
+                organization.Id, organization.Key, organization.Code, organization.Name, types.TypeOf(organization), parentId, level));
 
             foreach (var child in childrenOf[organization.Id])
                 AddWithDescendants(child, organization.Id, level + 1);

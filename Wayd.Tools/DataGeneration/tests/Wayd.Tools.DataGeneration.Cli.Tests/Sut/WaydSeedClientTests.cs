@@ -120,26 +120,26 @@ public class WaydSeedClientTests
     }
 
     [Fact]
-    public void MissingBusinessLevelLabels_AnswersTheOnesNotThereByName_IgnoringCase()
+    public void MissingBusinessOrganizationTypes_AnswersTheOnesNotThereByName_IgnoringCase()
     {
         // Arrange
-        BusinessOrganizationLevelLabelDto[] existing = [new() { Name = "Division", IsActive = true }];
+        BusinessOrganizationTypeDto[] existing = [new() { Name = "Division", IsActive = true }];
 
         // Act
-        var missing = WaydSeedClient.MissingBusinessLevelLabels(["division", "Function"], existing);
+        var missing = WaydSeedClient.MissingBusinessOrganizationTypes(["division", "Function"], existing);
 
         // Assert
         missing.Should().Equal("Function");
     }
 
     [Fact]
-    public void MissingBusinessLevelLabels_StopsTheSeed_WhenAWantedLabelIsInactive()
+    public void MissingBusinessOrganizationTypes_StopsTheSeed_WhenAWantedTypeIsInactive()
     {
         // Arrange
-        BusinessOrganizationLevelLabelDto[] existing = [new() { Name = "Division", IsActive = false }];
+        BusinessOrganizationTypeDto[] existing = [new() { Name = "Division", IsActive = false }];
 
         // Act
-        var match = () => WaydSeedClient.MissingBusinessLevelLabels(["Division"], existing);
+        var match = () => WaydSeedClient.MissingBusinessOrganizationTypes(["Division"], existing);
 
         // Assert
         match.Should().Throw<SeedException>().WithMessage("*'Division'*inactive*");

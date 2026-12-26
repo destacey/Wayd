@@ -1,11 +1,11 @@
 ---
 name: wayd-business-organizations
-description: Read before calling the Wayd MCP tools named BusinessOrganizations_*, BusinessOrganizationLevelLabels_* or RecordOwners_*. Guides agents working with Wayd business organizations — the divisions, departments and other accountable parts at the top of the company — via the Wayd MCP server, including reading the tree on a past or future day, planning a reorganisation, correcting a parent that was recorded wrongly, ending an organization, the level labels, and which business organization owns a team or team of teams. Use when someone asks who a part of the business belongs to, what the company looked like or will look like on a date, which part of the business owns or is accountable for a team, which teams a division or department owns, to set, change or correct a team's owning organization, or to create, move, correct, end or delete a business organization.
+description: Read before calling the Wayd MCP tools named BusinessOrganizations_*, BusinessOrganizationTypes_* or RecordOwners_*. Guides agents working with Wayd business organizations — the divisions, departments and other accountable parts at the top of the company — via the Wayd MCP server, including reading the tree on a past or future day, planning a reorganisation, correcting a parent that was recorded wrongly, ending an organization, the organization types, and which business organization owns a team or team of teams. Use when someone asks who a part of the business belongs to, what the company looked like or will look like on a date, which part of the business owns or is accountable for a team, which teams a division or department owns, to set, change or correct a team's owning organization, or to create, move, correct, end or delete a business organization.
 ---
 
 # Wayd Business Organizations
 
-The `BusinessOrganizations_*`, `BusinessOrganizationLevelLabels_*` and `RecordOwners_*` tools are in the `organization` toolset. They need the `business-organizations` feature flag; while it is off none is offered, so say the feature is turned off when one you need is missing.
+The `BusinessOrganizations_*`, `BusinessOrganizationTypes_*` and `RecordOwners_*` tools are in the `organization` toolset. They need the `business-organizations` feature flag; while it is off none is offered, so say the feature is turned off when one you need is missing.
 
 ## Before any change
 
@@ -21,13 +21,13 @@ A part of the company that is accountable for work, such as a division or a depa
 - An employee's `department` is free text from the people system and is not connected to it.
 - It **restricts nothing**. Never tell a user that placing an organization changes who can see something.
 
-A **level label**, such as Division, only describes an organization. It does not decide how deep the organization sits, and two at one level may have different labels.
+An **organization type**, such as Division, only describes an organization. It does not decide how deep the organization sits, and two at one level may have different types.
 
 ## Dates
 
 Each organization is beneath its parent for a dated period, and the periods follow each other with no gap. Days are `YYYY-MM-DD`, first and last day inclusive, and may be past or future. `state` is worked out from them for today: `Planned`, `Active` or `Ended`.
 
-Only the place in the tree is dated. A name, code or label is the current one whatever day you ask about.
+Only the place in the tree is dated. A name, code or type is the current one whatever day you ask about.
 
 `BusinessOrganizations_GetTree` with `asAt` answers "what did it look like in March" and "what will it look like after the reorganisation". Say which day you used.
 
@@ -51,7 +51,7 @@ A move and a correction can leave the same parent today and a different history,
 - **Ending needs a successor when it owns records after that day.** Pass `successorId`: that organization takes every such record from the next day. Call `BusinessOrganizations_GetTeams` first and tell the user which teams change owner; that list leaves out inactive teams, teams now beneath another that kept an owner of their own, and teams planned to join it later, and `successorId` moves those too. If ending is refused while the list is empty, say so and ask before naming a successor. Reinstating the organization, or giving it a later last day, does not bring them back.
 - **A parent must be in the tree for the whole period.** One with an end cannot take a child that has none.
 - A change is checked on every later day too, so it can be refused because of a move already planned. The refusal names the day.
-- **`BusinessOrganizations_Update` is a whole-record overwrite** of the name, code, description and label. Read the organization first and send back what should stay; an omitted `description` or `levelLabelId` is cleared.
+- **`BusinessOrganizations_Update` is a whole-record overwrite** of the name, code, description and type. Read the organization first and send back what should stay; an omitted `description` or `typeId` is cleared.
 
 ## Who owns a team
 
@@ -64,9 +64,9 @@ One business organization owns each team graph on any day. The owner is set on t
 - An organization with an end can own a team only with a `lastDay`; afterwards the team returns to the owner it had before.
 - `Teams_Create` and `TeamsOfTeams_Create` take `ownerOrganizationId` and `ownerStartsOn`.
 
-## Level labels
+## Organization types
 
-`BusinessOrganizationLevelLabels_GetList` lists the active ones; pass `includeInactive: true` for all. One in use cannot be deleted: deactivate it, and the organizations that have it keep it. `BusinessOrganizationLevelLabels_Reorder` takes every label's id, inactive ones included.
+`BusinessOrganizationTypes_GetList` lists the active ones; pass `includeInactive: true` for all. One in use cannot be deleted: deactivate it, and the organizations that have it keep it. `BusinessOrganizationTypes_Reorder` takes every type's id, inactive ones included.
 
 ## Tools by task
 
@@ -81,12 +81,12 @@ One business organization owns each team graph on any day. The owner is set on t
 | Set or change a team's owner | `RecordOwners_Change` |
 | Fix a team's owner recorded wrongly | `RecordOwners_CorrectPeriod` |
 | Create one beneath a parent | `BusinessOrganizations_Create` |
-| Change its name, code, description or label | `BusinessOrganizations_Update` |
-| Level labels | `BusinessOrganizationLevelLabels_GetList`, `BusinessOrganizationLevelLabels_Create`, `BusinessOrganizationLevelLabels_Update`, `BusinessOrganizationLevelLabels_Activate`, `BusinessOrganizationLevelLabels_Deactivate`, `BusinessOrganizationLevelLabels_Reorder`, `BusinessOrganizationLevelLabels_Delete` |
+| Change its name, code, description or type | `BusinessOrganizations_Update` |
+| Organization types | `BusinessOrganizationTypes_GetList`, `BusinessOrganizationTypes_Create`, `BusinessOrganizationTypes_Update`, `BusinessOrganizationTypes_Activate`, `BusinessOrganizationTypes_Deactivate`, `BusinessOrganizationTypes_Reorder`, `BusinessOrganizationTypes_Delete` |
 
 ## Key rules
 
-- Reads need the Business Organizations view permission; every change, labels included, needs the manage permission. Anyone who can view a team can read its owner, but setting one, on create and import too, needs the Business Organizations view permission as well as permission to create, import or update the team; the manage permission stands in for updating it. `BusinessOrganizations_GetTeams` needs the Teams view permission too.
+- Reads need the Business Organizations view permission; every change, organization types included, needs the manage permission. Anyone who can view a team can read its owner, but setting one, on create and import too, needs the Business Organizations view permission as well as permission to create, import or update the team; the manage permission stands in for updating it. `BusinessOrganizations_GetTeams` needs the Teams view permission too.
 - A code is 2 to 10 letters and digits, unique among organizations. An ended organization keeps its code; deleting it or changing its code frees it.
 - A 409 means someone else changed the tree at the same moment. Read it again and check the change still makes sense before retrying.
 - The activity records a future move or end when it is entered, not on the day it takes effect.

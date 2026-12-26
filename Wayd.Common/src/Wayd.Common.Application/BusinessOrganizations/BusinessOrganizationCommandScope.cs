@@ -65,11 +65,11 @@ public sealed class BusinessOrganizationCommandScope(
             cancellationToken);
 
     /// <summary>
-    /// Runs one change to the list of level labels and saves it. Changes to the list take turns, under the tree's lock:
-    /// each saves only the labels it moved, so two orders saved at once would mix into one nobody asked for.
+    /// Runs one change to the list of organization types and saves it. Changes to the list take turns, under the tree's lock:
+    /// each saves only the types it moved, so two orders saved at once would mix into one nobody asked for.
     /// </summary>
     /// <param name="change">Makes the change, and says whether it was allowed. Nothing is saved when it failed.</param>
-    public Task<Result<T>> ChangeLabelList<T>(Func<Task<Result<T>>> change, CancellationToken cancellationToken) =>
+    public Task<Result<T>> ChangeTypeList<T>(Func<Task<Result<T>>> change, CancellationToken cancellationToken) =>
         ChangeInTurn(change, cancellationToken);
 
     private async Task<Result<T>> ChangeInTurn<T>(Func<Task<Result<T>>> change, CancellationToken cancellationToken)
@@ -90,19 +90,19 @@ public sealed class BusinessOrganizationCommandScope(
     }
 
     /// <summary>
-    /// Confirms a level label exists and is active before an organization is given it. Null passes, and so does the
-    /// label it already has.
+    /// Confirms an organization type exists and is active before an organization is given it. Null passes, and so does the
+    /// type it already has.
     /// </summary>
-    public async Task<Result> CheckLabelAssignable(Guid? labelId, Guid? currentLabelId, CancellationToken cancellationToken)
+    public async Task<Result> CheckTypeAssignable(Guid? typeId, Guid? currentTypeId, CancellationToken cancellationToken)
     {
-        if (labelId is not { } id || id == currentLabelId)
+        if (typeId is not { } id || id == currentTypeId)
             return Result.Success();
 
-        var label = await _dbContext.BusinessOrganizationLevelLabels.FirstOrDefaultAsync(l => l.Id == id, cancellationToken);
-        if (label is null)
-            return Result.Failure(BusinessOrganizationErrors.LabelNotFound);
+        var type = await _dbContext.BusinessOrganizationTypes.FirstOrDefaultAsync(l => l.Id == id, cancellationToken);
+        if (type is null)
+            return Result.Failure(BusinessOrganizationErrors.TypeNotFound);
 
-        return label.IsActive ? Result.Success() : Result.Failure(BusinessOrganizationErrors.LabelInactive);
+        return type.IsActive ? Result.Success() : Result.Failure(BusinessOrganizationErrors.TypeInactive);
     }
 
     /// <summary>

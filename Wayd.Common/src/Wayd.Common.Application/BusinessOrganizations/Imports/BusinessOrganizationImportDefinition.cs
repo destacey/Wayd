@@ -76,7 +76,7 @@ public sealed class BusinessOrganizationImportDefinition(
             return Result.Failure("The business organization tree has no top yet. It is created when the application starts.");
 
         var organizations = tree.Organizations.ToDictionary(o => o.Code.Value, StringComparer.OrdinalIgnoreCase);
-        var labels = await _scope.DbContext.BusinessOrganizationLevelLabels
+        var types = await _scope.DbContext.BusinessOrganizationTypes
             .AsNoTracking()
             .ToDictionaryAsync(l => l.Name, StringComparer.OrdinalIgnoreCase, cancellationToken);
 
@@ -87,8 +87,8 @@ public sealed class BusinessOrganizationImportDefinition(
                 row.Failed($"A business organization already has the code '{row.Data.Code}'.");
             else if (!rowsByCode.TryAdd(row.Data.Code, row))
                 row.Failed($"Another row in the file has the code '{row.Data.Code}'.");
-            else if (row.Data.LevelLabel is { } name && !(labels.TryGetValue(name, out var label) && label.IsActive))
-                row.Failed($"No active level label is named '{name}'.");
+            else if (row.Data.Type is { } name && !(types.TryGetValue(name, out var type) && type.IsActive))
+                row.Failed($"No active organization type is named '{name}'.");
         }
 
         List<BusinessOrganization> created = [];
@@ -115,7 +115,7 @@ public sealed class BusinessOrganizationImportDefinition(
 
                 var organization = BusinessOrganization.Create(
                     tree, data.Name, new BusinessOrganizationCode(data.Code), data.Description,
-                    data.LevelLabel is { } label ? labels[label].Id : null,
+                    data.Type is { } type ? types[type].Id : null,
                     parent.Id, data.StartsOn, data.EndsOn, actor, timestamp);
                 if (organization.IsFailure)
                 {

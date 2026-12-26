@@ -28,8 +28,8 @@ public sealed class BusinessOrganizationImportDefinitionTests
         _existing = _harness.DbContext.BusinessOrganizations.Count();
     }
 
-    private static ImportBusinessOrganizationDto Dto(string code, string? parent = null, string? label = null, LocalDate? start = null, LocalDate? end = null) =>
-        new(code, $"The {code}", null, label, parent, start ?? _start, end);
+    private static ImportBusinessOrganizationDto Dto(string code, string? parent = null, string? type = null, LocalDate? start = null, LocalDate? end = null) =>
+        new(code, $"The {code}", null, type, parent, start ?? _start, end);
 
     /// <summary>Runs the import's one pass and answers each row's outcome, by code.</summary>
     private async Task<Dictionary<string, ImportRowResult>> Import(params ImportBusinessOrganizationDto[] dtos)
@@ -86,16 +86,16 @@ public sealed class BusinessOrganizationImportDefinitionTests
     public async Task Create_PlacesEachBeneathTheParentItsRowNames_WhereverThatIsInTheFile()
     {
         // Arrange
-        var label = _harness.AddLabel("Division");
+        var type = _harness.AddType("Division");
 
         // Act
         var outcomes = await Import(
-            Dto("LEAF", parent: "mid"), Dto("MID", parent: "TOP"), Dto("TOP", label: "division"), Dto("SOUTH", parent: "EMEA", end: new LocalDate(2026, 5, 31)));
+            Dto("LEAF", parent: "mid"), Dto("MID", parent: "TOP"), Dto("TOP", type: "division"), Dto("SOUTH", parent: "EMEA", end: new LocalDate(2026, 5, 31)));
 
         // Assert
         outcomes.Values.Should().HaveCount(4).And.AllSatisfy(r => r.Failed.Should().BeFalse(r.Error));
         Find("TOP")!.ParentPeriods.Single().ParentId.Should().Be(_harness.Root.Id);
-        Find("TOP")!.LevelLabelId.Should().Be(label.Id);
+        Find("TOP")!.TypeId.Should().Be(type.Id);
         Find("MID")!.ParentPeriods.Single().ParentId.Should().Be(Find("TOP")!.Id);
         Find("LEAF")!.ParentPeriods.Single().ParentId.Should().Be(Find("MID")!.Id);
         var south = Find("SOUTH")!;
@@ -120,12 +120,12 @@ public sealed class BusinessOrganizationImportDefinitionTests
     public async Task Create_RejectsWhatItCannotUse_NamesEveryRow_AndAddsNothing()
     {
         // Arrange
-        _harness.AddLabel("Retired", isActive: false);
+        _harness.AddType("Retired", isActive: false);
 
         // Act
         var outcomes = await Import(
             Dto("GOOD"), Dto("sales"), Dto("TWICE"), Dto("twice"), Dto("LOST", parent: "NOWHERE"), Dto("UNDER", parent: "LOST"),
-            Dto("OLDLABEL", label: "Retired"), Dto("NOLABEL", label: "Missing"));
+            Dto("OLDTYPE", type: "Retired"), Dto("NOTYPE", type: "Missing"));
 
         // Assert
         outcomes["GOOD#0"].Failed.Should().BeFalse();
@@ -134,8 +134,8 @@ public sealed class BusinessOrganizationImportDefinitionTests
         outcomes["twice#3"].Error.Should().Contain("Another row");
         outcomes["LOST#4"].Error.Should().Contain("'NOWHERE'");
         outcomes["UNDER#5"].Error.Should().Contain("'LOST' was rejected");
-        outcomes["OLDLABEL#6"].Error.Should().Contain("'Retired'");
-        outcomes["NOLABEL#7"].Error.Should().Contain("'Missing'");
+        outcomes["OLDTYPE#6"].Error.Should().Contain("'Retired'");
+        outcomes["NOTYPE#7"].Error.Should().Contain("'Missing'");
         _harness.DbContext.BusinessOrganizations.Count().Should().Be(_existing);
     }
 

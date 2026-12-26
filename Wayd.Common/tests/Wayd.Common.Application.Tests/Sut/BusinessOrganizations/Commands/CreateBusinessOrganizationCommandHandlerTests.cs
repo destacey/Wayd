@@ -17,23 +17,23 @@ public sealed class CreateBusinessOrganizationCommandHandlerTests
 
     public CreateBusinessOrganizationCommandHandlerTests() => _handler = new(_harness.Scope);
 
-    private CreateBusinessOrganizationCommand Command(string code = "MKTG", Guid? labelId = null, Guid? parentId = null) =>
-        new("Marketing", code, "Tells people", labelId, parentId ?? _harness.Emea.Id, _startsOn);
+    private CreateBusinessOrganizationCommand Command(string code = "MKTG", Guid? typeId = null, Guid? parentId = null) =>
+        new("Marketing", code, "Tells people", typeId, parentId ?? _harness.Emea.Id, _startsOn);
 
     [Fact]
     public async Task Handle_SavesItBeneathItsParent()
     {
         // Arrange
-        var label = _harness.AddLabel("Department");
+        var type = _harness.AddType("Department");
 
         // Act
-        var result = await _handler.Handle(Command("mktg", label.Id), TestContext.Current.CancellationToken);
+        var result = await _handler.Handle(Command("mktg", type.Id), TestContext.Current.CancellationToken);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
         var created = _harness.DbContext.BusinessOrganizations.Single(o => o.Id == result.Value.Id);
         created.Code.Value.Should().Be("MKTG");
-        created.LevelLabelId.Should().Be(label.Id);
+        created.TypeId.Should().Be(type.Id);
         var period = created.ParentPeriods.Should().ContainSingle().Which;
         (period.ParentId, period.DateRange.Start, period.DateRange.End).Should().Be((_harness.Emea.Id, _startsOn, null));
         _harness.DbContext.SaveChangesCallCount.Should().Be(1);
@@ -57,18 +57,18 @@ public sealed class CreateBusinessOrganizationCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_RefusesALabelThatIsInactiveOrUnknown()
+    public async Task Handle_RefusesATypeThatIsInactiveOrUnknown()
     {
         // Arrange
-        var inactive = _harness.AddLabel("Unit", isActive: false);
+        var inactive = _harness.AddType("Unit", isActive: false);
 
         // Act
-        var retired = await _handler.Handle(Command(labelId: inactive.Id), TestContext.Current.CancellationToken);
-        var unknown = await _handler.Handle(Command(labelId: Guid.NewGuid()), TestContext.Current.CancellationToken);
+        var retired = await _handler.Handle(Command(typeId: inactive.Id), TestContext.Current.CancellationToken);
+        var unknown = await _handler.Handle(Command(typeId: Guid.NewGuid()), TestContext.Current.CancellationToken);
 
         // Assert
-        retired.Error.Should().Be(BusinessOrganizationErrors.LabelInactive);
-        unknown.Error.Should().Be(BusinessOrganizationErrors.LabelNotFound);
+        retired.Error.Should().Be(BusinessOrganizationErrors.TypeInactive);
+        unknown.Error.Should().Be(BusinessOrganizationErrors.TypeNotFound);
         _harness.DbContext.SaveChangesCallCount.Should().Be(0);
     }
 

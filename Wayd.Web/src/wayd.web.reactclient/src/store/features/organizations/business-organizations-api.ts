@@ -1,12 +1,12 @@
 import {
-  businessOrganizationLevelLabelsActivate,
-  businessOrganizationLevelLabelsCreate,
-  businessOrganizationLevelLabelsDeactivate,
-  businessOrganizationLevelLabelsDelete,
-  businessOrganizationLevelLabelsGetList,
-  businessOrganizationLevelLabelsReorder,
-  businessOrganizationLevelLabelsUpdate,
-} from '@/src/services/api/business-organization-level-labels'
+  businessOrganizationTypesActivate,
+  businessOrganizationTypesCreate,
+  businessOrganizationTypesDeactivate,
+  businessOrganizationTypesDelete,
+  businessOrganizationTypesGetList,
+  businessOrganizationTypesReorder,
+  businessOrganizationTypesUpdate,
+} from '@/src/services/api/business-organization-types'
 import {
   businessOrganizationsCancelMove,
   businessOrganizationsCorrectEnd,
@@ -25,8 +25,8 @@ import {
 } from '@/src/services/api/business-organizations'
 import {
   BusinessOrganizationDetailsDto,
-  BusinessOrganizationLevelLabelDto,
-  BusinessOrganizationLevelLabelRequest,
+  BusinessOrganizationTypeDto,
+  BusinessOrganizationTypeRequest,
   BusinessOrganizationListDto,
   BusinessOrganizationTreeDto,
   CorrectBusinessOrganizationParentPeriodRequest,
@@ -46,8 +46,8 @@ import { ownerDependentTags } from './record-owners-api'
 
 const listTag = { type: QueryTags.BusinessOrganization, id: 'LIST' } as const
 
-const labelListTag = {
-  type: QueryTags.BusinessOrganizationLevelLabel,
+const typeListTag = {
+  type: QueryTags.BusinessOrganizationType,
   id: 'LIST',
 } as const
 
@@ -68,8 +68,8 @@ const organizationWriteTags = [
  */
 const endWriteTags = [...organizationWriteTags, QueryTags.ActivityLog]
 
-/** What changing a level label refreshes: the labels, and every record naming one. */
-const labelWriteTags = [labelListTag, QueryTags.BusinessOrganization]
+/** What changing an organization type refreshes: the types, and every record naming one. */
+const typeWriteTags = [typeListTag, QueryTags.BusinessOrganization]
 
 export const businessOrganizationsApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
@@ -129,7 +129,7 @@ export const businessOrganizationsApi = apiSlice.injectEndpoints({
       CreateBusinessOrganizationRequest
     >({
       queryFn: (request) => fromApi(() => businessOrganizationsCreate(request)),
-      invalidatesTags: unlessRefused([...organizationWriteTags, labelListTag]),
+      invalidatesTags: unlessRefused([...organizationWriteTags, typeListTag]),
     }),
 
     updateBusinessOrganization: builder.mutation<
@@ -138,7 +138,7 @@ export const businessOrganizationsApi = apiSlice.injectEndpoints({
     >({
       queryFn: ({ id, request }) =>
         fromApi(() => businessOrganizationsUpdate(id, request)),
-      invalidatesTags: unlessRefused([...organizationWriteTags, labelListTag]),
+      invalidatesTags: unlessRefused([...organizationWriteTags, typeListTag]),
     }),
 
     moveBusinessOrganization: builder.mutation<
@@ -207,7 +207,7 @@ export const businessOrganizationsApi = apiSlice.injectEndpoints({
       queryFn: ({ id }) => fromApi(() => businessOrganizationsDelete(id)),
       invalidatesTags: unlessRefused((result, { id, parentIds }) => [
         listTag,
-        labelListTag,
+        typeListTag,
         ...(result === undefined ? [id, ...parentIds] : parentIds).map(
           (organizationId) => ({
             type: QueryTags.BusinessOrganization,
@@ -217,57 +217,55 @@ export const businessOrganizationsApi = apiSlice.injectEndpoints({
       ]),
     }),
 
-    getBusinessOrganizationLevelLabels: builder.query<
-      BusinessOrganizationLevelLabelDto[],
+    getBusinessOrganizationTypes: builder.query<
+      BusinessOrganizationTypeDto[],
       { includeInactive: boolean }
     >({
       queryFn: ({ includeInactive }) =>
-        fromApi(() =>
-          businessOrganizationLevelLabelsGetList({ includeInactive }),
-        ),
-      providesTags: [labelListTag],
+        fromApi(() => businessOrganizationTypesGetList({ includeInactive })),
+      providesTags: [typeListTag],
     }),
 
-    createBusinessOrganizationLevelLabel: builder.mutation<
+    createBusinessOrganizationType: builder.mutation<
       string,
-      BusinessOrganizationLevelLabelRequest
+      BusinessOrganizationTypeRequest
     >({
       queryFn: (request) =>
-        fromApi(() => businessOrganizationLevelLabelsCreate(request)),
-      invalidatesTags: unlessRefused([labelListTag]),
+        fromApi(() => businessOrganizationTypesCreate(request)),
+      invalidatesTags: unlessRefused([typeListTag]),
     }),
 
-    updateBusinessOrganizationLevelLabel: builder.mutation<
+    updateBusinessOrganizationType: builder.mutation<
       void,
-      { id: string; request: BusinessOrganizationLevelLabelRequest }
+      { id: string; request: BusinessOrganizationTypeRequest }
     >({
       queryFn: ({ id, request }) =>
-        fromApi(() => businessOrganizationLevelLabelsUpdate(id, request)),
-      invalidatesTags: unlessRefused(labelWriteTags),
+        fromApi(() => businessOrganizationTypesUpdate(id, request)),
+      invalidatesTags: unlessRefused(typeWriteTags),
     }),
 
-    setBusinessOrganizationLevelLabelActive: builder.mutation<
+    setBusinessOrganizationTypeActive: builder.mutation<
       void,
       { id: string; isActive: boolean }
     >({
       queryFn: ({ id, isActive }) =>
         fromApi(() =>
           isActive
-            ? businessOrganizationLevelLabelsActivate(id)
-            : businessOrganizationLevelLabelsDeactivate(id),
+            ? businessOrganizationTypesActivate(id)
+            : businessOrganizationTypesDeactivate(id),
         ),
-      invalidatesTags: unlessRefused([labelListTag]),
+      invalidatesTags: unlessRefused([typeListTag]),
     }),
 
-    deleteBusinessOrganizationLevelLabel: builder.mutation<void, string>({
-      queryFn: (id) => fromApi(() => businessOrganizationLevelLabelsDelete(id)),
-      invalidatesTags: unlessRefused([labelListTag]),
+    deleteBusinessOrganizationType: builder.mutation<void, string>({
+      queryFn: (id) => fromApi(() => businessOrganizationTypesDelete(id)),
+      invalidatesTags: unlessRefused([typeListTag]),
     }),
 
-    reorderBusinessOrganizationLevelLabels: builder.mutation<void, string[]>({
-      queryFn: (labelIds) =>
-        fromApi(() => businessOrganizationLevelLabelsReorder({ labelIds })),
-      invalidatesTags: unlessRefused([labelListTag]),
+    reorderBusinessOrganizationTypes: builder.mutation<void, string[]>({
+      queryFn: (typeIds) =>
+        fromApi(() => businessOrganizationTypesReorder({ typeIds })),
+      invalidatesTags: unlessRefused([typeListTag]),
     }),
   }),
 })
@@ -288,10 +286,10 @@ export const {
   useCorrectBusinessOrganizationEndMutation,
   useReinstateBusinessOrganizationMutation,
   useDeleteBusinessOrganizationMutation,
-  useGetBusinessOrganizationLevelLabelsQuery,
-  useCreateBusinessOrganizationLevelLabelMutation,
-  useUpdateBusinessOrganizationLevelLabelMutation,
-  useSetBusinessOrganizationLevelLabelActiveMutation,
-  useDeleteBusinessOrganizationLevelLabelMutation,
-  useReorderBusinessOrganizationLevelLabelsMutation,
+  useGetBusinessOrganizationTypesQuery,
+  useCreateBusinessOrganizationTypeMutation,
+  useUpdateBusinessOrganizationTypeMutation,
+  useSetBusinessOrganizationTypeActiveMutation,
+  useDeleteBusinessOrganizationTypeMutation,
+  useReorderBusinessOrganizationTypesMutation,
 } = businessOrganizationsApi

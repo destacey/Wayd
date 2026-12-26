@@ -16,8 +16,8 @@ public sealed record CreateBusinessOrganizationRequest
     /// <summary>What it is for; at most 1024 characters.</summary>
     public string? Description { get; set; }
 
-    /// <summary>The id of an active level label, such as Division, or null for none.</summary>
-    public Guid? LevelLabelId { get; set; }
+    /// <summary>The id of an active organization type, such as Division, or null for none.</summary>
+    public Guid? TypeId { get; set; }
 
     /// <summary>The id of the organization it sits beneath.</summary>
     public Guid ParentId { get; set; }
@@ -26,7 +26,7 @@ public sealed record CreateBusinessOrganizationRequest
     public LocalDate StartsOn { get; set; }
 
     public CreateBusinessOrganizationCommand ToCreateBusinessOrganizationCommand() =>
-        new(Name, Code, Description, LevelLabelId, ParentId, StartsOn);
+        new(Name, Code, Description, TypeId, ParentId, StartsOn);
 }
 
 public sealed class CreateBusinessOrganizationRequestValidator : CustomValidator<CreateBusinessOrganizationRequest>
@@ -53,11 +53,11 @@ public sealed record UpdateBusinessOrganizationRequest
     /// <summary>What it is for; at most 1024 characters.</summary>
     public string? Description { get; set; }
 
-    /// <summary>The id of an active level label, or of the one it already has; null for none.</summary>
-    public Guid? LevelLabelId { get; set; }
+    /// <summary>The id of an active organization type, or of the one it already has; null for none.</summary>
+    public Guid? TypeId { get; set; }
 
     public UpdateBusinessOrganizationCommand ToUpdateBusinessOrganizationCommand(Guid id) =>
-        new(id, Name, Code, Description, LevelLabelId);
+        new(id, Name, Code, Description, TypeId);
 }
 
 public sealed class UpdateBusinessOrganizationRequestValidator : CustomValidator<UpdateBusinessOrganizationRequest>
@@ -130,28 +130,28 @@ public sealed class EndBusinessOrganizationRequestValidator : CustomValidator<En
     }
 }
 
-/// <summary>A level label's name and description.</summary>
-public sealed record BusinessOrganizationLevelLabelRequest
+/// <summary>An organization type's name and description.</summary>
+public sealed record BusinessOrganizationTypeRequest
 {
-    /// <summary>What the label is called, such as Division; unique, ignoring case. Required; at most 64 characters.</summary>
+    /// <summary>What the type is called, such as Division; unique, ignoring case. Required; at most 64 characters.</summary>
     public string Name { get; set; } = null!;
 
     /// <summary>What it is for; at most 512 characters.</summary>
     public string? Description { get; set; }
 }
 
-public sealed class BusinessOrganizationLevelLabelRequestValidator : CustomValidator<BusinessOrganizationLevelLabelRequest>
+public sealed class BusinessOrganizationTypeRequestValidator : CustomValidator<BusinessOrganizationTypeRequest>
 {
-    public BusinessOrganizationLevelLabelRequestValidator()
+    public BusinessOrganizationTypeRequestValidator()
     {
-        RuleFor(r => r.Name).NotEmpty().MaximumLength(BusinessOrganizationLevelLabel.NameMaxLength);
-        RuleFor(r => r.Description).MaximumLength(BusinessOrganizationLevelLabel.DescriptionMaxLength);
+        RuleFor(r => r.Name).NotEmpty().MaximumLength(BusinessOrganizationType.NameMaxLength);
+        RuleFor(r => r.Description).MaximumLength(BusinessOrganizationType.DescriptionMaxLength);
     }
 }
 
-/// <summary>The level labels in their new order.</summary>
-public sealed record ReorderBusinessOrganizationLevelLabelsRequest
+/// <summary>The organization types in their new order.</summary>
+public sealed record ReorderBusinessOrganizationTypesRequest
 {
-    /// <summary>Every label's id, active and inactive, each once, in the new order.</summary>
-    public List<Guid> LabelIds { get; set; } = [];
+    /// <summary>Every type's id, active and inactive, each once, in the new order.</summary>
+    public List<Guid> TypeIds { get; set; } = [];
 }

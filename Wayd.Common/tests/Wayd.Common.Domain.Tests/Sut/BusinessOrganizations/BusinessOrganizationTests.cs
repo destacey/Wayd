@@ -146,10 +146,10 @@ public sealed class BusinessOrganizationTests
     {
         // Arrange
         var organization = _data.Add("SALES");
-        var label = Guid.NewGuid();
+        var type = Guid.NewGuid();
 
         // Act
-        var result = organization.UpdateDetails("Global Sales", new BusinessOrganizationCode("gsales"), "Sells", label, _actor, BusinessTree.Now);
+        var result = organization.UpdateDetails("Global Sales", new BusinessOrganizationCode("gsales"), "Sells", type, _actor, BusinessTree.Now);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -157,7 +157,7 @@ public sealed class BusinessOrganizationTests
         raised.Name.Should().Be("Global Sales");
         raised.Code.Value.Should().Be("GSALES");
         raised.Description.Should().Be("Sells");
-        raised.LevelLabelId.Should().Be(label);
+        raised.TypeId.Should().Be(type);
         raised.Previous.Should().Be(new BusinessOrganizationDetailsValues("SALES", new BusinessOrganizationCode("SALES"), null, null));
     }
 

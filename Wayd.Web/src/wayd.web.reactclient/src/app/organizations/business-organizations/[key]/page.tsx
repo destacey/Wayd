@@ -148,7 +148,7 @@ const BusinessOrganizationPage = (props: {
           recordKey: organization.code,
           parent: { label: 'Business Organizations', href: LIST_HREF },
           subtitle: 'Business Organization Details',
-          descriptor: organization.levelLabel ?? undefined,
+          descriptor: organization.type ?? undefined,
           tags: <BusinessOrganizationStateTag state={organization.state} />,
           actions:
             actionItems.length > 0 ? (

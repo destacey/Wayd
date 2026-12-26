@@ -111,7 +111,7 @@ const stores: BusinessOrganizationDetailsDto = {
   code: 'STORES',
   name: 'Stores',
   description: 'Runs the shops.',
-  levelLabel: 'Department',
+  type: 'Department',
   isRoot: false,
   state: 'Active',
   level: 3,

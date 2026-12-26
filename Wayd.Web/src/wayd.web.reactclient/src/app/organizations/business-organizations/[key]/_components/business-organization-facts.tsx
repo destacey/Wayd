@@ -19,8 +19,7 @@ export interface BusinessOrganizationFactsProps {
 const BusinessOrganizationFacts = ({
   organization,
 }: BusinessOrganizationFactsProps) => {
-  const { key, levelLabel, level, isRoot, startsOn, endsOn, ancestors } =
-    organization
+  const { key, type, level, isRoot, startsOn, endsOn, ancestors } = organization
   const parent = ancestors.at(-1)
 
   return (
@@ -28,10 +27,10 @@ const BusinessOrganizationFacts = ({
       <RecordFactsGroup label="Record">
         <LabeledContent label="Key">{key}</LabeledContent>
         <LabeledContent
-          label="Level Label"
+          label="Type"
           tooltip="What your company calls this kind of organization. It changes nothing else."
         >
-          {levelLabel ?? <Text type="secondary">None</Text>}
+          {type ?? <Text type="secondary">None</Text>}
         </LabeledContent>
         <LabeledContent
           label="Level"

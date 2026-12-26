@@ -22,7 +22,7 @@ public sealed class GetBusinessOrganizationQueryHandler(IBusinessOrganizationsDb
             return null;
 
         var today = await _systemCalendar.Today(cancellationToken);
-        var labels = await _dbContext.ReadLabelNames(cancellationToken);
+        var types = await _dbContext.ReadTypeNames(cancellationToken);
         var state = organization.StateOn(today);
         var ancestors = tree.AncestorsOn(organization, today);
         var ownsRecords = await _dbContext.RecordOwnerships
@@ -35,8 +35,8 @@ public sealed class GetBusinessOrganizationQueryHandler(IBusinessOrganizationsDb
             Code = organization.Code,
             Name = organization.Name,
             Description = organization.Description,
-            LevelLabelId = organization.LevelLabelId,
-            LevelLabel = labels.LabelOf(organization),
+            TypeId = organization.TypeId,
+            Type = types.TypeOf(organization),
             IsRoot = organization.IsRoot,
             State = state,
             Level = state == BusinessOrganizationState.Active ? ancestors.Count + 1 : null,

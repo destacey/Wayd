@@ -112,7 +112,7 @@ const IMPORTED_RECORD_TAGS: Record<ImportKey, ImportedRecordTag[]> = {
   // The label list counts the organizations that have each label.
   'business-organizations': [
     QueryTags.BusinessOrganization,
-    QueryTags.BusinessOrganizationLevelLabel,
+    QueryTags.BusinessOrganizationType,
   ],
   'planning.planning-intervals': [QueryTags.PlanningInterval],
   'planning.planning-interval-objectives': [

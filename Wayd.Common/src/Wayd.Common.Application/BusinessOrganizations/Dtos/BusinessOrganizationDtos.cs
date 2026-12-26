@@ -5,13 +5,13 @@ using Wayd.Common.Domain.BusinessOrganizations;
 namespace Wayd.Common.Application.BusinessOrganizations.Dtos;
 
 /// <summary>A name the organization gives a level of the business tree, such as Division.</summary>
-/// <param name="Id">The label's id.</param>
-/// <param name="Name">What the label is called.</param>
+/// <param name="Id">The type's id.</param>
+/// <param name="Name">What the type is called.</param>
 /// <param name="Description">What it is for.</param>
 /// <param name="Order">Its position in the list, lowest first.</param>
 /// <param name="IsActive">Whether it is offered to organizations that do not have it.</param>
 /// <param name="OrganizationCount">How many business organizations have it, ended ones included.</param>
-public sealed record BusinessOrganizationLevelLabelDto(Guid Id, string Name, string? Description, int Order, bool IsActive, int OrganizationCount);
+public sealed record BusinessOrganizationTypeDto(Guid Id, string Name, string? Description, int Order, bool IsActive, int OrganizationCount);
 
 /// <summary>A business organization as another one names it.</summary>
 /// <param name="Id">The organization's id.</param>
@@ -43,8 +43,8 @@ public sealed record BusinessOrganizationListDto
     [Required]
     public required string Name { get; init; }
 
-    /// <summary>The name of its level label, such as Division; null when it has none.</summary>
-    public string? LevelLabel { get; init; }
+    /// <summary>The name of its organization type, such as Division; null when it has none.</summary>
+    public string? Type { get; init; }
 
     /// <summary>Whether it is the top of the tree.</summary>
     [Required]
@@ -75,10 +75,10 @@ public sealed record BusinessOrganizationTreeDto(LocalDate AsAt, int MaxLevels, 
 /// <param name="Key">Its number, used in its URL.</param>
 /// <param name="Code">Its short code.</param>
 /// <param name="Name">What it is called.</param>
-/// <param name="LevelLabel">The name of its level label, such as Division; null when it has none.</param>
+/// <param name="Type">The name of its organization type, such as Division; null when it has none.</param>
 /// <param name="ParentId">The organization it is beneath that day; null for the root.</param>
 /// <param name="Level">How deep it sits that day, the root being 1.</param>
-public sealed record BusinessOrganizationTreeNodeDto(Guid Id, int Key, string Code, string Name, string? LevelLabel, Guid? ParentId, int Level);
+public sealed record BusinessOrganizationTreeNodeDto(Guid Id, int Key, string Code, string Name, string? Type, Guid? ParentId, int Level);
 
 /// <summary>The days a business organization is beneath one parent.</summary>
 /// <param name="Id">The period's id, which correcting it or canceling the move that opened it takes.</param>
@@ -109,11 +109,11 @@ public sealed record BusinessOrganizationDetailsDto
     /// <summary>What it is for.</summary>
     public string? Description { get; init; }
 
-    /// <summary>Its level label's id; null when it has none.</summary>
-    public Guid? LevelLabelId { get; init; }
+    /// <summary>Its organization type's id; null when it has none.</summary>
+    public Guid? TypeId { get; init; }
 
-    /// <summary>The name of its level label, such as Division; null when it has none.</summary>
-    public string? LevelLabel { get; init; }
+    /// <summary>The name of its organization type, such as Division; null when it has none.</summary>
+    public string? Type { get; init; }
 
     /// <summary>Whether it is the top of the tree, which has no parent and cannot be ended or deleted.</summary>
     [Required]

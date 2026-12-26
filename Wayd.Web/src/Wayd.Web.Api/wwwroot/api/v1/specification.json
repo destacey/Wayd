@@ -52541,434 +52541,6 @@
         ]
       }
     },
-    "/api/business-organization-level-labels": {
-      "get": {
-        "tags": [
-          "BusinessOrganizationLevelLabels"
-        ],
-        "summary": "Get the level labels.",
-        "description": "Returns the labels in order, such as Division and Department, each with how many business organizations have it. Inactive ones are left out unless `includeInactive` is true. A label describes an organization; it does not decide how deep it sits.",
-        "operationId": "BusinessOrganizationLevelLabels_GetList",
-        "parameters": [
-          {
-            "name": "includeInactive",
-            "in": "query",
-            "schema": {
-              "type": "boolean",
-              "default": false
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/BusinessOrganizationLevelLabelDto"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "ApiKey": [ ]
-          }
-        ]
-      },
-      "post": {
-        "tags": [
-          "BusinessOrganizationLevelLabels"
-        ],
-        "summary": "Create a level label.",
-        "description": "Adds an active label, last in the list, and returns its id. Names are unique, ignoring case.",
-        "operationId": "BusinessOrganizationLevelLabels_Create",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BusinessOrganizationLevelLabelRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "string",
-                  "format": "uuid"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Unprocessable Entity",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "ApiKey": [ ]
-          }
-        ]
-      }
-    },
-    "/api/business-organization-level-labels/{id}": {
-      "put": {
-        "tags": [
-          "BusinessOrganizationLevelLabels"
-        ],
-        "summary": "Change a level label's name and description.",
-        "description": "Sets both from the request, so an omitted `description` is cleared. Every organization with the label shows the new name.",
-        "operationId": "BusinessOrganizationLevelLabels_Update",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BusinessOrganizationLevelLabelRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Unprocessable Entity",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "ApiKey": [ ]
-          }
-        ]
-      },
-      "delete": {
-        "tags": [
-          "BusinessOrganizationLevelLabels"
-        ],
-        "summary": "Delete a level label no business organization has.",
-        "description": "Refused while any organization has it, ended ones included: deactivate it instead.",
-        "operationId": "BusinessOrganizationLevelLabels_Delete",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "ApiKey": [ ]
-          }
-        ]
-      }
-    },
-    "/api/business-organization-level-labels/{id}/activate": {
-      "post": {
-        "tags": [
-          "BusinessOrganizationLevelLabels"
-        ],
-        "summary": "Offer a level label again.",
-        "description": "Refused when it is already active.",
-        "operationId": "BusinessOrganizationLevelLabels_Activate",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "ApiKey": [ ]
-          }
-        ]
-      }
-    },
-    "/api/business-organization-level-labels/{id}/deactivate": {
-      "post": {
-        "tags": [
-          "BusinessOrganizationLevelLabels"
-        ],
-        "summary": "Stop offering a level label.",
-        "description": "Organizations that have it keep it. Refused when it is already inactive.",
-        "operationId": "BusinessOrganizationLevelLabels_Deactivate",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "ApiKey": [ ]
-          }
-        ]
-      }
-    },
-    "/api/business-organization-level-labels/order": {
-      "put": {
-        "tags": [
-          "BusinessOrganizationLevelLabels"
-        ],
-        "summary": "Put the level labels in a new order.",
-        "description": "`labelIds` lists every label, active and inactive, each once.",
-        "operationId": "BusinessOrganizationLevelLabels_Reorder",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReorderBusinessOrganizationLevelLabelsRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Unprocessable Entity",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "ApiKey": [ ]
-          }
-        ]
-      }
-    },
     "/api/business-organizations": {
       "get": {
         "tags": [
@@ -53080,7 +52652,7 @@
           "BusinessOrganizations"
         ],
         "summary": "Get the tree of business organizations on a day.",
-        "description": "`asAt` is a `YYYY-MM-DD` day, past or future; omit it for today. Returns only the organizations in the tree that day, each parent before its children, with its `parentId` and `level` (the root is 1). Names, codes and labels are today's: only the place in the tree is dated.",
+        "description": "`asAt` is a `YYYY-MM-DD` day, past or future; omit it for today. Returns only the organizations in the tree that day, each parent before its children, with its `parentId` and `level` (the root is 1). Names, codes and types are today's: only the place in the tree is dated.",
         "operationId": "BusinessOrganizations_GetTree",
         "parameters": [
           {
@@ -53408,8 +52980,8 @@
         "tags": [
           "BusinessOrganizations"
         ],
-        "summary": "Change a business organization's name, code, description and level label.",
-        "description": "Sets all four from the request, so an omitted `description` or `levelLabelId` is cleared: read the organization first and send back what should stay. Its place in the tree is not changed; use BusinessOrganizations_Move or BusinessOrganizations_CorrectParentPeriod for that. The root can be renamed too.",
+        "summary": "Change a business organization's name, code, description and organization type.",
+        "description": "Sets all four from the request, so an omitted `description` or `typeId` is cleared: read the organization first and send back what should stay. Its place in the tree is not changed; use BusinessOrganizations_Move or BusinessOrganizations_CorrectParentPeriod for that. The root can be renamed too.",
         "operationId": "BusinessOrganizations_Update",
         "parameters": [
           {
@@ -53991,6 +53563,434 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/business-organization-types": {
+      "get": {
+        "tags": [
+          "BusinessOrganizationTypes"
+        ],
+        "summary": "Get the organization types.",
+        "description": "Returns the types in order, such as Division and Department, each with how many business organizations have it. Inactive ones are left out unless `includeInactive` is true. A type describes an organization; it does not decide how deep it sits.",
+        "operationId": "BusinessOrganizationTypes_GetList",
+        "parameters": [
+          {
+            "name": "includeInactive",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BusinessOrganizationTypeDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "BusinessOrganizationTypes"
+        ],
+        "summary": "Create an organization type.",
+        "description": "Adds an active type, last in the list, and returns its id. Names are unique, ignoring case.",
+        "operationId": "BusinessOrganizationTypes_Create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BusinessOrganizationTypeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/business-organization-types/{id}": {
+      "put": {
+        "tags": [
+          "BusinessOrganizationTypes"
+        ],
+        "summary": "Change an organization type's name and description.",
+        "description": "Sets both from the request, so an omitted `description` is cleared. Every organization with the type shows the new name.",
+        "operationId": "BusinessOrganizationTypes_Update",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BusinessOrganizationTypeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "BusinessOrganizationTypes"
+        ],
+        "summary": "Delete an organization type no business organization has.",
+        "description": "Refused while any organization has it, ended ones included: deactivate it instead.",
+        "operationId": "BusinessOrganizationTypes_Delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/business-organization-types/{id}/activate": {
+      "post": {
+        "tags": [
+          "BusinessOrganizationTypes"
+        ],
+        "summary": "Offer an organization type again.",
+        "description": "Refused when it is already active.",
+        "operationId": "BusinessOrganizationTypes_Activate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/business-organization-types/{id}/deactivate": {
+      "post": {
+        "tags": [
+          "BusinessOrganizationTypes"
+        ],
+        "summary": "Stop offering an organization type.",
+        "description": "Organizations that have it keep it. Refused when it is already inactive.",
+        "operationId": "BusinessOrganizationTypes_Deactivate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/business-organization-types/order": {
+      "put": {
+        "tags": [
+          "BusinessOrganizationTypes"
+        ],
+        "summary": "Put the organization types in a new order.",
+        "description": "`typeIds` lists every type, active and inactive, each once.",
+        "operationId": "BusinessOrganizationTypes_Reorder",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderBusinessOrganizationTypesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -63514,20 +63514,20 @@
             ],
             "description": "What it is for."
           },
-          "levelLabelId": {
+          "typeId": {
             "type": [
               "null",
               "string"
             ],
-            "description": "Its level label's id; null when it has none.",
+            "description": "Its organization type's id; null when it has none.",
             "format": "uuid"
           },
-          "levelLabel": {
+          "type": {
             "type": [
               "null",
               "string"
             ],
-            "description": "The name of its level label, such as Division; null when it has none."
+            "description": "The name of its organization type, such as Division; null when it has none."
           },
           "isRoot": {
             "type": "boolean",
@@ -63594,74 +63594,6 @@
         "additionalProperties": false,
         "description": "One business organization in full, with its place in the tree today and over time."
       },
-      "BusinessOrganizationLevelLabelDto": {
-        "required": [
-          "id",
-          "name",
-          "order",
-          "isActive",
-          "organizationCount"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "The label's id.",
-            "format": "uuid"
-          },
-          "name": {
-            "type": "string",
-            "description": "What the label is called."
-          },
-          "description": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "What it is for."
-          },
-          "order": {
-            "type": "integer",
-            "description": "Its position in the list, lowest first.",
-            "format": "int32"
-          },
-          "isActive": {
-            "type": "boolean",
-            "description": "Whether it is offered to organizations that do not have it."
-          },
-          "organizationCount": {
-            "type": "integer",
-            "description": "How many business organizations have it, ended ones included.",
-            "format": "int32"
-          }
-        },
-        "additionalProperties": false,
-        "description": "A name the organization gives a level of the business tree, such as Division."
-      },
-      "BusinessOrganizationLevelLabelRequest": {
-        "required": [
-          "name"
-        ],
-        "type": "object",
-        "properties": {
-          "name": {
-            "maxLength": 64,
-            "minLength": 1,
-            "type": "string",
-            "description": "What the label is called, such as Division; unique, ignoring case. Required; at most 64 characters."
-          },
-          "description": {
-            "maxLength": 512,
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "What it is for; at most 512 characters."
-          }
-        },
-        "additionalProperties": false,
-        "description": "A level label's name and description."
-      },
       "BusinessOrganizationListDto": {
         "required": [
           "id",
@@ -63693,12 +63625,12 @@
             "type": "string",
             "description": "What it is called."
           },
-          "levelLabel": {
+          "type": {
             "type": [
               "null",
               "string"
             ],
-            "description": "The name of its level label, such as Division; null when it has none."
+            "description": "The name of its organization type, such as Division; null when it has none."
           },
           "isRoot": {
             "type": "boolean",
@@ -63877,12 +63809,12 @@
             "type": "string",
             "description": "What it is called."
           },
-          "levelLabel": {
+          "type": {
             "type": [
               "null",
               "string"
             ],
-            "description": "The name of its level label, such as Division; null when it has none."
+            "description": "The name of its organization type, such as Division; null when it has none."
           },
           "parentId": {
             "type": [
@@ -63900,6 +63832,74 @@
         },
         "additionalProperties": false,
         "description": "One organization's place in the tree on a day."
+      },
+      "BusinessOrganizationTypeDto": {
+        "required": [
+          "id",
+          "name",
+          "order",
+          "isActive",
+          "organizationCount"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The type's id.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "What the type is called."
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What it is for."
+          },
+          "order": {
+            "type": "integer",
+            "description": "Its position in the list, lowest first.",
+            "format": "int32"
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Whether it is offered to organizations that do not have it."
+          },
+          "organizationCount": {
+            "type": "integer",
+            "description": "How many business organizations have it, ended ones included.",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "description": "A name the organization gives a level of the business tree, such as Division."
+      },
+      "BusinessOrganizationTypeRequest": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string",
+            "description": "What the type is called, such as Division; unique, ignoring case. Required; at most 64 characters."
+          },
+          "description": {
+            "maxLength": 512,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What it is for; at most 512 characters."
+          }
+        },
+        "additionalProperties": false,
+        "description": "An organization type's name and description."
       },
       "CadenceVelocitySummaryDto": {
         "required": [
@@ -65406,12 +65406,12 @@
             ],
             "description": "What it is for; at most 1024 characters."
           },
-          "levelLabelId": {
+          "typeId": {
             "type": [
               "null",
               "string"
             ],
-            "description": "The id of an active level label, such as Division, or null for none.",
+            "description": "The id of an active organization type, such as Division, or null for none.",
             "format": "uuid"
           },
           "parentId": {
@@ -72530,14 +72530,14 @@
             "description": "What the organization is for. At most 1024 characters.",
             "x-csv-column": "Description"
           },
-          "levelLabel": {
+          "type": {
             "maxLength": 64,
             "type": [
               "null",
               "string"
             ],
-            "description": "The name of an active level label, such as Division; blank for none.",
-            "x-csv-column": "LevelLabel"
+            "description": "The name of an active organization type, such as Division; blank for none.",
+            "x-csv-column": "Type"
           },
           "parentCode": {
             "type": [
@@ -91115,23 +91115,23 @@
         "additionalProperties": false,
         "description": "Replaces the name and description of a status in a status workflow; system, synced and archived workflows cannot be changed."
       },
-      "ReorderBusinessOrganizationLevelLabelsRequest": {
+      "ReorderBusinessOrganizationTypesRequest": {
         "required": [
-          "labelIds"
+          "typeIds"
         ],
         "type": "object",
         "properties": {
-          "labelIds": {
+          "typeIds": {
             "type": "array",
             "items": {
               "type": "string",
               "format": "uuid"
             },
-            "description": "Every label's id, active and inactive, each once, in the new order."
+            "description": "Every type's id, active and inactive, each once, in the new order."
           }
         },
         "additionalProperties": false,
-        "description": "The level labels in their new order."
+        "description": "The organization types in their new order."
       },
       "ReorderGoalRequest": {
         "required": [
@@ -101384,12 +101384,12 @@
             ],
             "description": "What it is for; at most 1024 characters."
           },
-          "levelLabelId": {
+          "typeId": {
             "type": [
               "null",
               "string"
             ],
-            "description": "The id of an active level label, or of the one it already has; null for none.",
+            "description": "The id of an active organization type, or of the one it already has; null for none.",
             "format": "uuid"
           }
         },
@@ -108633,7 +108633,7 @@
       "name": "BackgroundJobs"
     },
     {
-      "name": "BusinessOrganizationLevelLabels"
+      "name": "BusinessOrganizationTypes"
     },
     {
       "name": "BusinessOrganizations"

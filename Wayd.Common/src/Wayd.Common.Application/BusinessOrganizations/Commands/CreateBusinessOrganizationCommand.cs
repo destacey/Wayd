@@ -6,10 +6,10 @@ namespace Wayd.Common.Application.BusinessOrganizations.Commands;
 /// <param name="Name">What it is called.</param>
 /// <param name="Code">Its short code, unique among business organizations.</param>
 /// <param name="Description">What it is for.</param>
-/// <param name="LevelLabelId">The name for its level, or null for none.</param>
+/// <param name="TypeId">The id of its organization type, or null for none.</param>
 /// <param name="ParentId">The organization it sits beneath.</param>
 /// <param name="StartsOn">The first day it is in the tree.</param>
-public sealed record CreateBusinessOrganizationCommand(string Name, string Code, string? Description, Guid? LevelLabelId, Guid ParentId, LocalDate StartsOn)
+public sealed record CreateBusinessOrganizationCommand(string Name, string Code, string? Description, Guid? TypeId, Guid ParentId, LocalDate StartsOn)
     : ICommand<ObjectIdAndKey>;
 
 public sealed class CreateBusinessOrganizationCommandValidator : CustomValidator<CreateBusinessOrganizationCommand>
@@ -36,12 +36,12 @@ public sealed class CreateBusinessOrganizationCommandHandler(BusinessOrganizatio
             if (tree.Organizations.Any(o => o.Code == code))
                 return Result.Failure<BusinessOrganization>(BusinessOrganizationErrors.DuplicateCode);
 
-            var label = await _scope.CheckLabelAssignable(request.LevelLabelId, currentLabelId: null, cancellationToken);
-            if (label.IsFailure)
-                return Result.Failure<BusinessOrganization>(label.Error);
+            var type = await _scope.CheckTypeAssignable(request.TypeId, currentTypeId: null, cancellationToken);
+            if (type.IsFailure)
+                return Result.Failure<BusinessOrganization>(type.Error);
 
             var organization = BusinessOrganization.Create(
-                tree, request.Name, code, request.Description, request.LevelLabelId,
+                tree, request.Name, code, request.Description, request.TypeId,
                 request.ParentId, request.StartsOn, endsOn: null, _scope.Actor, _scope.Now);
             if (organization.IsSuccess)
                 _scope.DbContext.BusinessOrganizations.Add(organization.Value);

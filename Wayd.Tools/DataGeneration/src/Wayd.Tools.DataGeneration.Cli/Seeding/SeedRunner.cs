@@ -25,7 +25,7 @@ public sealed class SeedRunner(WaydSeedClient client, Action<string> log)
     [
         new EmployeesArea(),
         new BusinessOrganizationFeatureFlagArea(),
-        new BusinessOrganizationLevelLabelsArea(),
+        new BusinessOrganizationTypesArea(),
         new BusinessOrganizationsArea(),
         new TeamsArea(),
         new TeamHierarchyArea(),

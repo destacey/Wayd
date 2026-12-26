@@ -29,12 +29,12 @@ public sealed class BusinessOrganization : BaseAuditableEntity, IHasIdAndKey
 
     private BusinessOrganization() { }
 
-    private BusinessOrganization(string name, BusinessOrganizationCode code, string? description, Guid? levelLabelId, bool isRoot)
+    private BusinessOrganization(string name, BusinessOrganizationCode code, string? description, Guid? typeId, bool isRoot)
     {
         Name = name;
         Code = code;
         Description = description;
-        LevelLabelId = levelLabelId;
+        TypeId = typeId;
         IsRoot = isRoot;
     }
 
@@ -62,8 +62,8 @@ public sealed class BusinessOrganization : BaseAuditableEntity, IHasIdAndKey
         private set => field = value.NullIfWhiteSpacePlusTrim();
     }
 
-    /// <summary>The name for its level, such as Division. It describes the organization and nothing depends on it.</summary>
-    public Guid? LevelLabelId { get; private set; }
+    /// <summary>The kind of organization it is, such as Division. It describes the organization and nothing depends on it.</summary>
+    public Guid? TypeId { get; private set; }
 
     /// <summary>Whether it is the top of the tree, which has no parent and cannot be ended or deleted.</summary>
     public bool IsRoot { get; private init; }
@@ -93,7 +93,7 @@ public sealed class BusinessOrganization : BaseAuditableEntity, IHasIdAndKey
         if (error is not null)
             return Result.Failure<BusinessOrganization>(error);
 
-        var root = new BusinessOrganization(name, code, description, levelLabelId: null, isRoot: true);
+        var root = new BusinessOrganization(name, code, description, typeId: null, isRoot: true);
         root.RaiseCreated(parentId: null, startsOn: null, actor, timestamp);
 
         return root;
@@ -101,13 +101,13 @@ public sealed class BusinessOrganization : BaseAuditableEntity, IHasIdAndKey
 
     /// <summary>
     /// Creates an organization beneath a parent from a day, past or future, and adds it to the tree. Whether another has
-    /// the code, and whether the label can be given, are the caller's to check.
+    /// the code, and whether the type can be given, are the caller's to check.
     /// </summary>
     /// <param name="tree">Every organization, with its parent periods.</param>
     /// <param name="startsOn">The first day it is in the tree.</param>
     /// <param name="endsOn">The last day it is in the tree, for one recorded after it ended; null when it has no end.</param>
     public static Result<BusinessOrganization> Create(
-        BusinessOrganizationTree tree, string name, BusinessOrganizationCode code, string? description, Guid? levelLabelId,
+        BusinessOrganizationTree tree, string name, BusinessOrganizationCode code, string? description, Guid? typeId,
         Guid parentId, LocalDate startsOn, LocalDate? endsOn, EventActor actor, Instant timestamp)
     {
         Guard.Against.Null(tree);
@@ -119,7 +119,7 @@ public sealed class BusinessOrganization : BaseAuditableEntity, IHasIdAndKey
             return Result.Failure<BusinessOrganization>("The end date cannot be before the start date.");
 
         var inTree = new FlexibleDateRange(startsOn, endsOn);
-        var organization = new BusinessOrganization(name, code, description, levelLabelId, isRoot: false);
+        var organization = new BusinessOrganization(name, code, description, typeId, isRoot: false);
         var allowed = tree.Check(organization, [new(parentId, inTree)]);
         if (allowed.IsFailure)
             return Result.Failure<BusinessOrganization>(allowed.Error);
@@ -134,10 +134,10 @@ public sealed class BusinessOrganization : BaseAuditableEntity, IHasIdAndKey
     }
 
     /// <summary>
-    /// Changes the name, code, description and level label. Whether another has the code, and whether the label can be
+    /// Changes the name, code, description and organization type. Whether another has the code, and whether the type can be
     /// given, are the caller's to check. Raises nothing when nothing changed.
     /// </summary>
-    public Result UpdateDetails(string name, BusinessOrganizationCode code, string? description, Guid? levelLabelId, EventActor actor, Instant timestamp)
+    public Result UpdateDetails(string name, BusinessOrganizationCode code, string? description, Guid? typeId, EventActor actor, Instant timestamp)
     {
         var error = ValidateDetails(name, description);
         if (error is not null)
@@ -148,11 +148,11 @@ public sealed class BusinessOrganization : BaseAuditableEntity, IHasIdAndKey
         Name = name;
         Code = code;
         Description = description;
-        LevelLabelId = levelLabelId;
+        TypeId = typeId;
 
         var current = Details();
         if (current != previous)
-            Raise(() => new BusinessOrganizationDetailsUpdatedEvent(Id, Key, current.Name, current.Code, current.Description, current.LevelLabelId, previous, actor, timestamp));
+            Raise(() => new BusinessOrganizationDetailsUpdatedEvent(Id, Key, current.Name, current.Code, current.Description, current.TypeId, previous, actor, timestamp));
 
         return Result.Success();
     }
@@ -462,7 +462,7 @@ public sealed class BusinessOrganization : BaseAuditableEntity, IHasIdAndKey
             });
     }
 
-    private BusinessOrganizationDetailsValues Details() => new(Name, Code, Description, LevelLabelId);
+    private BusinessOrganizationDetailsValues Details() => new(Name, Code, Description, TypeId);
 
     private BusinessOrganizationParentPeriodValues[] PeriodValues() =>
         [.. ParentPeriods.Select(p => new BusinessOrganizationParentPeriodValues(p.Id, p.ParentId, p.DateRange))];
@@ -474,7 +474,7 @@ public sealed class BusinessOrganization : BaseAuditableEntity, IHasIdAndKey
     {
         // Captured now, not when the action runs: the import may change the record before its first save.
         var created = Details();
-        Raise(() => new BusinessOrganizationCreatedEvent(Id, Key, created.Name, created.Code, created.Description, created.LevelLabelId, parentId, startsOn, actor, timestamp));
+        Raise(() => new BusinessOrganizationCreatedEvent(Id, Key, created.Name, created.Code, created.Description, created.TypeId, parentId, startsOn, actor, timestamp));
     }
 
     private void RaiseEnded(Guid parentId, LocalDate lastDay, EventActor actor, Instant timestamp) =>

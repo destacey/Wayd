@@ -85,7 +85,7 @@ public sealed class IntakeDesksArea() : DemandManagementSeedArea(
         var created = await context.Client.EnsureIntakeDesks(desks, context.Ids(OrganizationArea.Employees), cancellationToken);
         context.Publish(Name, created);
 
-        context.IntakeDeskEstimateValues = await context.Client.EnsureIntakeDeskEstimationScales(desks, created, cancellationToken);
+        context.IntakeDeskEstimateValues = await context.Client.GetIntakeDeskEstimateValues(desks, created, cancellationToken);
         context.Log($"{context.IntakeDeskEstimateValues.Count} of {desks.Count} intake desks estimate their requests.");
     }
 }

@@ -50,7 +50,7 @@ const ChangeIntakeChannelStateForm = ({
     onComplete: onFormComplete,
     onCancel: onFormCancel,
     errorMessage: `An unexpected error occurred while ${gerund} the channel.`,
-    permission: 'Permissions.IntakeRequests.Administer',
+    permission: 'Permissions.DemandManagement.Manage',
   })
 
   return (

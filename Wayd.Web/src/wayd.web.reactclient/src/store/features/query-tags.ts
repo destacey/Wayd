@@ -44,6 +44,7 @@ export enum QueryTags {
   UnreadNotificationCount = 'Common.UnreadNotificationCount',
   RecordMuteStatus = 'Common.RecordMuteStatus',
   MyMutes = 'Common.MyMutes',
+  GlobalSearch = 'Common.GlobalSearch',
   Discussion = 'Common.Discussion',
   DiscussionSettings = 'Common.DiscussionSettings',
   HealthCheck = 'Common.HealthCheck',
@@ -214,6 +215,7 @@ export enum QueryTags {
   HomeLayout = 'UserManagement.HomeLayout',
   PersonalAccessTokens = 'UserManagement.PersonalAccessTokens',
   UserSessions = 'UserManagement.UserSessions',
+  AccessElevation = 'UserManagement.AccessElevation',
 
   // WORK MANAGEMENT
   Forecast = 'Work.Forecast',

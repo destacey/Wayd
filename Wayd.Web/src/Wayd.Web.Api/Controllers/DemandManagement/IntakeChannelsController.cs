@@ -13,7 +13,7 @@ using Wayd.Web.Api.Models.DemandManagement.IntakeChannels;
 namespace Wayd.Web.Api.Controllers.DemandManagement;
 
 /// <summary>
-/// Intake channels: the company's list of where requests come from, managed by the Demand Management Admin.
+/// Intake channels: the company's list of where requests come from, managed by whoever sets Demand Management up (<c>Permissions.DemandManagement.Manage</c>).
 /// </summary>
 [Route("api/demand-management/intake-channels")]
 [ApiController]
@@ -37,7 +37,7 @@ public class IntakeChannelsController(IDispatcher dispatcher) : ControllerBase
 
     [HttpPost]
     [McpTool("IntakeChannels_Create", "Create intake channel", Destructive = false)]
-    [MustHavePermission(ApplicationAction.Administer, ApplicationResource.IntakeRequests)]
+    [MustHavePermission(ApplicationAction.Manage, ApplicationResource.DemandManagement)]
     [EndpointSummary("Add an intake channel to the end of the list.")]
     [EndpointDescription("Desks that offer every channel offer it at once; desks that chose their channels do not until a Desk Admin adds it.")]
     [ApiConventionMethod(typeof(WaydApiConventions), nameof(WaydApiConventions.CreateReturn201Guid))]
@@ -52,7 +52,7 @@ public class IntakeChannelsController(IDispatcher dispatcher) : ControllerBase
 
     [HttpPut("{id}")]
     [McpTool("IntakeChannels_Update", "Update intake channel")]
-    [MustHavePermission(ApplicationAction.Administer, ApplicationResource.IntakeRequests)]
+    [MustHavePermission(ApplicationAction.Manage, ApplicationResource.DemandManagement)]
     [EndpointSummary("Rename an intake channel or change its description.")]
     [EndpointDescription("Every request carrying the channel reads the new name.")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -69,7 +69,7 @@ public class IntakeChannelsController(IDispatcher dispatcher) : ControllerBase
 
     [HttpPost("{id}/archive")]
     [McpTool("IntakeChannels_Archive", "Archive intake channel")]
-    [MustHavePermission(ApplicationAction.Administer, ApplicationResource.IntakeRequests)]
+    [MustHavePermission(ApplicationAction.Manage, ApplicationResource.DemandManagement)]
     [EndpointSummary("Archive an intake channel.")]
     [EndpointDescription("No new request can be given an archived channel and no desk offers it; requests already carrying it keep it. Channels are archived, never deleted.")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -80,7 +80,7 @@ public class IntakeChannelsController(IDispatcher dispatcher) : ControllerBase
 
     [HttpPost("{id}/restore")]
     [McpTool("IntakeChannels_Restore", "Restore intake channel")]
-    [MustHavePermission(ApplicationAction.Administer, ApplicationResource.IntakeRequests)]
+    [MustHavePermission(ApplicationAction.Manage, ApplicationResource.DemandManagement)]
     [EndpointSummary("Restore an archived intake channel.")]
     [EndpointDescription("Desks that offer every channel offer it again, as do desks that had chosen it before it was archived.")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -91,7 +91,7 @@ public class IntakeChannelsController(IDispatcher dispatcher) : ControllerBase
 
     [HttpPut("order")]
     [McpTool("IntakeChannels_Reorder", "Reorder intake channels")]
-    [MustHavePermission(ApplicationAction.Administer, ApplicationResource.IntakeRequests)]
+    [MustHavePermission(ApplicationAction.Manage, ApplicationResource.DemandManagement)]
     [EndpointSummary("Put the intake channels in the order requesters see them.")]
     [EndpointDescription("The list must name every channel, archived ones included, exactly once; a partial list is refused.")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

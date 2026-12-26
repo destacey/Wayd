@@ -17,7 +17,7 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Models
         public DateTimeOffset? AttemptedOn { get; set; }
         /// <summary>The record this row created or changed.</summary>
         public Guid? CreatedEntityId { get; set; }
-        /// <summary>Where to see that record — or, for one with no page of its own, the record it belongs to. Null when therow created nothing, when that record or the one the link opens has since been deleted, and for apreflight, whose records were rolled back.</summary>
+        /// <summary>Where to see that record — or, for one with no page of its own, the record it belongs to. Null when therow created nothing, when that record or the one the link opens has since been deleted or is one thecaller may not see, and for a preflight, whose records were rolled back.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public global::Wayd.Tools.DataGeneration.Cli.Client.Models.ImportRecordLink? CreatedRecord { get; set; }

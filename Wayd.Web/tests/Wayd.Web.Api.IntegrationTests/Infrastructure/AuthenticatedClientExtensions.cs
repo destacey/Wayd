@@ -5,6 +5,7 @@ using Wayd.Common.Application.Identity;
 using Wayd.Common.Application.Identity.Roles;
 using Wayd.Common.Application.Identity.Tokens;
 using Wayd.Common.Application.Identity.Users;
+using Wayd.Common.Domain.Authorization;
 using Wayd.Infrastructure.Auth;
 
 namespace Wayd.Web.Api.IntegrationTests.Infrastructure;
@@ -82,6 +83,15 @@ public static class AuthenticatedClientExtensions
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.Token);
 
         return new AuthenticatedClient(userId, client);
+    }
+
+    /// <summary>Turns on the signed-in user's admin access to <paramref name="areas"/> for an hour.</summary>
+    public static async Task Elevate(this HttpClient client, params ElevationArea[] areas)
+    {
+        var response = await client.PostAsJsonAsync("/api/user-management/elevation",
+            new { areas = areas.Select(a => a.ToString()), reason = "Integration test", duration = nameof(ElevationDuration.OneHour) },
+            TestContext.Current.CancellationToken);
+        response.EnsureSuccessStatusCode();
     }
 
     private const string HarnessAdministratorEmail = "harness-administrator@integration.test";

@@ -15,6 +15,10 @@ import { ThemeProvider } from '../../components/contexts/theme'
 import useTheme from '../../components/contexts/theme'
 import { MenuToggleProvider } from '../../components/contexts/menu-toggle'
 import { AuthProvider } from '../../components/contexts/auth'
+import {
+  ElevationPage,
+  ElevationProvider,
+} from '../../components/contexts/elevation'
 import { MessageProvider } from '../../components/contexts/messaging'
 import LoginPage from '../login/page'
 import LogoutPage from '../logout/page'
@@ -65,17 +69,21 @@ const AppContent = memo(({ children }: PropsWithChildren) => {
   }, [router])
 
   return (
-    <Layout className={`app-theme-${currentTheme}`}>
-      <AppHeader />
-      <Layout hasSider className="app-main-layout">
-        <AppSideNav isMobile={isMobile} />
-        {/* A scroll container and nothing more. Pages that want gutters opt in
+    <ElevationProvider>
+      <Layout className={`app-theme-${currentTheme}`}>
+        <AppHeader />
+        <Layout hasSider className="app-main-layout">
+          <AppSideNav isMobile={isMobile} />
+          {/* A scroll container and nothing more. Pages that want gutters opt in
             with `.page-gutters`; record pages and the full-viewport auth pages
             run edge-to-edge. Padding here would inset both, and a child cannot
             reliably un-pad its parent. */}
-        <Content className="app-main-content">{children}</Content>
+          <Content className="app-main-content">
+            <ElevationPage>{children}</ElevationPage>
+          </Content>
+        </Layout>
       </Layout>
-    </Layout>
+    </ElevationProvider>
   )
 })
 

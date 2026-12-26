@@ -4,7 +4,7 @@ namespace Wayd.DemandManagement.Application.IntakeChannels.Commands;
 
 /// <summary>
 /// Brings an archived channel back into use. Desks offering every channel offer it again, as do desks that
-/// had chosen it before it was archived. The Administer permission is checked by the endpoint.
+/// had chosen it before it was archived. The Manage permission is checked by the endpoint.
 /// </summary>
 /// <param name="Id">The channel.</param>
 public sealed record RestoreIntakeChannelCommand(Guid Id) : ICommand;

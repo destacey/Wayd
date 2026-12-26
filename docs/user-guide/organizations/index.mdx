@@ -203,7 +203,7 @@ Key rules:
 - Stretches may overlap, such as training in the morning and leave in the afternoon, but a day cannot add up to more than a whole day away
 - Time away can be recorded, changed and removed for an inactive employee, so the history of someone who has left can be filled in
 - A person on several teams is recorded away once. Every team they are on, and every sprint of those teams, takes it into account; nobody sets their allocation to 0
-- Everyone who can see the person sees **that** they are away and for how much of the day. The **reason** is shown only to the person, the people they report up to and time away administrators, and is never written to the [activity log](../activity-log.mdx)
+- Everyone who can see the person sees **that** they are away and for how much of the day. The **reason** is shown only to the person, the people they report up to and time away administrators while their [admin access](../settings/permissions.mdx#admin-access) is on, and is never written to the [activity log](../activity-log.mdx)
 
 A person's availability to a team on a day is their allocation to it, times whether the day is in the team's working week, times whether it is a holiday in the calendar they follow, times the share of the day they are not away, times their [working day](#working-day) as a share of the system's. The team's [Capacity](#capacity) section and the [sprint burn-down's ideal line](../work-management/sprints.mdx#burn-up-and-burn-down) both read it.
 
@@ -700,7 +700,7 @@ Features:
 | Team deactivation ends allocations | Deactivating a team or team of teams ends allocations to it on its inactive date and removes any that start later; reactivating does not restore them |
 | Time away is not allocation | Time away never counts toward the 100% allocation limit, and lowers the person's time on every team they are allocated to in proportion |
 | Time away limit | A person's time away cannot add up to more than a whole day on any day |
-| Time away reason is private | The reason is shown only to the person, the people they report up to and time away administrators, and is not recorded in the activity log |
+| Time away reason is private | The reason is shown only to the person, the people they report up to and time away administrators while their [admin access](../settings/permissions.mdx#admin-access) is on, and is not recorded in the activity log |
 | Plans change allocations | Editing a week or day of a capacity plan changes the person's allocation for those days only; nothing is stored per day |
 | A person's holidays follow their calendar | A person takes the holidays of the calendar assigned to them, otherwise the system default, on every team; a team's own calendar only applies when it is read as a whole |
 | A person's working day | A person has the system's working day unless given their own, from 1 to 24 hours, the same on every team. Their allocation and time away are shares of it, and a person-day is one system working day, so a 4-hour part-timer in full is half a person-day a day against an 8-hour system day |

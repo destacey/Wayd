@@ -29,7 +29,7 @@ public sealed class FakePokerSessionAccess : IPokerSessionAccess
     public Task<PokerSessionReader> ResolveReader(CancellationToken cancellationToken) =>
         Task.FromResult(Reader);
 
-    public Task<bool> CanUserAccess(Guid sessionId, string userId, CancellationToken cancellationToken) =>
+    public Task<bool> CanUserAccess(Guid sessionId, string userId, bool mayBeElevated, CancellationToken cancellationToken) =>
         Task.FromResult(UserAccess);
 
     public Task<bool> ManagesHost(PokerSessionHost? host, Guid employeeId, CancellationToken cancellationToken) =>

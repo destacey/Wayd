@@ -170,11 +170,11 @@ public class IntakeRequestsController(IDispatcher dispatcher, ICsvService csvSer
     }
 
     [HttpPost("import")]
-    [MustHavePermission(ApplicationAction.Administer, ApplicationResource.IntakeRequests)]
+    [MustHavePermission(ApplicationAction.Manage, ApplicationResource.DemandManagement)]
     [EndpointSummary(
         "Submit a csv file of intake requests to import. Returns the run — 200 once it has finished, 202 while it is still queued or running.")]
     [EndpointDescription(
-        "Each row names its desk, channel, tags and people by id. A request is created on its desk in the status meaning Submitted, at `SubmittedAt`, then assigned, tagged, estimated and moved to `Status` — a status of the desk's workflow by name or by meaning — at `StatusChangedAt`. Withdrawn is recorded as the requester's own move; every other status as the assignee's. Needs the Demand Management Admin.")]
+        "Each row names its desk, channel, tags and people by id. A request is created on its desk in the status meaning Submitted, at `SubmittedAt`, then assigned, tagged, estimated and moved to `Status` — a status of the desk's workflow by name or by meaning — at `StatusChangedAt`. Withdrawn is recorded as the requester's own move; every other status as the assignee's. Needs `Permissions.DemandManagement.Manage`.")]
     [ProducesResponseType(typeof(ImportProcessDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ImportProcessDto), StatusCodes.Status202Accepted)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -219,11 +219,11 @@ public class IntakeRequestsController(IDispatcher dispatcher, ICsvService csvSer
     }
 
     [HttpPost("outcomes/import")]
-    [MustHavePermission(ApplicationAction.Administer, ApplicationResource.IntakeRequests)]
+    [MustHavePermission(ApplicationAction.Manage, ApplicationResource.DemandManagement)]
     [EndpointSummary(
         "Submit a csv file of intake request outcomes to import. Returns the run — 200 once it has finished, 202 while it is still queued or running.")]
     [EndpointDescription(
-        "Each row records one thing a request already in Wayd became, whatever its status: `NewProject` or `ExistingProjectScope` with a `ProjectId`, or `WorkItem` with a `WorkItemId`. `ExistingProjectScope` names `DeliverableIds`, semicolon-separated deliverables of that project, or a `Note` saying what it absorbed, or both. Run it after the request import, once the projects' copies have reached Demand Management. Every column must be in the file, even one left blank. Needs the Demand Management Admin.")]
+        "Each row records one thing a request already in Wayd became, whatever its status: `NewProject` or `ExistingProjectScope` with a `ProjectId`, or `WorkItem` with a `WorkItemId`. `ExistingProjectScope` names `DeliverableIds`, semicolon-separated deliverables of that project, or a `Note` saying what it absorbed, or both. Run it after the request import, once the projects' copies have reached Demand Management. Every column must be in the file, even one left blank. Needs `Permissions.DemandManagement.Manage`.")]
     [ProducesResponseType(typeof(ImportProcessDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ImportProcessDto), StatusCodes.Status202Accepted)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -509,7 +509,7 @@ public class IntakeRequestsController(IDispatcher dispatcher, ICsvService csvSer
     [McpTool("IntakeRequests_GetProjectDeliverables", "List project deliverables for an intake request outcome")]
     [Authorize]
     [EndpointSummary("Get the deliverables of a project that an intake request's outcome can be mapped to.")]
-    [EndpointDescription("Needs an agent on the request's desk; anyone else gets 404, as for a project Demand Management has no copy of. Ordered by name, with each deliverable's status category and meaning (`statusAlias`), descoped ones included. Read from Demand Management's copy, so a deliverable added moments ago may not be listed yet.")]
+    [EndpointDescription("Needs an agent on the request's desk, or `Permissions.DemandManagement.Manage`; anyone else gets 404, as for a project Demand Management has no copy of. Ordered by name, with each deliverable's status category and meaning (`statusAlias`), descoped ones included. Read from Demand Management's copy, so a deliverable added moments ago may not be listed yet.")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<IReadOnlyList<IntakeRequestProjectDeliverableDto>>> GetProjectDeliverables(Guid id, Guid projectId, CancellationToken cancellationToken)

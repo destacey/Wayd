@@ -93,7 +93,7 @@ When Wayd opens:
 3. Choose the application's **access**. An application that asks for full access can be given it, or limited to **Read-only access**; one that asks only to read cannot be given more.
 4. Choose **Approve** to let the application use Wayd as you, or **Deny** to refuse. Either way you are sent back to the application, except that denying a desktop app that opens by its own kind of link does not open it.
 
-With **Full access**, an approved application can do anything your account can, with all of your permissions. With **Read-only access** it can view, search and export what your account can see, and change nothing: Wayd offers it only the read-only tools, and refuses any change it attempts. Neither gives it a permission your account lacks. It appears as a [connected application](./your-profile.mdx#connected-applications) on the **Sessions** tab of your profile, where you can disconnect it at any time. A request you leave unanswered expires after ten minutes; start again from the application.
+With **Full access**, an approved application can do anything your account can, with all of your permissions except those that need [admin access](../user-guide/settings/permissions.mdx#admin-access), which no application has even while yours is on. With **Read-only access** it can view, search and export what your account can see, and change nothing: Wayd offers it only the read-only tools, and refuses any change it attempts. Neither gives it a permission your account lacks. It appears as a [connected application](./your-profile.mdx#connected-applications) on the **Sessions** tab of your profile, where you can disconnect it at any time. A request you leave unanswered expires after ten minutes; start again from the application.
 
 A change an application makes through Wayd's tools is recorded as yours, and the [Activity](../user-guide/activity-log.mdx) of the record it changed names the application it was made through.
 
@@ -635,7 +635,7 @@ Two behaviours worth knowing before you approve one:
 
 ## Security
 
-Whichever way you connect, the assistant acts as you, with your permissions — it can only access what you can access. Read-only access narrows that further: the assistant can read what you can, and change nothing.
+Whichever way you connect, the assistant acts as you, with your permissions — it can only access what you can access, and never the private records that [admin access](../user-guide/settings/permissions.mdx#admin-access) shows you. Read-only access narrows that further: the assistant can read what you can, and change nothing.
 
 - **Signed in:** nothing is stored in your configuration. Disconnect an assistant from the **Sessions** tab of your [profile](./your-profile.mdx#connected-applications) and it loses access at once.
 - **Personal access token:** store it securely, never commit it to version control, and prefer environment variables or a client's password prompt over hardcoding it in config files. Revoke it from your [profile page](./your-profile.mdx#personal-access-tokens) if it is exposed.

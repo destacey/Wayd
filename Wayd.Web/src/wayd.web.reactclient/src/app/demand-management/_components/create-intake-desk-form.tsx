@@ -35,8 +35,8 @@ interface CreateIntakeDeskFormValues {
 }
 
 /**
- * Creates a desk with its first members. Only the Demand Management Admin creates desks; each is then run
- * from its own page.
+ * Creates a desk with its first members. It needs the Demand Management setup permission; each
+ * desk is then run from its own page.
  */
 const CreateIntakeDeskForm: FC<CreateIntakeDeskFormProps> = ({
   onFormComplete,
@@ -81,7 +81,7 @@ const CreateIntakeDeskForm: FC<CreateIntakeDeskFormProps> = ({
       onComplete: onFormComplete,
       onCancel: onFormCancel,
       errorMessage: 'Failed to create the desk.',
-      permission: 'Permissions.IntakeRequests.Administer',
+      permission: 'Permissions.DemandManagement.Manage',
     })
 
   return (

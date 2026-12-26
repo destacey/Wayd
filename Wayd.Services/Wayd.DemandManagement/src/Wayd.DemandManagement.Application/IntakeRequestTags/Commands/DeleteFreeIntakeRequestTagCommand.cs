@@ -5,7 +5,7 @@ using Wayd.DemandManagement.Application.IntakeRequestTagCategories;
 namespace Wayd.DemandManagement.Application.IntakeRequestTags.Commands;
 
 /// <summary>
-/// Deletes a free intake request tag, taking it off every request on every desk that carries it. The Administer
+/// Deletes a free intake request tag, taking it off every request on every desk that carries it. The Manage
 /// permission is checked by the endpoint.
 /// </summary>
 /// <remarks>

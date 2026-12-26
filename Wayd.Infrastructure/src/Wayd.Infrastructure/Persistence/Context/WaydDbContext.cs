@@ -73,6 +73,7 @@ public class WaydDbContext : BaseDbContext, IAppIntegrationDbContext, IBusinessO
     public DbSet<User> WaydUsers => Set<User>();
     public DbSet<UserIdentity> UserIdentities => Set<UserIdentity>();
     public DbSet<UserRefreshToken> UserRefreshTokens => Set<UserRefreshToken>();
+    public DbSet<AccessElevation> AccessElevations => Set<AccessElevation>();
     public DbSet<OAuthAuthorization> OAuthAuthorizations => Set<OAuthAuthorization>();
     public DbSet<BootstrapToken> BootstrapTokens => Set<BootstrapToken>();
     public DbSet<SystemSettingsSection> SystemSettingsSections => Set<SystemSettingsSection>();

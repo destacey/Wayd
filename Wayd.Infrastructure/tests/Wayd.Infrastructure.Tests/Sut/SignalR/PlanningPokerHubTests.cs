@@ -3,6 +3,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.FeatureManagement;
+using Wayd.Common.Domain.Authorization;
 using Wayd.Common.Domain.FeatureManagement;
 using Wayd.Infrastructure.Auth.Permissions;
 using Wayd.Infrastructure.SignalR;
@@ -84,7 +85,7 @@ public class PlanningPokerHubTests
             var answers = new Queue<bool>([sessionAdmits, sessionAdmitsOnceJoined, sessionAdmitsOnRefresh]);
             access = new Mock<IPokerSessionAccess>();
             access
-                .Setup(a => a.CanUserAccess(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .Setup(a => a.CanUserAccess(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(() => answers.Count > 0 ? answers.Dequeue() : true);
         }
 
@@ -427,7 +428,7 @@ public class PlanningPokerHubTests
         // Assert
         groups.Verify(g => g.RemoveFromGroupAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
         callerProxy.Verify(p => p.SendCoreAsync("AccessRevoked", It.IsAny<object?[]>(), It.IsAny<CancellationToken>()), Times.Never);
-        PresenceHub.ConnectionsOf<PlanningPokerHub>(TestUserId).Should().Contain((connectionId, sessionId.ToString()));
+        PresenceHub.ConnectionsOf<PlanningPokerHub>(TestUserId).Should().Contain((connectionId, sessionId.ToString(), true));
     }
 
     [Fact]
@@ -448,7 +449,7 @@ public class PlanningPokerHubTests
         callerProxy.Verify(
             p => p.SendCoreAsync("AccessRevoked", It.Is<object?[]>(a => a.Length == 1 && (string?)a[0] == sessionId.ToString()), It.IsAny<CancellationToken>()),
             Times.Once);
-        PresenceHub.ConnectionsOf<PlanningPokerHub>(TestUserId).Should().NotContain((connectionId, sessionId.ToString()));
+        PresenceHub.ConnectionsOf<PlanningPokerHub>(TestUserId).Should().NotContain((connectionId, sessionId.ToString(), true));
     }
 
     [Fact]
@@ -461,10 +462,10 @@ public class PlanningPokerHubTests
         var refreshing = false;
         var access = new Mock<IPokerSessionAccess>();
         access
-            .Setup(a => a.CanUserAccess(failingSessionId, It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Setup(a => a.CanUserAccess(failingSessionId, It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
             .Returns(() => refreshing ? Task.FromException<bool>(new TimeoutException()) : Task.FromResult(true));
         access
-            .Setup(a => a.CanUserAccess(revokedSessionId, It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Setup(a => a.CanUserAccess(revokedSessionId, It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(() => !refreshing);
         var user = Principal((ClaimTypes.NameIdentifier, TestUserId), (ClaimTypes.Email, TestEmail));
         var (hub, callerProxy, groups) = BuildHub(user, connectionId, access: access);
@@ -476,14 +477,14 @@ public class PlanningPokerHubTests
         await hub.OnAuthenticationRefreshedAsync();
 
         // Assert
-        access.Verify(a => a.CanUserAccess(revokedSessionId, TestUserId, It.IsAny<CancellationToken>()), Times.Exactly(3));
+        access.Verify(a => a.CanUserAccess(revokedSessionId, TestUserId, It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Exactly(3));
         groups.Verify(g => g.RemoveFromGroupAsync(connectionId, failingSessionId.ToString(), It.IsAny<CancellationToken>()), Times.Never);
         groups.Verify(g => g.RemoveFromGroupAsync(connectionId, revokedSessionId.ToString(), It.IsAny<CancellationToken>()), Times.Once);
         callerProxy.Verify(
             p => p.SendCoreAsync("AccessRevoked", It.Is<object?[]>(a => a.Length == 1 && (string?)a[0] == revokedSessionId.ToString()), It.IsAny<CancellationToken>()),
             Times.Once);
-        PresenceHub.ConnectionsOf<PlanningPokerHub>(TestUserId).Should().Contain((connectionId, failingSessionId.ToString()))
-            .And.NotContain((connectionId, revokedSessionId.ToString()));
+        PresenceHub.ConnectionsOf<PlanningPokerHub>(TestUserId).Should().Contain((connectionId, failingSessionId.ToString(), true))
+            .And.NotContain((connectionId, revokedSessionId.ToString(), true));
     }
 
     [Fact]
@@ -503,7 +504,7 @@ public class PlanningPokerHubTests
         callerProxy.Verify(
             p => p.SendCoreAsync("AccessRevoked", It.Is<object?[]>(a => a.Length == 1 && (string?)a[0] == sessionId.ToString()), It.IsAny<CancellationToken>()),
             Times.Once);
-        PresenceHub.ConnectionsOf<PlanningPokerHub>(TestUserId).Should().NotContain((connectionId, sessionId.ToString()));
+        PresenceHub.ConnectionsOf<PlanningPokerHub>(TestUserId).Should().NotContain((connectionId, sessionId.ToString(), true));
     }
 
     [Fact]
@@ -522,7 +523,7 @@ public class PlanningPokerHubTests
         // Assert
         groups.Verify(g => g.RemoveFromGroupAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
         callerProxy.Verify(p => p.SendCoreAsync("AccessRevoked", It.IsAny<object?[]>(), It.IsAny<CancellationToken>()), Times.Never);
-        PresenceHub.ConnectionsOf<PlanningPokerHub>(TestUserId).Should().Contain((connectionId, sessionId.ToString()));
+        PresenceHub.ConnectionsOf<PlanningPokerHub>(TestUserId).Should().Contain((connectionId, sessionId.ToString(), true));
     }
 
     /// <summary>
@@ -537,7 +538,7 @@ public class PlanningPokerHubTests
         var answers = new Queue<bool?>([true, true, .. refreshAnswers]);
         var access = new Mock<IPokerSessionAccess>();
         access
-            .Setup(a => a.CanUserAccess(sessionId, It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Setup(a => a.CanUserAccess(sessionId, It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
             .Returns(() => answers.Dequeue() is { } admits ? Task.FromResult(admits) : Task.FromException<bool>(new TimeoutException()));
         var user = Principal((ClaimTypes.NameIdentifier, TestUserId), (ClaimTypes.Email, TestEmail));
         var (hub, callerProxy, groups) = BuildHub(user, connectionId, access: access);
@@ -555,7 +556,7 @@ public class PlanningPokerHubTests
         var refreshing = false;
         var access = new Mock<IPokerSessionAccess>();
         access
-            .Setup(a => a.CanUserAccess(sessionId, It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Setup(a => a.CanUserAccess(sessionId, It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
             .Returns(() =>
             {
                 if (!refreshing)
@@ -595,5 +596,31 @@ public class PlanningPokerHubTests
 
         // Assert
         PresenceHub.ConnectionsOf<PlanningPokerHub>(TestUserId).Should().NotContain(c => c.ConnectionId == connectionId);
+    }
+
+    /// <summary>A token is asked about without its user's elevation, on joining and on every refresh.</summary>
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData(TokenScopes.Write, false)]
+    public async Task JoinSession_AndRefresh_CountTheUsersElevationOnlyForASignIn(string? scope, bool expected)
+    {
+        // Arrange
+        var user = scope is null
+            ? Principal((ClaimTypes.NameIdentifier, TestUserId), (ClaimTypes.Email, TestEmail))
+            : Principal((ClaimTypes.NameIdentifier, TestUserId), (ClaimTypes.Email, TestEmail), (TokenScopes.ClaimType, scope));
+        var asked = new List<bool>();
+        var access = new Mock<IPokerSessionAccess>();
+        access
+            .Setup(a => a.CanUserAccess(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
+            .Callback((Guid _, string _, bool mayBeElevated, CancellationToken _) => asked.Add(mayBeElevated))
+            .ReturnsAsync(true);
+        var hub = BuildHub(user, access: access).Hub;
+
+        // Act
+        await hub.JoinSession(Guid.NewGuid());
+        await hub.OnAuthenticationRefreshedAsync();
+
+        // Assert
+        asked.Should().HaveCount(3).And.AllBeEquivalentTo(expected);
     }
 }

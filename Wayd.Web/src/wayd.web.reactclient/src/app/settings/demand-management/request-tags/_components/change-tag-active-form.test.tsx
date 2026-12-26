@@ -61,7 +61,9 @@ describe('ChangeTagActiveForm', () => {
 
     // Assert
     expect(
-      screen.getByText(/4 request\(s\) carry this tag and keep it/),
+      screen.getByText(
+        /4 request\(s\) you can see carry this tag. Every request/,
+      ),
     ).toBeInTheDocument()
     expect(mockSetActive).toHaveBeenCalledWith({
       categoryId: 'category-1',
@@ -112,7 +114,7 @@ describe('ChangeTagActiveForm', () => {
 
     // Assert
     expect(mockHasPermissionClaim).toHaveBeenCalledWith(
-      'Permissions.IntakeRequests.Administer',
+      'Permissions.DemandManagement.Manage',
     )
   })
 

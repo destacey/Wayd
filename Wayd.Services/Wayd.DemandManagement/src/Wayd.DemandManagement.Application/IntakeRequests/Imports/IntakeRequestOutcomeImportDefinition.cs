@@ -33,6 +33,7 @@ public sealed class IntakeRequestOutcomeImportDefinition(
     IDemandManagementDbContext dbContext,
     IDispatcher dispatcher,
     ICurrentUser currentUser,
+    ICurrentPrincipal currentPrincipal,
     IDateTimeProvider dateTimeProvider,
     IFeatureFlags featureFlags,
     IImportPayloadSerializer serializer) : ImportDefinition<ImportIntakeRequestOutcomeDto>(serializer)
@@ -42,13 +43,14 @@ public sealed class IntakeRequestOutcomeImportDefinition(
     private readonly IDemandManagementDbContext _dbContext = dbContext;
     private readonly IDispatcher _dispatcher = dispatcher;
     private readonly ICurrentUser _currentUser = currentUser;
+    private readonly ICurrentPrincipal _currentPrincipal = currentPrincipal;
     private readonly IDateTimeProvider _dateTimeProvider = dateTimeProvider;
     private readonly IFeatureFlags _featureFlags = featureFlags;
 
     public override string Key => ImportKey;
     public override string DisplayName => "Intake Request Outcomes";
-    public override string PermissionAction => ApplicationAction.Administer;
-    public override string PermissionResource => ApplicationResource.IntakeRequests;
+    public override string PermissionAction => ApplicationAction.Manage;
+    public override string PermissionResource => ApplicationResource.DemandManagement;
 
     public override int MaxRows => 10_000;
 
@@ -65,14 +67,20 @@ public sealed class IntakeRequestOutcomeImportDefinition(
     /// <remarks>Each row is recorded against its request, so the request is what it links to.</remarks>
     public override async Task<IReadOnlyDictionary<Guid, ImportRecordLink>> DescribeCreatedRecords(
         IReadOnlyCollection<Guid> createdEntityIds,
-        CancellationToken cancellationToken) =>
-        await _dbContext.IntakeRequests
+        CancellationToken cancellationToken)
+    {
+        // Whoever may run this import reads every run of it, which does not make a private desk's requests theirs to read.
+        var reader = await _currentPrincipal.ResolveIntakeRequestReader(_dbContext, cancellationToken);
+
+        return await _dbContext.IntakeRequests
             .Where(x => createdEntityIds.Contains(x.Id))
+            .Where(reader.CanSeeSummary(_dbContext.IntakeDesks))
             .Select(x => new { x.Id, x.Key, x.Title })
             .ToDictionaryAsync(
                 x => x.Id,
                 x => new ImportRecordLink(ImportRecordType.IntakeRequest, x.Key.ToString(CultureInfo.InvariantCulture), x.Title),
                 cancellationToken);
+    }
 
     private async Task<Result> RecordOutcomes(ImportPassContext<ImportIntakeRequestOutcomeDto> context, CancellationToken cancellationToken)
     {

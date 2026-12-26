@@ -141,6 +141,31 @@ public sealed class DomainEventSerializationTests
     }
 
     [Fact]
+    public void ApplicationUserElevationEvents_RoundTripThroughDurableSerializer()
+    {
+        // Arrange
+        var userId = Guid.NewGuid().ToString();
+        var now = Instant.FromUtc(2026, 1, 15, 9, 30, 0);
+        var started = new ApplicationUserElevationStartedEvent(userId, [ElevationArea.Roadmaps], "Clean up after a leaver", now + Duration.FromHours(4), EventActor.User(userId), now);
+        var added = new ApplicationUserElevationAreasAddedEvent(userId, [ElevationArea.TimeAway], [ElevationArea.Roadmaps, ElevationArea.TimeAway], EventActor.User(userId), now);
+        var ended = new ApplicationUserElevationEndedEvent(userId, [ElevationArea.Roadmaps, ElevationArea.TimeAway], EventActor.User(userId), now);
+
+        // Act
+        var startedAgain = RoundTrip(started);
+        var addedAgain = RoundTrip(added);
+        var endedAgain = RoundTrip(ended);
+
+        // Assert
+        startedAgain.UserId.Should().Be(userId);
+        startedAgain.Areas.Should().Equal(started.Areas);
+        startedAgain.Reason.Should().Be(started.Reason);
+        startedAgain.EndsAt.Should().Be(started.EndsAt);
+        addedAgain.Added.Should().Equal(added.Added);
+        addedAgain.Areas.Should().Equal(added.Areas);
+        endedAgain.Areas.Should().Equal(ended.Areas);
+    }
+
+    [Fact]
     public void ApplicationUserRolesChangedEvent_RoundTripsThroughDurableSerializer()
     {
         // Arrange — string arrays bound through the constructor, one of them empty.

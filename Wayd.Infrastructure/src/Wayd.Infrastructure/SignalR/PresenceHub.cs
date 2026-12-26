@@ -3,6 +3,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging;
+using Wayd.Infrastructure.Auth;
 
 namespace Wayd.Infrastructure.SignalR;
 
@@ -87,6 +88,7 @@ public abstract class PresenceHub(ILogger logger) : Hub
 
         var participants = _groups.GetOrAdd(presenceKey, _ => new ConcurrentDictionary<string, PresenceEntry>());
 
+        var mayBeElevated = TokenScopeAccess.MayBeElevated(Context.User);
         var isNewParticipant = false;
         participants.AddOrUpdate(
             userId,
@@ -94,21 +96,21 @@ public abstract class PresenceHub(ILogger logger) : Hub
             {
                 isNewParticipant = true;
                 var entry = new PresenceEntry(userId, name, employeeId);
-                lock (entry.ConnectionIds)
+                lock (entry.Connections)
                 {
-                    entry.ConnectionIds.Add(connectionId);
+                    entry.Connections[connectionId] = mayBeElevated;
                 }
                 return entry;
             },
             (_, existing) =>
             {
-                lock (existing.ConnectionIds)
+                lock (existing.Connections)
                 {
                     // Count zero means the entry is being reused after its last connection went
                     // away but before it was removed, so this is a fresh arrival.
-                    if (existing.ConnectionIds.Count == 0)
+                    if (existing.Connections.Count == 0)
                         isNewParticipant = true;
-                    existing.ConnectionIds.Add(connectionId);
+                    existing.Connections[connectionId] = mayBeElevated;
                 }
                 return existing;
             });
@@ -180,7 +182,10 @@ public abstract class PresenceHub(ILogger logger) : Hub
             if (!string.IsNullOrEmpty(userId)
                 && Guid.TryParse(groupKey, out var recordId)
                 && await Admits(presenceKey, recordId, userId))
+            {
+                UpdateMayBeElevated(presenceKey, userId, connectionId);
                 continue;
+            }
 
             await Groups.RemoveFromGroupAsync(connectionId, groupKey);
             await RemovePresence(connectionId, presenceKey);
@@ -188,6 +193,21 @@ public abstract class PresenceHub(ILogger logger) : Hub
         }
 
         await base.OnAuthenticationRefreshedAsync();
+    }
+
+    /// <summary>
+    /// The refresh may have replaced a sign-in to the web app with a token, or a token with a sign-in.
+    /// </summary>
+    private void UpdateMayBeElevated(string presenceKey, string userId, string connectionId)
+    {
+        if (!_groups.TryGetValue(presenceKey, out var participants) || !participants.TryGetValue(userId, out var entry))
+            return;
+
+        lock (entry.Connections)
+        {
+            if (entry.Connections.ContainsKey(connectionId))
+                entry.Connections[connectionId] = TokenScopeAccess.MayBeElevated(Context.User);
+        }
     }
 
     /// <summary>
@@ -245,9 +265,9 @@ public abstract class PresenceHub(ILogger logger) : Hub
 
             foreach (var entry in participants.Values)
             {
-                lock (entry.ConnectionIds)
+                lock (entry.Connections)
                 {
-                    if (!entry.ConnectionIds.Contains(connectionId))
+                    if (!entry.Connections.ContainsKey(connectionId))
                         continue;
                 }
 
@@ -285,13 +305,13 @@ public abstract class PresenceHub(ILogger logger) : Hub
 
     /// <summary>
     /// The connections <paramref name="userId"/> has in <typeparamref name="THub"/>'s groups on this instance,
-    /// with the group each is in.
+    /// with the group each is in and whether the user's elevation applies to it.
     /// </summary>
-    internal static IReadOnlyList<(string ConnectionId, string GroupKey)> ConnectionsOf<THub>(string userId)
+    internal static IReadOnlyList<(string ConnectionId, string GroupKey, bool MayBeElevated)> ConnectionsOf<THub>(string userId)
         where THub : PresenceHub
     {
         var prefix = $"{typeof(THub).Name}:";
-        var result = new List<(string, string)>();
+        var result = new List<(string, string, bool)>();
 
         foreach (var (presenceKey, participants) in _groups)
         {
@@ -299,31 +319,37 @@ public abstract class PresenceHub(ILogger logger) : Hub
                 || !participants.TryGetValue(userId, out var entry))
                 continue;
 
-            lock (entry.ConnectionIds)
+            lock (entry.Connections)
             {
-                result.AddRange(entry.ConnectionIds.Select(c => (c, Unqualify(presenceKey))));
+                result.AddRange(entry.Connections.Select(c => (c.Key, Unqualify(presenceKey), c.Value)));
             }
         }
 
         return result;
     }
 
+    /// <summary>Every user present in some hub's group on this instance.</summary>
+    internal static IReadOnlySet<string> PresentUsers() =>
+        _groups.Values.SelectMany(participants => participants.Keys).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>
-    /// The users present in one of <typeparamref name="THub"/>'s groups on this instance, with their connections there.
+    /// The users present in one of <typeparamref name="THub"/>'s groups on this instance, with their connections there. A user
+    /// with both sign-ins and tokens connected is returned once for each, since their elevation applies only to the
+    /// first.
     /// </summary>
-    internal static IReadOnlyList<(string UserId, IReadOnlyList<string> ConnectionIds)> PresentIn<THub>(string groupKey)
+    internal static IReadOnlyList<(string UserId, bool MayBeElevated, IReadOnlyList<string> ConnectionIds)> PresentIn<THub>(string groupKey)
         where THub : PresenceHub
     {
         if (!_groups.TryGetValue($"{typeof(THub).Name}:{groupKey}", out var participants))
             return [];
 
-        var result = new List<(string, IReadOnlyList<string>)>();
+        var result = new List<(string, bool, IReadOnlyList<string>)>();
         foreach (var (userId, entry) in participants)
         {
-            lock (entry.ConnectionIds)
+            lock (entry.Connections)
             {
-                if (entry.ConnectionIds.Count > 0)
-                    result.Add((userId, [.. entry.ConnectionIds]));
+                foreach (var connections in entry.Connections.GroupBy(c => c.Value, c => c.Key))
+                    result.Add((userId, connections.Key, [.. connections]));
             }
         }
 
@@ -367,13 +393,13 @@ public abstract class PresenceHub(ILogger logger) : Hub
         foreach (var (userId, entry) in participants)
         {
             bool shouldRemove;
-            lock (entry.ConnectionIds)
+            lock (entry.Connections)
             {
-                if (!entry.ConnectionIds.Remove(connectionId))
+                if (!entry.Connections.Remove(connectionId))
                     continue;
 
                 // Only when the last tab closes — a user open twice stays present.
-                shouldRemove = entry.ConnectionIds.Count == 0;
+                shouldRemove = entry.Connections.Count == 0;
             }
 
             if (shouldRemove)
@@ -399,6 +425,7 @@ public abstract class PresenceHub(ILogger logger) : Hub
 
     private record PresenceEntry(string UserId, string Name, string? EmployeeId)
     {
-        public HashSet<string> ConnectionIds { get; } = [];
+        /// <summary>Each connection's id, and whether the user's elevation applies to it.</summary>
+        public Dictionary<string, bool> Connections { get; } = [];
     }
 }

@@ -1,3 +1,4 @@
+using Wayd.Infrastructure.Auth;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
@@ -58,7 +59,7 @@ public class PlanningPokerHub : PresenceHub
         // A connection with no user id is refused by presence itself.
         var userId = Context.User?.GetUserId();
         if (!string.IsNullOrEmpty(userId)
-            && !await _access.CanUserAccess(sessionId, userId, Context.ConnectionAborted))
+            && !await _access.CanUserAccess(sessionId, userId, TokenScopeAccess.MayBeElevated(Context.User), Context.ConnectionAborted))
             throw new HubException(PokerSession.NotFoundError);
 
         await JoinPresenceGroup(sessionId.ToString());
@@ -66,7 +67,7 @@ public class PlanningPokerHub : PresenceHub
         // Asked again once in the group: an access change between the two would otherwise find this connection
         // not yet present, evict nothing, and leave it receiving a session it no longer sees.
         if (!string.IsNullOrEmpty(userId)
-            && !await _access.CanUserAccess(sessionId, userId, Context.ConnectionAborted))
+            && !await _access.CanUserAccess(sessionId, userId, TokenScopeAccess.MayBeElevated(Context.User), Context.ConnectionAborted))
         {
             await LeavePresenceGroup(sessionId.ToString());
             throw new HubException(PokerSession.NotFoundError);
@@ -78,5 +79,5 @@ public class PlanningPokerHub : PresenceHub
 
     /// <inheritdoc />
     protected override Task<bool> StillAdmits(Guid recordId, string userId, CancellationToken cancellationToken) =>
-        _access.CanUserAccess(recordId, userId, cancellationToken);
+        _access.CanUserAccess(recordId, userId, TokenScopeAccess.MayBeElevated(Context.User), cancellationToken);
 }

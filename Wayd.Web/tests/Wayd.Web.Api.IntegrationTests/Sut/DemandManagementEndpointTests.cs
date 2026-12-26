@@ -21,7 +21,7 @@ using Wayd.Web.Api.IntegrationTests.Infrastructure;
 namespace Wayd.Web.Api.IntegrationTests.Sut;
 
 /// <summary>
-/// Drives Demand Management through HTTP: the feature gate, who may call each endpoint (two claims, with desk
+/// Drives Demand Management through HTTP: the feature gate, who may call each endpoint (three claims, with desk
 /// membership and the request's own people granting the rest), enum codes on the wire, and a private desk's
 /// requests staying absent for everyone outside it.
 /// </summary>
@@ -34,6 +34,7 @@ public sealed class DemandManagementEndpointTests(WaydSqlServerApiFactory factor
 
     private static readonly string View = Permission(ApplicationAction.View);
     private static readonly string Administer = Permission(ApplicationAction.Administer);
+    private static readonly string Setup = ApplicationPermission.NameFor(ApplicationAction.Manage, ApplicationResource.DemandManagement);
 
     private readonly WaydSqlServerApiFactory _factory = factory;
 
@@ -61,7 +62,7 @@ public sealed class DemandManagementEndpointTests(WaydSqlServerApiFactory factor
         await SetFlag(true);
         var requester = await SeedEmployee();
         var agent = await SeedEmployee();
-        var admin = await _factory.CreateAuthenticatedClient(Administer);
+        var admin = await ElevatedAdministrator();
         var requesterClient = await _factory.CreateAuthenticatedClient(requester);
         var agentClient = await _factory.CreateAuthenticatedClient(agent);
         var outsider = await _factory.CreateAuthenticatedClient(await SeedEmployee(), View);
@@ -107,7 +108,7 @@ public sealed class DemandManagementEndpointTests(WaydSqlServerApiFactory factor
         // Arrange
         var ct = TestContext.Current.CancellationToken;
         await SetFlag(true);
-        var admin = await _factory.CreateAuthenticatedClient(Administer);
+        var admin = await ElevatedAdministrator();
         var requesterClient = await _factory.CreateAuthenticatedClient(await SeedEmployee());
         var outsider = await _factory.CreateAuthenticatedClient(await SeedEmployee(), View);
         var deskId = await CreateDesk(admin.Client, "SummaryOnly");
@@ -135,7 +136,7 @@ public sealed class DemandManagementEndpointTests(WaydSqlServerApiFactory factor
         // Arrange — browsing other people's requests is what View grants
         var ct = TestContext.Current.CancellationToken;
         await SetFlag(true);
-        var admin = await _factory.CreateAuthenticatedClient(Administer);
+        var admin = await ElevatedAdministrator();
         var requesterClient = await _factory.CreateAuthenticatedClient(await SeedEmployee());
         var noClaims = await _factory.CreateAuthenticatedClient(await SeedEmployee());
         var deskId = await CreateDesk(admin.Client, "Open");
@@ -165,7 +166,7 @@ public sealed class DemandManagementEndpointTests(WaydSqlServerApiFactory factor
         await SetFlag(true);
         var deskAdmin = await SeedEmployee();
         var agent = await SeedEmployee();
-        var admin = await _factory.CreateAuthenticatedClient(Administer);
+        var admin = await ElevatedAdministrator();
         var requesterClient = await _factory.CreateAuthenticatedClient(await SeedEmployee());
         var deskAdminClient = await _factory.CreateAuthenticatedClient(deskAdmin);
         var agentClient = await _factory.CreateAuthenticatedClient(agent);
@@ -196,7 +197,7 @@ public sealed class DemandManagementEndpointTests(WaydSqlServerApiFactory factor
         await SetFlag(true);
         var deskAdmin = await SeedEmployee();
         var agent = await SeedEmployee();
-        var admin = await _factory.CreateAuthenticatedClient(Administer);
+        var admin = await ElevatedAdministrator();
         var deskAdminClient = await _factory.CreateAuthenticatedClient(deskAdmin);
         var agentClient = await _factory.CreateAuthenticatedClient(agent);
         var deskId = await CreateDesk(admin.Client, "Open", agents: [agent], admins: [deskAdmin]);
@@ -242,7 +243,7 @@ public sealed class DemandManagementEndpointTests(WaydSqlServerApiFactory factor
         var ct = TestContext.Current.CancellationToken;
         await SetFlag(true);
         var deskAdmin = await SeedEmployee();
-        var admin = await _factory.CreateAuthenticatedClient(Administer);
+        var admin = await ElevatedAdministrator();
         var deskAdminClient = await _factory.CreateAuthenticatedClient(deskAdmin);
         var requesterClient = await _factory.CreateAuthenticatedClient(await SeedEmployee());
         var emptyDeskId = await CreateDesk(admin.Client, "Open", admins: [deskAdmin]);
@@ -273,7 +274,7 @@ public sealed class DemandManagementEndpointTests(WaydSqlServerApiFactory factor
         var ct = TestContext.Current.CancellationToken;
         await SetFlag(true);
         var agent = await SeedEmployee();
-        var admin = await _factory.CreateAuthenticatedClient(Administer);
+        var admin = await ElevatedAdministrator();
         var agentClient = await _factory.CreateAuthenticatedClient(agent);
         var requesterClient = await _factory.CreateAuthenticatedClient(await SeedEmployee());
         var privateDeskId = await CreateDesk(admin.Client, "Private", agents: [agent]);
@@ -305,13 +306,16 @@ public sealed class DemandManagementEndpointTests(WaydSqlServerApiFactory factor
         toNowhere.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
-    [Fact]
-    public async Task CreateDesk_NeedsAdminister()
+    [Theory]
+    [InlineData(ApplicationAction.View)]
+    [InlineData(ApplicationAction.Administer)]
+    public async Task CreateDesk_NeedsTheSetupPermission_AndNoElevation(string otherAction)
     {
         // Arrange
         var ct = TestContext.Current.CancellationToken;
         await SetFlag(true);
-        var viewer = await _factory.CreateAuthenticatedClient(View);
+        var viewer = await _factory.CreateAuthenticatedClient(Permission(otherAction));
+        var setup = await _factory.CreateAuthenticatedClient(Setup);
 
         // Act
         var response = await viewer.Client.PostAsJsonAsync(Desks, new
@@ -321,9 +325,11 @@ public sealed class DemandManagementEndpointTests(WaydSqlServerApiFactory factor
             visibility = "Open",
             members = Array.Empty<object>(),
         }, ct);
+        var deskId = await CreateDesk(setup.Client, "Open");
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        deskId.Should().NotBeEmpty();
     }
 
     [Fact]
@@ -397,7 +403,7 @@ public sealed class DemandManagementEndpointTests(WaydSqlServerApiFactory factor
         var ct = TestContext.Current.CancellationToken;
         await SetFlag(true);
         var agent = await SeedEmployee();
-        var admin = await _factory.CreateAuthenticatedClient(Administer);
+        var admin = await ElevatedAdministrator();
         var agentClient = await _factory.CreateAuthenticatedClient(agent);
         var requesterClient = await _factory.CreateAuthenticatedClient(await SeedEmployee());
         var deskId = await CreateDesk(admin.Client, "Open", agents: [agent]);
@@ -452,7 +458,7 @@ public sealed class DemandManagementEndpointTests(WaydSqlServerApiFactory factor
         await SetFlag(true);
         var agent = await SeedEmployee();
         var deskAdmin = await SeedEmployee();
-        var admin = await _factory.CreateAuthenticatedClient(Administer);
+        var admin = await ElevatedAdministrator();
         var agentClient = await _factory.CreateAuthenticatedClient(agent);
         var deskAdminClient = await _factory.CreateAuthenticatedClient(deskAdmin);
         var deskId = await CreateDesk(admin.Client, "Open", agents: [agent], admins: [deskAdmin]);
@@ -482,7 +488,7 @@ public sealed class DemandManagementEndpointTests(WaydSqlServerApiFactory factor
         await SetFlag(true);
         var requester = await SeedEmployee();
         var agent = await SeedEmployee();
-        var admin = await _factory.CreateAuthenticatedClient(Administer);
+        var admin = await ElevatedAdministrator();
         var deskId = await CreateDesk(admin.Client, "Open", agents: [agent]);
         var channelId = await FirstChannel(admin.Client);
         var externalId = $"RITM{Guid.NewGuid():N}"[..16];
@@ -514,6 +520,14 @@ public sealed class DemandManagementEndpointTests(WaydSqlServerApiFactory factor
     }
 
     private static string Permission(string action) => ApplicationPermission.NameFor(action, ApplicationResource.IntakeRequests);
+
+    /// <summary>Someone who sets Demand Management up and has elevated their access to every desk.</summary>
+    private async Task<AuthenticatedClient> ElevatedAdministrator()
+    {
+        var client = await _factory.CreateAuthenticatedClient(Setup, Administer);
+        await client.Client.Elevate(ElevationArea.DemandManagement);
+        return client;
+    }
 
     private async Task<Guid> CreateDesk(HttpClient admin, string visibility, Guid[]? agents = null, Guid[]? admins = null)
     {

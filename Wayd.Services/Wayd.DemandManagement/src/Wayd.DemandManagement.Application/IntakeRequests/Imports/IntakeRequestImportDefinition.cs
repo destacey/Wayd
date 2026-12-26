@@ -29,14 +29,15 @@ namespace Wayd.DemandManagement.Application.IntakeRequests.Imports;
 /// never another row, so no row waits on another.
 /// </para>
 /// <para>
-/// Gated on administering Demand Management rather than an import permission: who may act on a request is
-/// decided by desk role, and the only role spanning every desk is the Demand Management Admin.
+/// Gated on setting Demand Management up rather than an import permission or a desk role, since a file can name
+/// any desk. An import adds requests and shows none, so it needs no elevation.
 /// </para>
 /// </remarks>
 public sealed class IntakeRequestImportDefinition(
     IDemandManagementDbContext dbContext,
     IStatusResolver statusResolver,
     ICurrentUser currentUser,
+    ICurrentPrincipal currentPrincipal,
     IDateTimeProvider dateTimeProvider,
     IFeatureFlags featureFlags,
     IImportPayloadSerializer serializer) : ImportDefinition<ImportIntakeRequestDto>(serializer)
@@ -46,13 +47,14 @@ public sealed class IntakeRequestImportDefinition(
     private readonly IDemandManagementDbContext _dbContext = dbContext;
     private readonly IStatusResolver _statusResolver = statusResolver;
     private readonly ICurrentUser _currentUser = currentUser;
+    private readonly ICurrentPrincipal _currentPrincipal = currentPrincipal;
     private readonly IDateTimeProvider _dateTimeProvider = dateTimeProvider;
     private readonly IFeatureFlags _featureFlags = featureFlags;
 
     public override string Key => ImportKey;
     public override string DisplayName => "Intake Requests";
-    public override string PermissionAction => ApplicationAction.Administer;
-    public override string PermissionResource => ApplicationResource.IntakeRequests;
+    public override string PermissionAction => ApplicationAction.Manage;
+    public override string PermissionResource => ApplicationResource.DemandManagement;
 
     public override int MaxRows => 10_000;
 
@@ -68,14 +70,20 @@ public sealed class IntakeRequestImportDefinition(
     /// <inheritdoc />
     public override async Task<IReadOnlyDictionary<Guid, ImportRecordLink>> DescribeCreatedRecords(
         IReadOnlyCollection<Guid> createdEntityIds,
-        CancellationToken cancellationToken) =>
-        await _dbContext.IntakeRequests
+        CancellationToken cancellationToken)
+    {
+        // Whoever may run this import reads every run of it, which does not make a private desk's requests theirs to read.
+        var reader = await _currentPrincipal.ResolveIntakeRequestReader(_dbContext, cancellationToken);
+
+        return await _dbContext.IntakeRequests
             .Where(x => createdEntityIds.Contains(x.Id))
+            .Where(reader.CanSeeSummary(_dbContext.IntakeDesks))
             .Select(x => new { x.Id, x.Key, x.Title })
             .ToDictionaryAsync(
                 x => x.Id,
                 x => new ImportRecordLink(ImportRecordType.IntakeRequest, x.Key.ToString(CultureInfo.InvariantCulture), x.Title),
                 cancellationToken);
+    }
 
     private async Task<Result> CreateIntakeRequests(ImportPassContext<ImportIntakeRequestDto> context, CancellationToken cancellationToken)
     {

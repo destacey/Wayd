@@ -50,7 +50,7 @@ const EditTagCategoryForm = ({
       onCancel: onFormCancel,
       errorMessage:
         'An error occurred while updating the tag category. Please try again.',
-      permission: 'Permissions.IntakeRequests.Administer',
+      permission: 'Permissions.DemandManagement.Manage',
     })
 
   useEffect(() => {

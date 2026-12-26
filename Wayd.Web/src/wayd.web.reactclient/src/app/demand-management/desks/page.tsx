@@ -27,15 +27,15 @@ import {
 
 /**
  * Every desk, with who works it and, on the desks the reader works, what is waiting there. A desk with no
- * members is flagged, because that is where requests go to be forgotten. Creating a desk is the Demand
- * Management Admin's; each desk is run from its own page.
+ * members is flagged, because that is where requests go to be forgotten. Creating a desk takes the setup
+ * permission; each desk is run from its own page.
  */
 const IntakeDesksPage: FC = () => {
   useDocumentTitle('Desks')
   const messageApi = useMessage()
   const { hasPermissionClaim } = useAuth()
   const canCreateDesk = hasPermissionClaim(
-    'Permissions.IntakeRequests.Administer',
+    'Permissions.DemandManagement.Manage',
   )
   const [openCreateDesk, setOpenCreateDesk] = useState(false)
 

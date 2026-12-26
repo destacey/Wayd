@@ -5,12 +5,13 @@ namespace Wayd.DemandManagement.Application.IntakeRequestTags.Queries;
 
 /// <summary>
 /// Intake request tags, in categories and free, sorted by name. Serves both the type-ahead while tagging and the
-/// list of free tags an admin manages.
+/// list of free tags in settings.
 /// </summary>
 /// <remarks>
 /// Open to every signed-in user, like the categories. A free tag is listed only to a reader who can see a request
 /// carrying it, or to the Demand Management Admin: an agent types its name on one desk, and a private desk's
-/// labels say something about its requests. Counts read through the caller's read rules.
+/// labels say something about its requests. Counts read through the caller's read rules. Whoever sets up Demand
+/// Management edits free tags without being that admin, so their list can be partial while their change is not.
 /// </remarks>
 /// <param name="Search">Keeps tags whose name contains this, ignoring case.</param>
 /// <param name="IsFree">True for free tags only, false for tags in categories only, null for both.</param>

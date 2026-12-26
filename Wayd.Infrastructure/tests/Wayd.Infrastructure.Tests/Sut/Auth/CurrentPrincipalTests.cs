@@ -293,13 +293,13 @@ public sealed class CurrentPrincipalTests
     public async Task HoldsPermission_ForReadScopedToken_AnswersWhatTheUserHolds()
     {
         // Arrange
-        GivenUserWithPermissions("user-1", "Permissions.IntakeRequests.Administer");
+        GivenUserWithPermissions("user-1", "Permissions.Projects.Review");
         GivenTokenScope(TokenScopes.Read);
         var sut = CreateSut();
 
         // Act
-        var holds = await sut.HoldsPermission("Permissions.IntakeRequests.Administer", TestContext.Current.CancellationToken);
-        var may = await sut.HasPermission("Permissions.IntakeRequests.Administer", TestContext.Current.CancellationToken);
+        var holds = await sut.HoldsPermission("Permissions.Projects.Review", TestContext.Current.CancellationToken);
+        var may = await sut.HasPermission("Permissions.Projects.Review", TestContext.Current.CancellationToken);
 
         // Assert
         holds.Should().BeTrue();
@@ -347,5 +347,26 @@ public sealed class CurrentPrincipalTests
 
         // Assert
         result.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData(TokenScopes.Read, false)]
+    [InlineData(TokenScopes.Write, false)]
+    public async Task HoldsPermission_ForAnElevatedPermission_IsTrueOnlyForAWebAppSignIn(string? scope, bool expected)
+    {
+        // Arrange — the user's permissions carry it, so their elevation is active
+        GivenUserWithPermissions("user-1", "Permissions.Roadmaps.Administer");
+        if (scope is not null)
+            GivenTokenScope(scope);
+        var sut = CreateSut();
+
+        // Act
+        var holds = await sut.HoldsPermission("Permissions.Roadmaps.Administer", TestContext.Current.CancellationToken);
+        var has = await sut.HasPermission("Permissions.Roadmaps.Administer", TestContext.Current.CancellationToken);
+
+        // Assert
+        holds.Should().Be(expected);
+        has.Should().Be(expected);
     }
 }

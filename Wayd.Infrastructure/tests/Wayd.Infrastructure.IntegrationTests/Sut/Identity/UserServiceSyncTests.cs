@@ -145,7 +145,7 @@ public sealed class UserServiceSyncTests(SqlServerDbContextFixture fixture)
     }
 
     [Fact]
-    public async Task SyncUsersFromEmployeeRecords_EndsTheSessionsOfAUserItDeactivates_AndOnlyThatUser()
+    public async Task SyncUsersFromEmployeeRecords_EndsTheSessionsAndElevationOfAUserItDeactivates_AndOnlyThatUser()
     {
         // Arrange
         var ct = TestContext.Current.CancellationToken;
@@ -158,6 +158,14 @@ public sealed class UserServiceSyncTests(SqlServerDbContextFixture fixture)
             var returner = NewUser(ReturnerUserId, "returner@acme.example", "Robin", returning);
             returner.IsActive = false;
             context.Users.AddRange(NewUser(LeaverUserId, "leaver@acme.example", "Lee", leaver), NewUser(StayerUserId, "stayer@acme.example", "Sam", stayer), returner);
+            context.AccessElevations.AddRange(new[] { LeaverUserId, StayerUserId }.Select(id => new AccessElevation
+            {
+                UserId = id,
+                Areas = [ElevationArea.Roadmaps],
+                Reason = "Clean up",
+                StartedAt = Now - Duration.FromHours(1),
+                EndsAt = Now + Duration.FromHours(1),
+            }));
             await context.SaveChangesAsync(ct);
         }
         await OpenSession(LeaverUserId, ct);
@@ -179,6 +187,9 @@ public sealed class UserServiceSyncTests(SqlServerDbContextFixture fixture)
         sessions.Single(s => s.UserId == ReturnerUserId).RevokedAt.Should().BeNull("reactivating ends nothing");
         (await check.Users.AsNoTracking().SingleAsync(u => u.Id == ReturnerUserId, ct)).IsActive.Should().BeTrue();
         (await check.Users.AsNoTracking().SingleAsync(u => u.Id == LeaverUserId, ct)).IsActive.Should().BeFalse();
+        var ends = await check.AccessElevations.AsNoTracking().ToDictionaryAsync(e => e.UserId, e => e.EndsAt, ct);
+        ends[LeaverUserId].Should().Be(Now);
+        ends[StayerUserId].Should().Be(Now + Duration.FromHours(1));
     }
 
     [Fact]

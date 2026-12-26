@@ -4,7 +4,7 @@ using Wayd.DemandManagement.Domain.Models;
 namespace Wayd.DemandManagement.Application.IntakeRequestTagCategories.Commands;
 
 /// <summary>
-/// Adds a tag to a category. The Administer permission is checked by the endpoint.
+/// Adds a tag to a category. The Manage permission is checked by the endpoint.
 /// </summary>
 /// <param name="CategoryId">The category.</param>
 /// <param name="Name">The label, unique within the category.</param>

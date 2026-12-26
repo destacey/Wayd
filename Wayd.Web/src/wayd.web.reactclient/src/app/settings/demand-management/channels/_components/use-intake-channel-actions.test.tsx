@@ -83,7 +83,7 @@ describe('useIntakeChannelActions', () => {
     expect(screen.getByText('restore dialog')).toBeInTheDocument()
   })
 
-  it('offers nothing without the Demand Management Admin permission', () => {
+  it('offers nothing without the setup permission', () => {
     // Arrange
     mockHasPermissionClaim.mockReturnValue(false)
 
@@ -95,7 +95,7 @@ describe('useIntakeChannelActions', () => {
       screen.queryByRole('button', { name: /Actions/ }),
     ).not.toBeInTheDocument()
     expect(mockHasPermissionClaim).toHaveBeenCalledWith(
-      'Permissions.IntakeRequests.Administer',
+      'Permissions.DemandManagement.Manage',
     )
   })
 })

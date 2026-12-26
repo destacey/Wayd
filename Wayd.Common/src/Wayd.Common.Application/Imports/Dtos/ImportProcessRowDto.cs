@@ -14,8 +14,8 @@ namespace Wayd.Common.Application.Imports.Dtos;
 /// <param name="CreatedEntityId">The record this row created or changed.</param>
 /// <param name="CreatedRecord">
 /// Where to see that record — or, for one with no page of its own, the record it belongs to. Null when the
-/// row created nothing, when that record or the one the link opens has since been deleted, and for a
-/// preflight, whose records were rolled back.
+/// row created nothing, when that record or the one the link opens has since been deleted or is one the
+/// caller may not see, and for a preflight, whose records were rolled back.
 /// </param>
 public sealed record ImportProcessRowDto(
     Guid Id,

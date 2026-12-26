@@ -21,6 +21,7 @@ import {
 } from 'antd'
 import useMenuToggle from '../../components/contexts/menu-toggle'
 import { useAppMenuItems } from './menu'
+import ElevationIndicator from './elevation-indicator'
 import NotificationBell from './notifications/notification-bell'
 import ProfileMenu from './profile-menu'
 import GlobalSearchModal from './global-search/global-search-modal'
@@ -217,6 +218,7 @@ const AppHeader: FC = React.memo(() => {
             style={{ color: appBar.color }}
           />
         </Tooltip>
+        <ElevationIndicator />
         <NotificationBell />
         {profileComponent}
       </Flex>

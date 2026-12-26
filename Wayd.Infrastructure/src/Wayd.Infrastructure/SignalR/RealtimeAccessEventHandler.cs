@@ -29,6 +29,10 @@ public sealed class RealtimeAccessEventHandler(IRealtimeAccessRevoker revoker, I
             ? Guarded(() => _revoker.RecheckRoleMembers(@event.RoleId, cancellationToken), @event)
             : Task.CompletedTask;
 
+    /// <summary>A user who ends their elevation no longer sees the private records it showed them.</summary>
+    public Task Handle(ApplicationUserElevationEndedEvent @event, CancellationToken cancellationToken) =>
+        Guarded(() => _revoker.RecheckUsers([@event.UserId], cancellationToken), @event);
+
     /// <summary>A deactivated account keeps nothing open.</summary>
     public Task Handle(ApplicationUserDeactivatedEvent @event, CancellationToken cancellationToken) =>
         Guarded(() => _revoker.EvictUser(@event.UserId), @event);

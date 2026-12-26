@@ -1,3 +1,4 @@
+using Wayd.Infrastructure.Auth;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
@@ -59,7 +60,7 @@ public class StoryMapHub : PresenceHub
         // A connection with no user id is refused by presence itself.
         var userId = Context.User?.GetUserId();
         if (!string.IsNullOrEmpty(userId)
-            && !await _access.CanUserAccess(storyMapId, userId, Context.ConnectionAborted))
+            && !await _access.CanUserAccess(storyMapId, userId, TokenScopeAccess.MayBeElevated(Context.User), Context.ConnectionAborted))
             throw new HubException(StoryMap.NotFoundError);
 
         // A connection tracks one map at a time, so joining another must release the first or its
@@ -69,7 +70,7 @@ public class StoryMapHub : PresenceHub
         // Asked again once in the group: an access change between the two would otherwise find this connection
         // not yet present, evict nothing, and leave it receiving a map it no longer sees.
         if (!string.IsNullOrEmpty(userId)
-            && !await _access.CanUserAccess(storyMapId, userId, Context.ConnectionAborted))
+            && !await _access.CanUserAccess(storyMapId, userId, TokenScopeAccess.MayBeElevated(Context.User), Context.ConnectionAborted))
         {
             await LeavePresenceGroup(storyMapId.ToString());
             throw new HubException(StoryMap.NotFoundError);
@@ -81,5 +82,5 @@ public class StoryMapHub : PresenceHub
 
     /// <inheritdoc />
     protected override Task<bool> StillAdmits(Guid recordId, string userId, CancellationToken cancellationToken) =>
-        _access.CanUserAccess(recordId, userId, cancellationToken);
+        _access.CanUserAccess(recordId, userId, TokenScopeAccess.MayBeElevated(Context.User), cancellationToken);
 }

@@ -4,7 +4,7 @@ using Wayd.DemandManagement.Domain.Models;
 namespace Wayd.DemandManagement.Application.IntakeRequestTagCategories.Commands;
 
 /// <summary>
-/// Deletes a tag no request carries. A tag in use is deactivated instead. The Administer permission is checked
+/// Deletes a tag no request carries. A tag in use is deactivated instead. The Manage permission is checked
 /// by the endpoint.
 /// </summary>
 /// <param name="CategoryId">The tag's category.</param>

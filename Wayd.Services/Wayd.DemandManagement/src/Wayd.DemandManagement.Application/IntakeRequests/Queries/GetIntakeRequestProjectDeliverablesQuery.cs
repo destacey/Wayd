@@ -10,7 +10,8 @@ namespace Wayd.DemandManagement.Application.IntakeRequests.Queries;
 /// <remarks>
 /// Read from Demand Management's copy rather than PPM, so an agent needs no PPM permission to choose. Gated by
 /// the request rather than the project: only an agent on the request's desk may change what it maps, so only
-/// they are shown the choice. Descoped deliverables are listed too, since one may already be mapped.
+/// they are shown the choice. Whoever may import outcomes is shown it too, for any request, since a file can map
+/// them; it tells them nothing about the request. Descoped deliverables are listed too, since one may already be mapped.
 /// </remarks>
 /// <param name="Id">The request.</param>
 /// <param name="ProjectId">The project.</param>
@@ -44,14 +45,7 @@ public sealed class GetIntakeRequestProjectDeliverablesQueryHandler(
 
     public async Task<IReadOnlyList<IntakeRequestProjectDeliverableDto>?> Handle(GetIntakeRequestProjectDeliverablesQuery request, CancellationToken cancellationToken)
     {
-        var reader = await _currentPrincipal.ResolveIntakeRequestReader(_dbContext, cancellationToken);
-
-        var deskId = await _dbContext.IntakeRequests
-            .Where(r => r.Id == request.Id)
-            .Where(reader.CanSeeSummary(_dbContext.IntakeDesks))
-            .Select(r => (Guid?)r.DeskId)
-            .FirstOrDefaultAsync(cancellationToken);
-        if (deskId is null || !reader.IsAgentOn(deskId.Value))
+        if (!await MayMapOutcomes(request.Id, cancellationToken))
             return null;
 
         if (!await _dbContext.DemandProjects.AnyAsync(p => p.Id == request.ProjectId, cancellationToken))
@@ -69,5 +63,19 @@ public sealed class GetIntakeRequestProjectDeliverablesQueryHandler(
                 StatusAlias = d.StatusAlias,
             })
             .ToListAsync(cancellationToken);
+    }
+
+    private async Task<bool> MayMapOutcomes(Guid requestId, CancellationToken cancellationToken)
+    {
+        if (await _currentPrincipal.HoldsPermission(IntakeRequestAuthorization.SetupPermission, cancellationToken))
+            return await _dbContext.IntakeRequests.AnyAsync(r => r.Id == requestId, cancellationToken);
+
+        var reader = await _currentPrincipal.ResolveIntakeRequestReader(_dbContext, cancellationToken);
+        var deskId = await _dbContext.IntakeRequests
+            .Where(r => r.Id == requestId)
+            .Where(reader.CanSeeSummary(_dbContext.IntakeDesks))
+            .Select(r => (Guid?)r.DeskId)
+            .FirstOrDefaultAsync(cancellationToken);
+        return deskId is not null && reader.IsAgentOn(deskId.Value);
     }
 }

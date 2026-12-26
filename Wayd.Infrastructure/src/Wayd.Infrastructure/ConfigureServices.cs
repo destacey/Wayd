@@ -4,6 +4,7 @@ using Mapster.Utils;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -163,6 +164,8 @@ public static class ConfigureServices
         services.AddScoped<IPokerSessionNotifier, PlanningPokerNotifier>();
         services.AddScoped<IStoryMapNotifier, StoryMapNotifier>();
         services.AddScoped<IRealtimeAccessRevoker, RealtimeAccessRevoker>();
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddHostedService<ElevationExpiryWatcher>();
 
         // Read on first resolution rather than here, so a test host's configuration overrides reach it.
         services.AddSingleton(sp => PublicUrl.From(sp.GetRequiredService<IConfiguration>()));

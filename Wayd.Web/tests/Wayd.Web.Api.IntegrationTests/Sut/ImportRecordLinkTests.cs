@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Wayd.Common.Application.Imports;
 using Wayd.Common.Application.Imports.Commands;
+using Wayd.Common.Domain.Authorization;
 using Wayd.Common.Domain.Enums.Imports;
 using Wayd.Common.Domain.ModuleManagement;
 using Wayd.Infrastructure.Auth;
@@ -34,18 +35,20 @@ public sealed class ImportRecordLinkTests(WaydSqlServerApiFactory factory) : IAs
 
     public async ValueTask DisposeAsync() => await ModuleState.Set(_factory, Modules.Names.ProductManagement, false);
 
-    private IServiceScope Scope()
+    private IServiceScope Scope(string userId = UserId)
     {
         var scope = _factory.Services.CreateScope();
-        scope.ServiceProvider.GetRequiredService<ICurrentUserInitializer>().SetCurrentUserId(UserId);
+        scope.ServiceProvider.GetRequiredService<ICurrentUserInitializer>().SetCurrentUserId(userId);
         return scope;
     }
 
     [Fact]
     public async Task DescribeCreatedRecords_TranslatesForEveryImport()
     {
-        // Arrange
-        using var scope = Scope();
+        // Arrange — a stored user, since an import of records that can be private asks what its reader may see
+        var reader = await _factory.CreateAuthenticatedClient(
+            ApplicationPermission.NameFor(ApplicationAction.View, ApplicationResource.IntakeRequests));
+        using var scope = Scope(reader.UserId);
         var definitions = scope.ServiceProvider.GetRequiredService<IImportDefinitionRegistry>().All;
         Guid[] unknown = [Guid.CreateVersion7()];
 

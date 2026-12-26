@@ -4,8 +4,8 @@ using Wayd.Common.Domain.Enums.DemandManagement;
 namespace Wayd.DemandManagement.Application.IntakeRequests;
 
 /// <summary>
-/// Resolves who is reading or changing intake requests: the two claims Demand Management uses and the desks
-/// the user is a member of.
+/// Resolves who is reading or changing intake requests: the claims Demand Management uses and the desks the
+/// user is a member of.
 /// </summary>
 /// <remarks>
 /// Claims say what someone may do anywhere and desk roles what they may do on a desk; no action needs both.
@@ -19,6 +19,10 @@ public static class IntakeRequestAuthorization
 
     public static readonly string AdministerPermission =
         ApplicationPermission.NameFor(ApplicationAction.Administer, ApplicationResource.IntakeRequests);
+
+    /// <summary>Setting Demand Management up, which shows its holder no request.</summary>
+    public static readonly string SetupPermission =
+        ApplicationPermission.NameFor(ApplicationAction.Manage, ApplicationResource.DemandManagement);
 
     public const string NotAnAgentError = "Only agents on the request's desk can do this.";
 

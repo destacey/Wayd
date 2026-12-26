@@ -87,6 +87,7 @@ public static class ApplicationResource
     public const string StrategicInitiatives = nameof(StrategicInitiatives);
     public const string ProjectLifecycles = nameof(ProjectLifecycles);
 
+    public const string DemandManagement = nameof(DemandManagement);
     public const string IntakeRequests = nameof(IntakeRequests);
 
     public const string Kpis = nameof(Kpis);
@@ -234,9 +235,12 @@ public static class ApplicationPermissions
         // of, need no claim; acting on a desk's requests is granted by membership of the desk. View browses
         // requests on desks the holder is not on, narrowed by each desk's visibility.
         new("View Intake Requests", ApplicationAction.View, ApplicationResource.IntakeRequests, DemandManagementCategory),
-        // The Demand Management Admin: creates and deletes desks, sets their visibility, names Desk Admins,
-        // manages channels and tag categories, and acts as Desk Admin on every desk.
-        new("Administer Demand Management", ApplicationAction.Administer, ApplicationResource.IntakeRequests, DemandManagementCategory),
+        // Sets Demand Management up: creates desks, manages channels and tags, and imports requests. It shows no
+        // request, so it needs no elevation.
+        new("Manage Demand Management Setup", ApplicationAction.Manage, ApplicationResource.DemandManagement, DemandManagementCategory),
+        // The Demand Management Admin: deletes desks, sets their visibility, names Desk Admins, and acts as Desk
+        // Admin on every desk.
+        new("Administer Demand Management", ApplicationAction.Administer, ApplicationResource.IntakeRequests, DemandManagementCategory, ElevationArea: Authorization.ElevationArea.DemandManagement),
     ];
 
     private const string KpisCategory = "KPIs";
@@ -274,7 +278,7 @@ public static class ApplicationPermissions
         // Time away is availability, which feeds team capacity, so it stays here rather than with Employees.
         // An employee records their own time away, and so does anyone they report up to, with no permission.
         // This one is for everyone else: people with no manager here, and time away recorded on someone's behalf.
-        new("Administer Employee Time Away", ApplicationAction.Administer, ApplicationResource.EmployeeTimeAway, OrganizationCategory),
+        new("Administer Employee Time Away", ApplicationAction.Administer, ApplicationResource.EmployeeTimeAway, OrganizationCategory, ElevationArea: Authorization.ElevationArea.TimeAway),
 
         new("View Teams and Teams of Teams", ApplicationAction.View, ApplicationResource.Teams, OrganizationCategory),
         new("Create Teams", ApplicationAction.Create, ApplicationResource.Teams, OrganizationCategory),
@@ -320,19 +324,19 @@ public static class ApplicationPermissions
         // roadmap, private ones included.
         new("View Roadmaps", ApplicationAction.View, ApplicationResource.Roadmaps, PlanningCategory),
         new("Create Roadmaps", ApplicationAction.Create, ApplicationResource.Roadmaps, PlanningCategory),
-        new("Administer Roadmaps", ApplicationAction.Administer, ApplicationResource.Roadmaps, PlanningCategory),
+        new("Administer Roadmaps", ApplicationAction.Administer, ApplicationResource.Roadmaps, PlanningCategory, ElevationArea: Authorization.ElevationArea.Roadmaps),
 
         // No Update or Delete: a session's facilitators run it. Administer lets someone see and run any session,
         // private ones included.
         new("View Poker Sessions", ApplicationAction.View, ApplicationResource.PokerSessions, PlanningCategory),
         new("Create Poker Sessions", ApplicationAction.Create, ApplicationResource.PokerSessions, PlanningCategory),
-        new("Administer Poker Sessions", ApplicationAction.Administer, ApplicationResource.PokerSessions, PlanningCategory),
+        new("Administer Poker Sessions", ApplicationAction.Administer, ApplicationResource.PokerSessions, PlanningCategory, ElevationArea: Authorization.ElevationArea.PlanningPoker),
 
         // No Update or Delete: a map's owners manage it, and its visibility and edit access decide who changes its
         // content. Administer lets someone see, edit and manage any map, private ones included.
         new("View Story Maps", ApplicationAction.View, ApplicationResource.StoryMaps, PlanningCategory),
         new("Create Story Maps", ApplicationAction.Create, ApplicationResource.StoryMaps, PlanningCategory),
-        new("Administer Story Maps", ApplicationAction.Administer, ApplicationResource.StoryMaps, PlanningCategory),
+        new("Administer Story Maps", ApplicationAction.Administer, ApplicationResource.StoryMaps, PlanningCategory, ElevationArea: Authorization.ElevationArea.StoryMaps),
 
         new("View Estimation Scales", ApplicationAction.View, ApplicationResource.EstimationScales, PlanningCategory),
         new("Create Estimation Scales", ApplicationAction.Create, ApplicationResource.EstimationScales, PlanningCategory),
@@ -530,6 +534,19 @@ public static class ApplicationPermissions
     /// with <c>Permissions.PrivilegedUsers.Manage</c>.
     /// </summary>
     public static IReadOnlyList<ApplicationPermission> Privileged { get; } = new ReadOnlyCollection<ApplicationPermission>([.. _all.Where(p => p.IsPrivileged)]);
+
+    private static readonly Dictionary<string, ElevationArea> _elevationAreas =
+        _all.Where(p => p.ElevationArea is not null).ToDictionary(p => p.Name, p => p.ElevationArea!.Value);
+
+    /// <summary>
+    /// The area that must be elevated before <paramref name="permission"/> takes effect for a user whose roles grant
+    /// it, or null for a permission that takes effect as soon as it is granted.
+    /// </summary>
+    public static ElevationArea? ElevationAreaOf(string permission) =>
+        _elevationAreas.TryGetValue(permission, out var area) ? area : null;
+
+    /// <summary>The name of the permission that takes effect while <paramref name="area"/> is elevated.</summary>
+    public static string PermissionFor(ElevationArea area) => _all.Single(p => p.ElevationArea == area).Name;
 }
 
 /// <summary>A permission in the catalog, granted to users through the roles that carry it.</summary>
@@ -538,7 +555,11 @@ public static class ApplicationPermissions
 /// Whether the permission changes other people's access, which makes whoever holds it a privileged account. See
 /// <see cref="ApplicationPermissions.Privileged"/>.
 /// </param>
-public record ApplicationPermission(string Description, string Action, string Resource, string Category = "", bool IsRoot = false, bool IsPrivileged = false)
+/// <param name="ElevationArea">
+/// The area its holder must elevate before the permission takes effect, set on a permission that reveals records
+/// hidden from everyone else; null when it takes effect as soon as it is granted.
+/// </param>
+public record ApplicationPermission(string Description, string Action, string Resource, string Category = "", bool IsRoot = false, bool IsPrivileged = false, ElevationArea? ElevationArea = null)
 {
     public string Name => NameFor(Action, Resource);
     public static string NameFor(string action, string resource) => $"Permissions.{resource}.{action}";

@@ -60,7 +60,7 @@ const IntakeChannelForm = ({
       onComplete: onFormComplete,
       onCancel: onFormCancel,
       errorMessage: `An error occurred while ${action} the channel. Please try again.`,
-      permission: 'Permissions.IntakeRequests.Administer',
+      permission: 'Permissions.DemandManagement.Manage',
     })
 
   useEffect(() => {

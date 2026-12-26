@@ -36,7 +36,7 @@ const DeleteTagCategoryForm = ({
     onCancel: onFormCancel,
     errorMessage:
       'An unexpected error occurred while deleting the tag category.',
-    permission: 'Permissions.IntakeRequests.Administer',
+    permission: 'Permissions.DemandManagement.Manage',
   })
 
   return (

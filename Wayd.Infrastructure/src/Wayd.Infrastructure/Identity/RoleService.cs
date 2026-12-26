@@ -194,8 +194,22 @@ internal class RoleService(
             CurrentActor(),
             _dateTimeProvider.Now);
 
-        // One save, so the claims and the event recording them commit together.
-        await _db.SaveChangesAsync(cancellationToken);
+        await using (var unitOfWork = await _db.BeginUnitOfWork(cancellationToken))
+        {
+            var removesElevation = toRemove.Any(c => ApplicationPermissions.ElevationAreaOf(c.ClaimValue!) is not null);
+            if (removesElevation)
+                await _db.AcquireElevationLock(cancellationToken);
+
+            await _db.SaveChangesAsync(cancellationToken);
+
+            if (removesElevation)
+            {
+                var memberIds = await _db.UserRoles.Where(ur => ur.RoleId == role.Id).Select(ur => ur.UserId).ToListAsync(cancellationToken);
+                await _db.EndUngrantedElevations(memberIds, CurrentActor(), _dateTimeProvider.Now, cancellationToken);
+            }
+
+            await unitOfWork.CommitAsync(cancellationToken);
+        }
 
         _logger.LogInformation("Role {RoleName} ({RoleId}) permissions updated by user {UserId}: {Added} added, {Removed} removed.",
             role.Name, role.Id, _currentUser.GetUserId(), toAdd.Count, toRemove.Count);

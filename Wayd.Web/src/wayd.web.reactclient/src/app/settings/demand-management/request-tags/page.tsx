@@ -203,7 +203,7 @@ const RequestTagsPageWithAuthorization = requireFeatureFlag(
   authorizePage(
     RequestTagsPage,
     'Permission',
-    'Permissions.IntakeRequests.Administer',
+    'Permissions.DemandManagement.Manage',
   ),
   'demand-management',
 )

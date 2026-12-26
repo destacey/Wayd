@@ -2,6 +2,7 @@ import { searchSearch } from '@/src/services/api/search'
 import { GlobalSearchResultDto } from '@/src/services/api/wayd.schemas'
 import { apiSlice } from '../apiSlice'
 import { fromApi } from '../from-api'
+import { QueryTags } from '../query-tags'
 
 export interface GlobalSearchRequest {
   query: string
@@ -18,9 +19,9 @@ export const searchApi = apiSlice.injectEndpoints({
             maxResultsPerCategory: maxResultsPerCategory,
           }),
         ),
+      providesTags: [QueryTags.GlobalSearch],
     }),
   }),
 })
 
-export const { useGlobalSearchQuery, useLazyGlobalSearchQuery } =
-  searchApi
+export const { useGlobalSearchQuery, useLazyGlobalSearchQuery } = searchApi

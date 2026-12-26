@@ -35,7 +35,7 @@ const DeleteFreeTagForm = ({
     onComplete: onFormComplete,
     onCancel: onFormCancel,
     errorMessage: 'An unexpected error occurred while deleting the tag.',
-    permission: 'Permissions.IntakeRequests.Administer',
+    permission: 'Permissions.DemandManagement.Manage',
   })
 
   return (
@@ -56,11 +56,8 @@ const DeleteFreeTagForm = ({
       <Alert
         type="warning"
         showIcon
-        title={
-          tag.requestCount > 0
-            ? `It will be removed from ${tag.requestCount} request(s). This cannot be undone.`
-            : 'This cannot be undone'
-        }
+        title="This cannot be undone"
+        description={`It will be removed from every request that carries it, on every desk: ${tag.requestCount} that you can see, and any on private desks that you cannot.`}
       />
       <Typography.Paragraph
         type="secondary"

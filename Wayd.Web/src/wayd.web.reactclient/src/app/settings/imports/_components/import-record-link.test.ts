@@ -149,7 +149,7 @@ describe('importRecordText', () => {
     const text = importRecordText(row)
 
     // Assert
-    expect(text).toBe('No longer exists')
+    expect(text).toBe('Not available')
   })
 
   it('is empty for a row that created nothing', () => {

@@ -17,8 +17,8 @@ namespace Wayd.Web.Api.Controllers.DemandManagement;
 /// </summary>
 /// <remarks>
 /// A tag in a category is changed through <see cref="IntakeRequestTagCategoriesController"/>, because uniqueness
-/// within a category is the category's rule. A free tag has no category, so it is changed here, by the Demand Management
-/// Admin. Applying a tag to a request is on the intake requests endpoints.
+/// within a category is the category's rule. A free tag has no category, so it is changed here, by whoever sets up
+/// Demand Management. Applying a tag to a request is on the intake requests endpoints.
 /// </remarks>
 [Route("api/demand-management/intake-request-tags")]
 [ApiController]
@@ -42,7 +42,7 @@ public class IntakeRequestTagsController(IDispatcher dispatcher) : ControllerBas
 
     [HttpPut("{id}")]
     [McpTool("IntakeRequestTags_UpdateFreeTag", "Rename a free intake request tag")]
-    [MustHavePermission(ApplicationAction.Administer, ApplicationResource.IntakeRequests)]
+    [MustHavePermission(ApplicationAction.Manage, ApplicationResource.DemandManagement)]
     [EndpointSummary("Rename a free tag or change its description.")]
     [EndpointDescription("Free tags only; a tag in a category is renamed with `IntakeRequestTagCategories_UpdateTag`. Names are unique among free tags, ignoring case — to fold a free tag into one that already has the name, use `IntakeRequestTags_Merge`. Every request carrying the tag reads the new name.")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -54,7 +54,7 @@ public class IntakeRequestTagsController(IDispatcher dispatcher) : ControllerBas
 
     [HttpPost("{id}/merge")]
     [McpTool("IntakeRequestTags_Merge", "Merge a free intake request tag into another tag")]
-    [MustHavePermission(ApplicationAction.Administer, ApplicationResource.IntakeRequests)]
+    [MustHavePermission(ApplicationAction.Manage, ApplicationResource.DemandManagement)]
     [EndpointSummary("Merge a free tag into another tag.")]
     [EndpointDescription("Every request carrying the free tag `id`, on every desk, carries `targetTagId` instead, and the free tag is deleted. The target may be another free tag, to fold near-duplicates together, or an active tag in an active category — which is how a free tag that caught on is promoted: add the tag to its category with `IntakeRequestTagCategories_AddTag`, then merge into it.\n\n**In a category that takes one tag, a request's existing tag there is replaced**, as tagging always does. Each request records the change in its history.")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -66,7 +66,7 @@ public class IntakeRequestTagsController(IDispatcher dispatcher) : ControllerBas
 
     [HttpDelete("{id}")]
     [McpTool("IntakeRequestTags_DeleteFreeTag", "Delete a free intake request tag", Idempotent = false)]
-    [MustHavePermission(ApplicationAction.Administer, ApplicationResource.IntakeRequests)]
+    [MustHavePermission(ApplicationAction.Manage, ApplicationResource.DemandManagement)]
     [EndpointSummary("Delete a free tag, taking it off every request that carries it.")]
     [EndpointDescription("Free tags only; a tag in a category is deleted with `IntakeRequestTagCategories_DeleteTag`. **Unlike that call, this succeeds while requests carry the tag: it removes the tag from each of them, on every desk**, and each records the change. To keep those requests filed under another tag, use `IntakeRequestTags_Merge` instead. A free tag is also deleted on its own once the last request carrying it loses it.")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

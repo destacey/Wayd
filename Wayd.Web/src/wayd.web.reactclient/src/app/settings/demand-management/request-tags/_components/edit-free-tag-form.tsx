@@ -46,7 +46,7 @@ const EditFreeTagForm = ({
       onCancel: onFormCancel,
       errorMessage:
         'An error occurred while updating the tag. Please try again.',
-      permission: 'Permissions.IntakeRequests.Administer',
+      permission: 'Permissions.DemandManagement.Manage',
     })
 
   useEffect(() => {

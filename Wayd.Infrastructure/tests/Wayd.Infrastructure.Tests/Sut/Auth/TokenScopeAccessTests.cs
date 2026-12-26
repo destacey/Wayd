@@ -103,4 +103,22 @@ public sealed class TokenScopeAccessTests
         new(new ClaimsIdentity(
             [new Claim(ClaimTypes.NameIdentifier, "user-1"), .. scopes.Select(s => new Claim(TokenScopes.ClaimType, s))],
             "Test"));
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData(TokenScopes.Read, false)]
+    [InlineData(TokenScopes.Write, false)]
+    public void Permits_AndMayBeElevated_RefuseATokenWhatElevationTurnsOn(string? scope, bool expected)
+    {
+        // Arrange
+        var principal = scope is null ? Principal() : Principal(scope);
+
+        // Act
+        var permits = TokenScopeAccess.Permits(principal, "Permissions.StoryMaps.Administer");
+        var mayBeElevated = TokenScopeAccess.MayBeElevated(principal);
+
+        // Assert
+        permits.Should().Be(expected);
+        mayBeElevated.Should().Be(expected);
+    }
 }

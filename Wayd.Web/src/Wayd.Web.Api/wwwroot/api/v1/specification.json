@@ -8983,6 +8983,202 @@
         }
       }
     },
+    "/api/user-management/elevation": {
+      "get": {
+        "tags": [
+          "Elevation"
+        ],
+        "summary": "Get what the current user can elevate, and their elevation when one is active.",
+        "operationId": "Elevation_Get",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessElevationDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Elevation"
+        ],
+        "summary": "Turn on the current user's admin access to hidden records in the chosen areas.",
+        "description": "It ends by itself after the duration, applies in every browser the user is signed in to, and is recorded in their activity with the reason. Answers 403 unless the caller is signed in to the web app.",
+        "operationId": "Elevation_Start",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartElevationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessElevationDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Elevation"
+        ],
+        "summary": "End the current user's elevation now.",
+        "description": "Ends it in every browser. Answers 204 when none is active. Answers 403 unless the caller is signed in to the web app.",
+        "operationId": "Elevation_End",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/user-management/elevation/areas": {
+      "post": {
+        "tags": [
+          "Elevation"
+        ],
+        "summary": "Add areas to the current user's active elevation.",
+        "description": "When it ends does not change. Answers 403 unless the caller is signed in to the web app.",
+        "operationId": "Elevation_AddAreas",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddElevationAreasRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessElevationDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
     "/api/oauth/authorization-requests/{handle}": {
       "get": {
         "tags": [
@@ -49844,7 +50040,7 @@
           "IntakeRequests"
         ],
         "summary": "Submit a csv file of intake requests to import. Returns the run — 200 once it has finished, 202 while it is still queued or running.",
-        "description": "Each row names its desk, channel, tags and people by id. A request is created on its desk in the status meaning Submitted, at `SubmittedAt`, then assigned, tagged, estimated and moved to `Status` — a status of the desk's workflow by name or by meaning — at `StatusChangedAt`. Withdrawn is recorded as the requester's own move; every other status as the assignee's. Needs the Demand Management Admin.",
+        "description": "Each row names its desk, channel, tags and people by id. A request is created on its desk in the status meaning Submitted, at `SubmittedAt`, then assigned, tagged, estimated and moved to `Status` — a status of the desk's workflow by name or by meaning — at `StatusChangedAt`. Withdrawn is recorded as the requester's own move; every other status as the assignee's. Needs `Permissions.DemandManagement.Manage`.",
         "operationId": "IntakeRequests_Import",
         "parameters": [
           {
@@ -49951,7 +50147,7 @@
           "IntakeRequests"
         ],
         "summary": "Submit a csv file of intake request outcomes to import. Returns the run — 200 once it has finished, 202 while it is still queued or running.",
-        "description": "Each row records one thing a request already in Wayd became, whatever its status: `NewProject` or `ExistingProjectScope` with a `ProjectId`, or `WorkItem` with a `WorkItemId`. `ExistingProjectScope` names `DeliverableIds`, semicolon-separated deliverables of that project, or a `Note` saying what it absorbed, or both. Run it after the request import, once the projects' copies have reached Demand Management. Every column must be in the file, even one left blank. Needs the Demand Management Admin.",
+        "description": "Each row records one thing a request already in Wayd became, whatever its status: `NewProject` or `ExistingProjectScope` with a `ProjectId`, or `WorkItem` with a `WorkItemId`. `ExistingProjectScope` names `DeliverableIds`, semicolon-separated deliverables of that project, or a `Note` saying what it absorbed, or both. Run it after the request import, once the projects' copies have reached Demand Management. Every column must be in the file, even one left blank. Needs `Permissions.DemandManagement.Manage`.",
         "operationId": "IntakeRequests_ImportOutcomes",
         "parameters": [
           {
@@ -51109,7 +51305,7 @@
           "IntakeRequests"
         ],
         "summary": "Get the deliverables of a project that an intake request's outcome can be mapped to.",
-        "description": "Needs an agent on the request's desk; anyone else gets 404, as for a project Demand Management has no copy of. Ordered by name, with each deliverable's status category and meaning (`statusAlias`), descoped ones included. Read from Demand Management's copy, so a deliverable added moments ago may not be listed yet.",
+        "description": "Needs an agent on the request's desk, or `Permissions.DemandManagement.Manage`; anyone else gets 404, as for a project Demand Management has no copy of. Ordered by name, with each deliverable's status category and meaning (`statusAlias`), descoped ones included. Read from Demand Management's copy, so a deliverable added moments ago may not be listed yet.",
         "operationId": "IntakeRequests_GetProjectDeliverables",
         "parameters": [
           {
@@ -61638,6 +61834,42 @@
   },
   "components": {
     "schemas": {
+      "AccessElevationDto": {
+        "required": [
+          "availableAreas",
+          "durations"
+        ],
+        "type": "object",
+        "properties": {
+          "availableAreas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ElevationAreaDto"
+            },
+            "description": "The areas the user's roles let them elevate, elevated ones included. Empty for most users."
+          },
+          "durations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ElevationDurationDto"
+            },
+            "description": "The durations an elevation can be started for."
+          },
+          "active": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ActiveElevationDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The elevation in effect, or null when there is none."
+          }
+        },
+        "additionalProperties": false,
+        "description": "What the current user can elevate, and what they have elevated now."
+      },
       "ActivateEmployeeRequest": {
         "type": "object",
         "properties": {
@@ -61652,6 +61884,40 @@
         },
         "additionalProperties": false,
         "description": "Gives an inactive employee Wayd owns its access back."
+      },
+      "ActiveElevationDto": {
+        "required": [
+          "areas",
+          "reason",
+          "startedAt",
+          "endsAt"
+        ],
+        "type": "object",
+        "properties": {
+          "areas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ElevationArea"
+            },
+            "description": "The areas elevated, in order."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why the user needed the access."
+          },
+          "startedAt": {
+            "type": "string",
+            "description": "When it was turned on.",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "description": "When it ends by itself.",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false,
+        "description": "An elevation in effect."
       },
       "ActiveIncidentLinkDto": {
         "required": [
@@ -61835,6 +62101,24 @@
         },
         "additionalProperties": false,
         "description": "A new checklist item on a story map task."
+      },
+      "AddElevationAreasRequest": {
+        "required": [
+          "areas"
+        ],
+        "type": "object",
+        "properties": {
+          "areas": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ElevationArea"
+            },
+            "description": "The areas to add; at least one, each among the user's available areas."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Adds areas to the admin access the current user has on."
       },
       "AddGoalRequest": {
         "required": [
@@ -62361,6 +62645,16 @@
           "isPrivileged": {
             "type": "boolean",
             "default": false
+          },
+          "elevationArea": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ElevationArea"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "name": {
             "type": "string"
@@ -66044,6 +66338,14 @@
               "$ref": "#/components/schemas/IntakeDeskMemberRequest"
             },
             "description": "The employees named on the desk, each with their role. An employee holds one role on a desk."
+          },
+          "estimationScaleId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The active estimation scale the desk's requests are estimated on. Omit it for a desk that does not estimate.",
+            "format": "uuid"
           }
         },
         "additionalProperties": false,
@@ -69990,6 +70292,82 @@
         },
         "additionalProperties": false,
         "description": "The new subject and text of the caller's own message. The version it replaces is kept."
+      },
+      "ElevationArea": {
+        "enum": [
+          "Roadmaps",
+          "StoryMaps",
+          "PlanningPoker",
+          "DemandManagement",
+          "TimeAway"
+        ],
+        "type": "string"
+      },
+      "ElevationAreaDto": {
+        "required": [
+          "code",
+          "name",
+          "permission"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ElevationArea"
+              }
+            ],
+            "description": "The area."
+          },
+          "name": {
+            "type": "string",
+            "description": "The area's display name."
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What elevating the area shows."
+          },
+          "permission": {
+            "type": "string",
+            "description": "The permission that takes effect while the area is elevated."
+          }
+        },
+        "additionalProperties": false,
+        "description": "An area that can be elevated."
+      },
+      "ElevationDuration": {
+        "enum": [
+          "OneHour",
+          "FourHours",
+          "EightHours"
+        ],
+        "type": "string"
+      },
+      "ElevationDurationDto": {
+        "required": [
+          "code",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ElevationDuration"
+              }
+            ],
+            "description": "The duration."
+          },
+          "name": {
+            "type": "string",
+            "description": "The duration's display name."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A length of time an elevation can last."
       },
       "EmployeeAllocationChangeRequest": {
         "required": [
@@ -74329,7 +74707,7 @@
                 "type": "null"
               }
             ],
-            "description": "Where to see that record — or, for one with no page of its own, the record it belongs to. Null when the\nrow created nothing, when that record or the one the link opens has since been deleted, and for a\npreflight, whose records were rolled back."
+            "description": "Where to see that record — or, for one with no page of its own, the record it belongs to. Null when the\nrow created nothing, when that record or the one the link opens has since been deleted or is one the\ncaller may not see, and for a preflight, whose records were rolled back."
           }
         },
         "additionalProperties": false,
@@ -96127,6 +96505,40 @@
         "additionalProperties": false,
         "description": "Records that a version or package started reaching an environment."
       },
+      "StartElevationRequest": {
+        "required": [
+          "areas",
+          "reason",
+          "duration"
+        ],
+        "type": "object",
+        "properties": {
+          "areas": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ElevationArea"
+            },
+            "description": "The areas to elevate; at least one, each among the user's available areas."
+          },
+          "reason": {
+            "maxLength": 512,
+            "minLength": 1,
+            "type": "string",
+            "description": "Why the access is needed. Recorded in the user's activity."
+          },
+          "duration": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ElevationDuration"
+              }
+            ],
+            "description": "How long the access lasts."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Turns on admin access for the current user."
+      },
       "StartIntakeDeskPokerSessionRequest": {
         "required": [
           "name",
@@ -108807,6 +109219,9 @@
     },
     {
       "name": "Discussions"
+    },
+    {
+      "name": "Elevation"
     },
     {
       "name": "Employees"

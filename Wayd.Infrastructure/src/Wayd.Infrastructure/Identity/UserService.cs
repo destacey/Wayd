@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Wayd.Common.Application.Identity;
+using Wayd.Common.Application.Identity.Elevation;
 using Wayd.Common.Application.Identity.OidcProviders;
 using Wayd.Infrastructure.Auth.Local;
 
@@ -20,7 +21,7 @@ internal partial class UserService(
     ICurrentUser currentUser,
     IUserIdentityStore userIdentityStore,
     IOidcProviderRegistry oidcProviderRegistry,
-    IRefreshTokenStore refreshTokenStore) : IUserService
+    IRefreshTokenStore refreshTokenStore) : IUserService, IAccessElevationService
 {
     private readonly ILogger<UserService> _logger = logger;
     private readonly SignInManager<ApplicationUser> _signInManager = signInManager;
@@ -183,9 +184,13 @@ internal partial class UserService(
         IdentityResult result = IdentityResult.Success;
         await _userIdentityStore.ExecuteInTransaction(async ct =>
         {
+            await _userIdentityStore.AcquireElevationLock(ct);
             result = await _userManager.UpdateAsync(user);
             if (result.Succeeded)
+            {
                 await _refreshTokenStore.RevokeAll(user.Id, UserRefreshTokenRevokeReasons.Deactivated, ct);
+                await _userIdentityStore.EndElevation(user, CurrentActor(), _dateTimeProvider.Now, ct);
+            }
         }, cancellationToken);
         if (!result.Succeeded)
             return Failed(user, result, "deactivate the user");

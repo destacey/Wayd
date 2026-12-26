@@ -4,7 +4,7 @@ namespace Wayd.DemandManagement.Application.IntakeRequestTagCategories.Commands;
 
 /// <summary>
 /// Takes a tag category out of use, or puts it back. Requests already tagged in it keep their tags. Allowed on
-/// a system category. The Administer permission is checked by the endpoint.
+/// a system category. The Manage permission is checked by the endpoint.
 /// </summary>
 /// <param name="Id">The category.</param>
 /// <param name="IsActive">Whether requests can be tagged along it.</param>

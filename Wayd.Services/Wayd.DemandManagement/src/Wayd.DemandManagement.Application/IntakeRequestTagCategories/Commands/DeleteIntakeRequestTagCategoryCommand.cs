@@ -4,7 +4,7 @@ namespace Wayd.DemandManagement.Application.IntakeRequestTagCategories.Commands;
 
 /// <summary>
 /// Deletes a tag category no request is tagged in, with its tags. A category in use is deactivated instead.
-/// The Administer permission is checked by the endpoint.
+/// The Manage permission is checked by the endpoint.
 /// </summary>
 /// <remarks>
 /// Each desk that chose the category has it taken off through the desk, so the desk records the change and

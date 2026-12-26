@@ -48,7 +48,7 @@ const ChangeTagActiveForm = ({
     onComplete: onFormComplete,
     onCancel: onFormCancel,
     errorMessage: `An unexpected error occurred while ${gerund} the tag.`,
-    permission: 'Permissions.IntakeRequests.Administer',
+    permission: 'Permissions.DemandManagement.Manage',
   })
 
   return (
@@ -66,7 +66,7 @@ const ChangeTagActiveForm = ({
       {!isActive && (
         <p>
           {tag.requestCount > 0
-            ? `${tag.requestCount} request(s) carry this tag and keep it. It can no longer be given to a request.`
+            ? `${tag.requestCount} request(s) you can see carry this tag. Every request that carries it keeps it. It can no longer be given to a request.`
             : 'The tag can no longer be given to a request.'}
         </p>
       )}

@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using Wayd.Common.Domain.Enums.ProjectPortfolioManagement;
+using Wayd.DemandManagement.Application.IntakeRequests;
 using Wayd.DemandManagement.Application.IntakeRequests.Queries;
 using Wayd.DemandManagement.Application.Tests.Infrastructure;
 
@@ -63,5 +64,23 @@ public sealed class GetIntakeRequestProjectDeliverablesQueryHandlerTests
 
         // Assert
         result.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Handle_ForSomeoneWhoMayImportOutcomes_ListsThem()
+    {
+        // Arrange
+        var request = _scenario.RequestInStatus(_scenario.Desk(), _scenario.Employee(), "Accepted");
+        var project = _scenario.Project();
+        var deliverable = _scenario.Deliverable(project);
+        _scenario.SignedInAs(_scenario.Employee(), IntakeRequestAuthorization.SetupPermission);
+
+        // Act
+        var result = await CreateHandler().Handle(new GetIntakeRequestProjectDeliverablesQuery(request.Id, project.Id), TestContext.Current.CancellationToken);
+        var forNoRequest = await CreateHandler().Handle(new GetIntakeRequestProjectDeliverablesQuery(Guid.NewGuid(), project.Id), TestContext.Current.CancellationToken);
+
+        // Assert
+        result!.Select(d => d.Id).Should().Equal(deliverable.Id);
+        forNoRequest.Should().BeNull();
     }
 }

@@ -4,7 +4,7 @@ namespace Wayd.DemandManagement.Application.IntakeRequestTagCategories.Commands;
 
 /// <summary>
 /// Renames a tag category or changes its description. Whether it takes several tags is fixed at creation. The
-/// Administer permission is checked by the endpoint.
+/// Manage permission is checked by the endpoint.
 /// </summary>
 /// <param name="Id">The category.</param>
 /// <param name="Name">What the company calls the category. Unique among active and inactive categories.</param>

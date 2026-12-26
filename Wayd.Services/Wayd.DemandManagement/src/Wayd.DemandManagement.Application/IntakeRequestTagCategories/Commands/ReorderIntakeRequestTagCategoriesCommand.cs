@@ -3,7 +3,7 @@ using Wayd.Common.Domain.Events;
 namespace Wayd.DemandManagement.Application.IntakeRequestTagCategories.Commands;
 
 /// <summary>
-/// Puts the tag categories in the order they are presented. The Administer permission is checked by the endpoint.
+/// Puts the tag categories in the order they are presented. The Manage permission is checked by the endpoint.
 /// </summary>
 /// <param name="OrderedCategoryIds">
 /// Every category, inactive ones included, in order. The whole list, not a subset: naming only some would

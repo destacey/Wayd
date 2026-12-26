@@ -4,7 +4,7 @@ using Wayd.DemandManagement.Domain.Models;
 namespace Wayd.DemandManagement.Application.IntakeRequestTagCategories.Commands;
 
 /// <summary>
-/// Adds a tag category to the end of the list, with no tags. The Administer permission is checked by the endpoint.
+/// Adds a tag category to the end of the list, with no tags. The Manage permission is checked by the endpoint.
 /// </summary>
 /// <param name="Name">What the company calls the category. Unique among active and inactive categories.</param>
 /// <param name="Description">What the category is for, shown when choosing tags.</param>

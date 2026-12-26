@@ -1,0 +1,24 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace Wayd.Common.Domain.Authorization;
+
+/// <summary>
+/// A part of Wayd whose hidden records an administrator sees only while they have elevated their access to it.
+/// </summary>
+public enum ElevationArea
+{
+    [Display(Name = "Roadmaps", Description = "Every private roadmap.", Order = 1)]
+    Roadmaps = 1,
+
+    [Display(Name = "Story Maps", Description = "Every private story map.", Order = 2)]
+    StoryMaps = 2,
+
+    [Display(Name = "Planning Poker", Description = "Every private poker session.", Order = 3)]
+    PlanningPoker = 3,
+
+    [Display(Name = "Demand Management", Description = "Every intake desk and the requests on it.", Order = 4)]
+    DemandManagement = 4,
+
+    [Display(Name = "Time Away", Description = "The reason for anyone's time away.", Order = 5)]
+    TimeAway = 5,
+}

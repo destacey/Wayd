@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.FeatureManagement;
 using Wayd.Common.Application.Exceptions;
 using Wayd.Common.Application.Identity.Users;
+using Wayd.Common.Domain.Authorization;
 using Wayd.Common.Domain.FeatureManagement;
 using Wayd.Infrastructure.SignalR;
 using Wayd.Planning.Application.PokerSessions;
@@ -47,15 +48,15 @@ public class RealtimeAccessRevokerTests
 
         // A session admits whoever holds the join permission, unless a test says otherwise.
         _pokerSessionAccess
-            .Setup(a => a.CanUserAccess(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .Returns((Guid _, string userId, CancellationToken ct) =>
+            .Setup(a => a.CanUserAccess(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
+            .Returns((Guid _, string userId, bool _, CancellationToken ct) =>
                 _userService.Object.HasPermissionAsync(userId, PlanningPokerHub.JoinPermission, ct));
     }
 
     private RealtimeAccessRevoker CreateSut() =>
         new(_pokerHub.Object, _storyMapHub.Object, _userService.Object, _pokerSessionAccess.Object, _storyMapAccess.Object, NullLogger<RealtimeAccessRevoker>.Instance);
 
-    private static async Task<string> JoinStoryMap(string userId, Guid storyMapId)
+    private static async Task<string> JoinStoryMap(string userId, Guid storyMapId, bool withToken = false)
     {
         var connectionId = Guid.NewGuid().ToString();
 
@@ -63,7 +64,7 @@ public class RealtimeAccessRevokerTests
         context.Setup(c => c.ConnectionId).Returns(connectionId);
         context.Setup(c => c.Items).Returns(new Dictionary<object, object?>());
         context.Setup(c => c.User).Returns(new ClaimsPrincipal(new ClaimsIdentity(
-            [new Claim(ClaimTypes.NameIdentifier, userId), new Claim(ClaimTypes.Name, "Jane")], "TestAuth")));
+            [new Claim(ClaimTypes.NameIdentifier, userId), new Claim(ClaimTypes.Name, "Jane"), .. withToken ? [new Claim(TokenScopes.ClaimType, TokenScopes.Write)] : Array.Empty<Claim>()], "TestAuth")));
 
         var callerClients = new Mock<IHubCallerClients>();
         callerClients.Setup(c => c.Caller).Returns(new Mock<ISingleClientProxy>().Object);
@@ -73,7 +74,7 @@ public class RealtimeAccessRevokerTests
         featureManager.Setup(f => f.IsEnabledAsync(FeatureFlags.Names.StoryMaps)).ReturnsAsync(true);
 
         var access = new Mock<IStoryMapAccess>();
-        access.Setup(a => a.CanUserAccess(storyMapId, userId, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        access.Setup(a => a.CanUserAccess(storyMapId, userId, It.IsAny<bool>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
 
         var hub = new StoryMapHub(featureManager.Object, access.Object, NullLogger<StoryMapHub>.Instance)
         {
@@ -104,7 +105,7 @@ public class RealtimeAccessRevokerTests
         featureManager.Setup(f => f.IsEnabledAsync(FeatureFlags.Names.PlanningPoker)).ReturnsAsync(true);
 
         var access = new Mock<IPokerSessionAccess>();
-        access.Setup(a => a.CanUserAccess(sessionId, userId, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        access.Setup(a => a.CanUserAccess(sessionId, userId, It.IsAny<bool>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
 
         var hub = new PlanningPokerHub(featureManager.Object, access.Object, NullLogger<PlanningPokerHub>.Instance)
         {
@@ -239,8 +240,8 @@ public class RealtimeAccessRevokerTests
         var openSession = Guid.NewGuid();
         var closedConnection = await JoinPokerSession(userId, closedSession);
         var openConnection = await JoinPokerSession(userId, openSession);
-        _pokerSessionAccess.Setup(a => a.CanUserAccess(closedSession, userId, It.IsAny<CancellationToken>())).ReturnsAsync(false);
-        _pokerSessionAccess.Setup(a => a.CanUserAccess(openSession, userId, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _pokerSessionAccess.Setup(a => a.CanUserAccess(closedSession, userId, It.IsAny<bool>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        _pokerSessionAccess.Setup(a => a.CanUserAccess(openSession, userId, It.IsAny<bool>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
 
         // Act
         await CreateSut().RecheckUsers([userId], TestContext.Current.CancellationToken);
@@ -261,7 +262,7 @@ public class RealtimeAccessRevokerTests
         _userService
             .Setup(s => s.GetUserIdsForEmployees(It.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { employeeId })), It.IsAny<CancellationToken>()))
             .ReturnsAsync([userId]);
-        _pokerSessionAccess.Setup(a => a.CanUserAccess(sessionId, userId, It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        _pokerSessionAccess.Setup(a => a.CanUserAccess(sessionId, userId, It.IsAny<bool>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
 
         // Act
         await CreateSut().RecheckEmployees([employeeId], TestContext.Current.CancellationToken);
@@ -292,8 +293,8 @@ public class RealtimeAccessRevokerTests
         var kept = Guid.NewGuid().ToString();
         var removedConnection = await JoinPokerSession(removed, sessionId);
         var keptConnection = await JoinPokerSession(kept, sessionId);
-        _pokerSessionAccess.Setup(a => a.CanUserAccess(sessionId, removed, It.IsAny<CancellationToken>())).ReturnsAsync(false);
-        _pokerSessionAccess.Setup(a => a.CanUserAccess(sessionId, kept, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _pokerSessionAccess.Setup(a => a.CanUserAccess(sessionId, removed, It.IsAny<bool>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        _pokerSessionAccess.Setup(a => a.CanUserAccess(sessionId, kept, It.IsAny<bool>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
 
         // Act
         await CreateSut().RecheckPokerSession(sessionId, TestContext.Current.CancellationToken);
@@ -313,8 +314,8 @@ public class RealtimeAccessRevokerTests
         var removed = Guid.NewGuid().ToString();
         var failingConnection = await JoinPokerSession(failing, sessionId);
         var removedConnection = await JoinPokerSession(removed, sessionId);
-        _pokerSessionAccess.Setup(a => a.CanUserAccess(sessionId, failing, It.IsAny<CancellationToken>())).ThrowsAsync(new TimeoutException());
-        _pokerSessionAccess.Setup(a => a.CanUserAccess(sessionId, removed, It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        _pokerSessionAccess.Setup(a => a.CanUserAccess(sessionId, failing, It.IsAny<bool>(), It.IsAny<CancellationToken>())).ThrowsAsync(new TimeoutException());
+        _pokerSessionAccess.Setup(a => a.CanUserAccess(sessionId, removed, It.IsAny<bool>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
 
         // Act
         await CreateSut().RecheckPokerSession(sessionId, TestContext.Current.CancellationToken);
@@ -334,7 +335,7 @@ public class RealtimeAccessRevokerTests
         await JoinPokerSession(userId, sessionId);
         using var cancellation = new CancellationTokenSource();
         _pokerSessionAccess
-            .Setup(a => a.CanUserAccess(sessionId, userId, It.IsAny<CancellationToken>()))
+            .Setup(a => a.CanUserAccess(sessionId, userId, It.IsAny<bool>(), It.IsAny<CancellationToken>()))
             .Returns(() =>
             {
                 cancellation.Cancel();
@@ -358,8 +359,8 @@ public class RealtimeAccessRevokerTests
         var kept = Guid.NewGuid().ToString();
         var removedConnection = await JoinStoryMap(removed, mapId);
         var keptConnection = await JoinStoryMap(kept, mapId);
-        _storyMapAccess.Setup(a => a.CanUserAccess(mapId, removed, It.IsAny<CancellationToken>())).ReturnsAsync(false);
-        _storyMapAccess.Setup(a => a.CanUserAccess(mapId, kept, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _storyMapAccess.Setup(a => a.CanUserAccess(mapId, removed, It.IsAny<bool>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        _storyMapAccess.Setup(a => a.CanUserAccess(mapId, kept, It.IsAny<bool>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
 
         // Act
         await CreateSut().RecheckStoryMap(mapId, TestContext.Current.CancellationToken);
@@ -377,7 +378,7 @@ public class RealtimeAccessRevokerTests
         var userId = Guid.NewGuid().ToString();
         var mapId = Guid.NewGuid();
         var connectionId = await JoinStoryMap(userId, mapId);
-        _storyMapAccess.Setup(a => a.CanUserAccess(mapId, userId, It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        _storyMapAccess.Setup(a => a.CanUserAccess(mapId, userId, It.IsAny<bool>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
 
         // Act
         await CreateSut().RecheckUsers([userId], TestContext.Current.CancellationToken);
@@ -394,7 +395,7 @@ public class RealtimeAccessRevokerTests
         var userId = Guid.NewGuid().ToString();
         var mapId = Guid.NewGuid();
         var connectionId = await JoinStoryMap(userId, mapId);
-        _storyMapAccess.Setup(a => a.CanUserAccess(mapId, userId, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _storyMapAccess.Setup(a => a.CanUserAccess(mapId, userId, It.IsAny<bool>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
 
         // Act
         await CreateSut().RecheckUsers([userId], TestContext.Current.CancellationToken);
@@ -420,5 +421,30 @@ public class RealtimeAccessRevokerTests
         _userService.Verify(
             s => s.HasPermissionAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
             Times.Never);
+    }
+
+    /// <summary>The map admits its viewer only through elevation, which their token does not have.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Recheck_EvictsATokensConnection_FromWhatOnlyElevationShows(bool byMap)
+    {
+        // Arrange
+        var userId = Guid.NewGuid().ToString();
+        var mapId = Guid.NewGuid();
+        var browser = await JoinStoryMap(userId, mapId);
+        await JoinStoryMap(userId, mapId, withToken: true);
+        _storyMapAccess
+            .Setup(a => a.CanUserAccess(mapId, userId, It.IsAny<bool>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Guid _, string _, bool mayBeElevated, CancellationToken _) => mayBeElevated);
+
+        // Act
+        if (byMap)
+            await CreateSut().RecheckStoryMap(mapId, TestContext.Current.CancellationToken);
+        else
+            await CreateSut().RecheckUsers([userId], TestContext.Current.CancellationToken);
+
+        // Assert
+        PresenceHub.ConnectionsOf<StoryMapHub>(userId).Should().ContainSingle().Which.ConnectionId.Should().Be(browser);
     }
 }

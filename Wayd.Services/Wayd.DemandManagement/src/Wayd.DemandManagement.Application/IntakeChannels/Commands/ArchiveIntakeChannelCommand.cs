@@ -5,7 +5,7 @@ namespace Wayd.DemandManagement.Application.IntakeChannels.Commands;
 /// <summary>
 /// Takes a channel out of use: no new request can be given it and no desk offers it, while requests already
 /// carrying it keep it. Channels are archived rather than deleted, because requests refer to them by id. The
-/// Administer permission is checked by the endpoint.
+/// Manage permission is checked by the endpoint.
 /// </summary>
 /// <param name="Id">The channel.</param>
 public sealed record ArchiveIntakeChannelCommand(Guid Id) : ICommand;

@@ -40,7 +40,7 @@ The **Planning Poker** page lists the sessions you can see, with Name, Status, F
 
 Inviting a team invites its current members and the members of its current team of teams, the same rule that decides who can [start a sprint](../work-management/sprints.mdx#starting-completing-and-reopening-a-sprint). Someone who leaves the team loses access at once, though a session page they already have open keeps receiving live updates until they reload it. An invite only lets someone in: they still need the **View Poker Sessions** permission. A private session is missing from the list for anyone it does not admit, and its link shows that the session was not found.
 
-Changing a session's visibility or invites takes effect at once: anyone it no longer admits is disconnected from its live updates. The same goes for a session an intake desk hosts when someone leaves the desk, unless the session still admits them another way: as one of its facilitators, invited to it themselves or through a team, or holding the **Administer Poker Sessions** permission.
+Changing a session's visibility or invites takes effect at once: anyone it no longer admits is disconnected from its live updates. The same goes for a session an intake desk hosts when someone leaves the desk, unless the session still admits them another way: as one of its facilitators, invited to it themselves or through a team, or holding the **Administer Poker Sessions** permission with [admin access](../settings/permissions.mdx#admin-access) on. When that access ends, so do the live updates of any session it alone opened.
 
 Facilitators, visibility and invites are set when the session is created and changed from **Edit**, on an active or a completed session.
 
@@ -144,7 +144,7 @@ stateDiagram-v2
 - Only an accepted round about a record can be published, by a facilitator, in an active or a completed session
 - Only active sessions can be completed. Completing a session deletes its empty rounds — those with no record, no label, no description and no votes, such as the round started automatically after the last estimate was accepted
 - A session always has at least one facilitator. A facilitator can remove themselves while others remain
-- Only facilitators run a session: starting, revealing, re-voting and accepting rounds, selecting the round shown to those following them, editing it, changing its facilitators, visibility and invites, completing it and deleting it. The **Administer Poker Sessions** permission lets its holder do the same in every session, private ones included
+- Only facilitators run a session: starting, revealing, re-voting and accepting rounds, selecting the round shown to those following them, editing it, changing its facilitators, visibility and invites, completing it and deleting it. The **Administer Poker Sessions** permission lets its holder do the same in every session, private ones included, while their [admin access](../settings/permissions.mdx#admin-access) is on
 - Only voting participants vote; a participant who is not voting must turn voting on first
 - Everything but creating a session needs only the **View Poker Sessions** permission; creating one needs **Create Poker Sessions** and an account linked to an employee, since the creator becomes its first facilitator. **Create Session** is not shown without both. See [Permissions](../settings/permissions.mdx#planning-poker-facilitators-and-invites)
 

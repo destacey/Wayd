@@ -43,7 +43,7 @@ const CreateTagCategoryForm = ({
       onCancel: onFormCancel,
       errorMessage:
         'An error occurred while adding the tag category. Please try again.',
-      permission: 'Permissions.IntakeRequests.Administer',
+      permission: 'Permissions.DemandManagement.Manage',
     })
 
   return (

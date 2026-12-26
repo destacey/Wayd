@@ -7,7 +7,7 @@ namespace Wayd.DemandManagement.Application.IntakeRequestTags.Commands;
 
 /// <summary>
 /// Merges a free intake request tag into another tag: every request carrying the free tag carries the other
-/// instead, and the free tag is deleted. The Administer permission is checked by the endpoint.
+/// instead, and the free tag is deleted. The Manage permission is checked by the endpoint.
 /// </summary>
 /// <remarks>
 /// The target may be another free tag, to fold near-duplicates together, or a tag in a category, which is how a

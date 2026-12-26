@@ -4,7 +4,7 @@ using Wayd.DemandManagement.Domain.Models;
 namespace Wayd.DemandManagement.Application.IntakeRequestTagCategories.Commands;
 
 /// <summary>
-/// Renames a tag or changes its description. Every request carrying it reads the new name. The Administer
+/// Renames a tag or changes its description. Every request carrying it reads the new name. The Manage
 /// permission is checked by the endpoint.
 /// </summary>
 /// <param name="CategoryId">The tag's category.</param>

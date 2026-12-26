@@ -105,9 +105,9 @@ describe('IntakeDesksPage', () => {
     mockError.mockClear()
   })
 
-  it('offers Create Desk only to the Demand Management Admin', () => {
+  it('offers Create Desk only with the setup permission', () => {
     // Arrange
-    mockClaims.add('Permissions.IntakeRequests.Administer')
+    mockClaims.add('Permissions.DemandManagement.Manage')
 
     // Act
     render(<IntakeDesksPage />)

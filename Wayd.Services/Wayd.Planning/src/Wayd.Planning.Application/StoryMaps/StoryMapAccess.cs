@@ -30,7 +30,7 @@ public interface IStoryMapAccess
     /// Whether a user, who need not be the caller, can see a map and receive its live updates: they hold the
     /// Story Maps View permission and the map admits them. False for a map that does not exist.
     /// </summary>
-    Task<bool> CanUserAccess(Guid storyMapId, string userId, CancellationToken cancellationToken);
+    Task<bool> CanUserAccess(Guid storyMapId, string userId, bool mayBeElevated, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -112,7 +112,7 @@ public sealed class StoryMapAccess(
     }
 
     /// <inheritdoc />
-    public async Task<bool> CanUserAccess(Guid storyMapId, string userId, CancellationToken cancellationToken)
+    public async Task<bool> CanUserAccess(Guid storyMapId, string userId, bool mayBeElevated, CancellationToken cancellationToken)
     {
         if (!await _userService.HasPermissionAsync(userId, ViewPermission, cancellationToken))
             return false;
@@ -128,7 +128,7 @@ public sealed class StoryMapAccess(
         if (map.Visibility == Visibility.Public)
             return true;
 
-        if (await _userService.HasPermissionAsync(userId, AdministratorPermission, cancellationToken))
+        if (mayBeElevated && await _userService.HasPermissionAsync(userId, AdministratorPermission, cancellationToken))
             return true;
 
         var employeeId = await _userService.GetEmployeeIdAsync(userId, cancellationToken);

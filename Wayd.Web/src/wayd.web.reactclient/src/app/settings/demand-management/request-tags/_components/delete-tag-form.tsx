@@ -33,7 +33,7 @@ const DeleteTagForm = ({
     onComplete: onFormComplete,
     onCancel: onFormCancel,
     errorMessage: 'An unexpected error occurred while deleting the tag.',
-    permission: 'Permissions.IntakeRequests.Administer',
+    permission: 'Permissions.DemandManagement.Manage',
   })
 
   return (

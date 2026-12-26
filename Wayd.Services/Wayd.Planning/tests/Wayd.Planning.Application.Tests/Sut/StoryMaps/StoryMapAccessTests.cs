@@ -149,7 +149,7 @@ public class StoryMapAccessTests : IDisposable
         _userService.Setup(u => u.HasPermissionAsync(UserId, StoryMapAccess.ViewPermission, It.IsAny<CancellationToken>())).ReturnsAsync(false);
 
         // Act
-        var canAccess = await _access.CanUserAccess(map.Id, UserId, TestContext.Current.CancellationToken);
+        var canAccess = await _access.CanUserAccess(map.Id, UserId, mayBeElevated: true, TestContext.Current.CancellationToken);
 
         // Assert
         canAccess.Should().BeFalse();
@@ -163,7 +163,7 @@ public class StoryMapAccessTests : IDisposable
         _dbContext.AddStoryMap(map);
 
         // Act
-        var canAccess = await _access.CanUserAccess(map.Id, UserId, TestContext.Current.CancellationToken);
+        var canAccess = await _access.CanUserAccess(map.Id, UserId, mayBeElevated: true, TestContext.Current.CancellationToken);
 
         // Assert
         canAccess.Should().BeTrue();
@@ -173,7 +173,7 @@ public class StoryMapAccessTests : IDisposable
     public async Task CanUserAccess_MissingMap_ShouldBeFalse()
     {
         // Act
-        var canAccess = await _access.CanUserAccess(Guid.NewGuid(), UserId, TestContext.Current.CancellationToken);
+        var canAccess = await _access.CanUserAccess(Guid.NewGuid(), UserId, mayBeElevated: true, TestContext.Current.CancellationToken);
 
         // Assert
         canAccess.Should().BeFalse();
@@ -186,7 +186,7 @@ public class StoryMapAccessTests : IDisposable
         var map = AddPrivateMap();
 
         // Act
-        var canAccess = await _access.CanUserAccess(map.Id, UserId, TestContext.Current.CancellationToken);
+        var canAccess = await _access.CanUserAccess(map.Id, UserId, mayBeElevated: true, TestContext.Current.CancellationToken);
 
         // Assert
         canAccess.Should().BeFalse();
@@ -200,24 +200,26 @@ public class StoryMapAccessTests : IDisposable
         MemberOfTeam(_teamId);
 
         // Act
-        var canAccess = await _access.CanUserAccess(map.Id, UserId, TestContext.Current.CancellationToken);
+        var canAccess = await _access.CanUserAccess(map.Id, UserId, mayBeElevated: true, TestContext.Current.CancellationToken);
 
         // Assert
         canAccess.Should().BeTrue();
     }
 
-    [Fact]
-    public async Task CanUserAccess_PrivateMapForAnAdministrator_ShouldBeTrue()
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public async Task CanUserAccess_PrivateMapForAnAdministrator_ShouldFollowWhetherElevationApplies(bool mayBeElevated, bool expected)
     {
         // Arrange
         var map = AddPrivateMap();
         _userService.Setup(u => u.HasPermissionAsync(UserId, StoryMapAccess.AdministratorPermission, It.IsAny<CancellationToken>())).ReturnsAsync(true);
 
         // Act
-        var canAccess = await _access.CanUserAccess(map.Id, UserId, TestContext.Current.CancellationToken);
+        var canAccess = await _access.CanUserAccess(map.Id, UserId, mayBeElevated, TestContext.Current.CancellationToken);
 
         // Assert
-        canAccess.Should().BeTrue();
+        canAccess.Should().Be(expected);
     }
 
     [Fact]
@@ -228,7 +230,7 @@ public class StoryMapAccessTests : IDisposable
         _userService.Setup(u => u.GetEmployeeIdAsync(UserId, It.IsAny<CancellationToken>())).ReturnsAsync((Guid?)null);
 
         // Act
-        var canAccess = await _access.CanUserAccess(map.Id, UserId, TestContext.Current.CancellationToken);
+        var canAccess = await _access.CanUserAccess(map.Id, UserId, mayBeElevated: true, TestContext.Current.CancellationToken);
 
         // Assert
         canAccess.Should().BeFalse();

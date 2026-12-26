@@ -4,7 +4,7 @@ namespace Wayd.DemandManagement.Application.IntakeChannels.Commands;
 
 /// <summary>
 /// Renames a channel or changes what it says belongs in it. Every request carrying the channel reads the new
-/// name. The Administer permission is checked by the endpoint.
+/// name. The Manage permission is checked by the endpoint.
 /// </summary>
 /// <param name="Id">The channel.</param>
 /// <param name="Name">What the company calls the channel. Unique among active and archived channels.</param>

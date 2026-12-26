@@ -67,9 +67,20 @@ internal class CurrentPrincipal(ICurrentUser currentUser, IUserService userServi
 
     public bool IsReadOnly => TokenScopeAccess.IsReadOnly(_httpContextAccessor.HttpContext?.User);
 
-    /// <summary>The user's own permissions, read once per scope.</summary>
-    private async Task<HashSet<string>> Held(CancellationToken cancellationToken) =>
-        _heldCache ??= [.. await _userService.GetPermissionsAsync(_currentUser.GetUserId(), cancellationToken)];
+    /// <summary>
+    /// The user's own permissions, read once per scope. A token never has those that elevation turns on, even for
+    /// what it may see.
+    /// </summary>
+    private async Task<HashSet<string>> Held(CancellationToken cancellationToken)
+    {
+        if (_heldCache is not null)
+            return _heldCache;
+
+        var permissions = await _userService.GetPermissionsAsync(_currentUser.GetUserId(), cancellationToken);
+        var mayBeElevated = TokenScopeAccess.MayBeElevated(_httpContextAccessor.HttpContext?.User);
+
+        return _heldCache = [.. permissions.Where(p => mayBeElevated || ApplicationPermissions.ElevationAreaOf(p) is null)];
+    }
 
     public async Task<bool> HasAnyPermission(IReadOnlyCollection<string> permissions, CancellationToken cancellationToken = default)
     {

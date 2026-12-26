@@ -38,4 +38,34 @@ public sealed class ApplicationPermissionsTests
             "Permissions.OidcProviders.Delete");
         ApplicationPermissions.Admin.Select(p => p.Name).Should().Contain(privileged);
     }
+
+    [Fact]
+    public void ElevationAreaOf_IsSetOnExactlyThePermissionsThatShowHiddenRecords()
+    {
+        // Act
+        var elevated = ApplicationPermissions.All
+            .Where(p => ApplicationPermissions.ElevationAreaOf(p.Name) is not null)
+            .ToDictionary(p => p.Name, p => ApplicationPermissions.ElevationAreaOf(p.Name)!.Value);
+
+        // Assert
+        elevated.Should().BeEquivalentTo(new Dictionary<string, ElevationArea>
+        {
+            ["Permissions.Roadmaps.Administer"] = ElevationArea.Roadmaps,
+            ["Permissions.StoryMaps.Administer"] = ElevationArea.StoryMaps,
+            ["Permissions.PokerSessions.Administer"] = ElevationArea.PlanningPoker,
+            ["Permissions.IntakeRequests.Administer"] = ElevationArea.DemandManagement,
+            ["Permissions.EmployeeTimeAway.Administer"] = ElevationArea.TimeAway,
+        });
+    }
+
+    [Fact]
+    public void PermissionFor_NamesTheOnePermissionOfEveryArea()
+    {
+        // Act
+        var areas = Enum.GetValues<ElevationArea>()
+            .Select(a => ApplicationPermissions.ElevationAreaOf(ApplicationPermissions.PermissionFor(a)));
+
+        // Assert
+        areas.Should().Equal(Enum.GetValues<ElevationArea>().Cast<ElevationArea?>());
+    }
 }

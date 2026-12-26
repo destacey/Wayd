@@ -109,16 +109,16 @@ internal sealed class RealtimeAccessRevoker(
     private async Task RecheckRecord<THub>(
         IHubContext<THub> hubContext,
         string recordName,
-        Func<Guid, string, CancellationToken, Task<bool>> canUserAccess,
+        Func<Guid, string, bool, CancellationToken, Task<bool>> canUserAccess,
         Guid recordId,
         CancellationToken cancellationToken)
         where THub : PresenceHub
     {
         var groupKey = recordId.ToString();
 
-        foreach (var (userId, connectionIds) in PresenceHub.PresentIn<THub>(groupKey))
+        foreach (var (userId, mayBeElevated, connectionIds) in PresenceHub.PresentIn<THub>(groupKey))
         {
-            if (await CanAccess(canUserAccess, recordId, userId, cancellationToken))
+            if (await CanAccess(canUserAccess, recordId, userId, mayBeElevated, cancellationToken))
                 continue;
 
             _logger.LogInformation("Evicting user {UserId} from {RecordName} {RecordId}: it no longer admits them.", userId, recordName, recordId);
@@ -129,24 +129,24 @@ internal sealed class RealtimeAccessRevoker(
 
     /// <summary>
     /// A record admits by its visibility and invites as well as by permission, so each record the user is connected
-    /// to is asked in full. Presence first: most users have nothing open, and that costs no lookup.
+    /// to is asked in full, separately for sign-ins and tokens. Presence first: most users have nothing open, and that costs no lookup.
     /// </summary>
     private async Task RecheckRecordsOf<THub>(
         IHubContext<THub> hubContext,
         string recordName,
-        Func<Guid, string, CancellationToken, Task<bool>> canUserAccess,
+        Func<Guid, string, bool, CancellationToken, Task<bool>> canUserAccess,
         string userId,
         CancellationToken cancellationToken)
         where THub : PresenceHub
     {
-        foreach (var record in PresenceHub.ConnectionsOf<THub>(userId).GroupBy(c => c.GroupKey))
+        foreach (var record in PresenceHub.ConnectionsOf<THub>(userId).GroupBy(c => (c.GroupKey, c.MayBeElevated)))
         {
-            if (Guid.TryParse(record.Key, out var recordId)
-                && await CanAccess(canUserAccess, recordId, userId, cancellationToken))
+            if (Guid.TryParse(record.Key.GroupKey, out var recordId)
+                && await CanAccess(canUserAccess, recordId, userId, record.Key.MayBeElevated, cancellationToken))
                 continue;
 
-            _logger.LogInformation("Evicting user {UserId} from {RecordName} {RecordId}: they can no longer see it.", userId, recordName, record.Key);
-            foreach (var (connectionId, groupKey) in record)
+            _logger.LogInformation("Evicting user {UserId} from {RecordName} {RecordId}: they can no longer see it.", userId, recordName, record.Key.GroupKey);
+            foreach (var (connectionId, groupKey, _) in record)
                 await PresenceHub.Evict(hubContext, connectionId, groupKey);
         }
     }
@@ -157,14 +157,15 @@ internal sealed class RealtimeAccessRevoker(
     /// <see cref="PresenceHub.OnAuthenticationRefreshedAsync"/>). Only cancellation stops the remaining checks.
     /// </summary>
     private async Task<bool> CanAccess(
-        Func<Guid, string, CancellationToken, Task<bool>> canUserAccess,
+        Func<Guid, string, bool, CancellationToken, Task<bool>> canUserAccess,
         Guid recordId,
         string userId,
+        bool mayBeElevated,
         CancellationToken cancellationToken)
     {
         try
         {
-            return await canUserAccess(recordId, userId, cancellationToken);
+            return await canUserAccess(recordId, userId, mayBeElevated, cancellationToken);
         }
         catch (NotFoundException)
         {
@@ -181,7 +182,7 @@ internal sealed class RealtimeAccessRevoker(
     private static async Task EvictAll<THub>(IHubContext<THub> hubContext, string userId)
         where THub : PresenceHub
     {
-        foreach (var (connectionId, groupKey) in PresenceHub.ConnectionsOf<THub>(userId))
+        foreach (var (connectionId, groupKey, _) in PresenceHub.ConnectionsOf<THub>(userId))
             await PresenceHub.Evict(hubContext, connectionId, groupKey);
     }
 }

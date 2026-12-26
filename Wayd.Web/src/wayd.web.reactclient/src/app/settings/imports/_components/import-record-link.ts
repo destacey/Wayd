@@ -67,12 +67,12 @@ export const importRecordLabel = (link: ImportRecordLink): string =>
 
 /**
  * What a row's Wayd Record column says, as text — the cell, the column filter and the CSV export all read
- * it, so a deleted record exports the way it shows. A row that reports a created id the server could not
- * link is one whose record has since been deleted.
+ * it, so a deleted record exports the way it shows. A row that reports a created id the server did
+ * not link is one whose record has since been deleted, or is private to others.
  */
 export const importRecordText = (
   row: Pick<ImportProcessRowDto, 'createdRecord' | 'createdEntityId'>,
 ): string => {
   if (row.createdRecord) return importRecordLabel(row.createdRecord)
-  return row.createdEntityId ? 'No longer exists' : ''
+  return row.createdEntityId ? 'Not available' : ''
 }

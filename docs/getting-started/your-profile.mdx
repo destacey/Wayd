@@ -81,7 +81,7 @@ Signing out revokes a device's ability to stay signed in. That device can keep w
 3. Click **Create New Token**
 4. Enter a **Token Name** (to help you remember what it's used for)
 5. Choose its **Access**:
-   - **Full access** — anything your account can do. The default.
+   - **Full access** — anything your account can do, except what needs [admin access](../user-guide/settings/permissions.mdx#admin-access). The default.
    - **Read-only access** — view, search and export what your account can see, but change nothing. Use it for reports, dashboards, and an assistant that only needs to read.
 6. Set an **Expiration Date** — required, one year from now by default, and at most two years from now
 7. Click **Create**
@@ -108,7 +108,7 @@ See the [API Reference](../reference/api.mdx#personal-access-tokens-pats) for fu
 - **Delete** a token, in any status, to remove it from the list permanently; deleting an active token also invalidates it
 - If your tokens can't be loaded, the tab says so and offers **Retry** rather than an empty list
 
-A full-access PAT inherits your permissions — it can do anything you can do in the API. A read-only PAT keeps only the ones that read, and is refused anything that changes data. Neither has a permission you lack. A token's access is set when you create it; to change it, create a new token. Treat them like passwords and don't share them.
+A full-access PAT inherits your permissions — it can do anything you can do in the API, except what needs [admin access](../user-guide/settings/permissions.mdx#admin-access), which a token never has. A read-only PAT keeps only the ones that read, and is refused anything that changes data. Neither has a permission you lack. A token's access is set when you create it; to change it, create a new token. Treat them like passwords and don't share them.
 
 Creating, renaming, changing the expiration of, revoking and deleting a token are recorded in your account's activity, which administrators can see. The record names the token, never its value.
 

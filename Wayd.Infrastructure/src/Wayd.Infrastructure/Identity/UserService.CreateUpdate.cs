@@ -1456,9 +1456,13 @@ internal partial class UserService
             {
                 await _userIdentityStore.ExecuteInTransaction(async ct =>
                 {
+                    await _userIdentityStore.AcquireElevationLock(ct);
                     result = await _userManager.UpdateAsync(user);
                     if (result.Succeeded)
+                    {
                         await _refreshTokenStore.RevokeAll(user.Id, UserRefreshTokenRevokeReasons.Deactivated, ct);
+                        await _userIdentityStore.EndElevation(user, actor, now, ct);
+                    }
                 }, cancellationToken);
             }
             else

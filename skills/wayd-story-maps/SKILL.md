@@ -25,7 +25,7 @@ A story map is a single document with a fixed hierarchy:
 
 Each map also says who can see and change it:
 
-- **Owners** (employee UUIDs, at least one) manage the map: its name and description, archiving, deletion, owners, editors, visibility and who can edit. `canManage` on the map says whether the user is one (or holds the Story Maps Administer permission, which counts as owning every map).
+- **Owners** (employee UUIDs, at least one) manage the map: its name and description, archiving, deletion, owners, editors, visibility and who can edit. `canManage` on the map says whether the user is one. The Story Maps Administer permission counts as owning every map, but only in Wayd's web app with admin access turned on, never through these tools.
 - **Editors** (`editors`, employees, and `editorTeams`, teams) change its content. A team brings in its current members and those of its team of teams.
 - **Visibility** — `Public` (anyone with the Story Maps View permission can see it) or `Private` (only owners and editors).
 - **Edit access** — on a Public map, `AnyoneWhoCanView` (everyone who can see it can change its content) or `OwnersAndEditors`. A Private map is changed only by its owners and editors.

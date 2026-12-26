@@ -7,7 +7,7 @@ import {
 import type { ColumnDef } from '@/src/components/common/wayd-grid-core'
 import { IntakeRequestTagListItemDto } from '@/src/services/api/wayd.schemas'
 import { useSearchIntakeRequestTagsQuery } from '@/src/store/features/demand-management/demand-management-api'
-import { Alert } from 'antd'
+import { Alert, Typography } from 'antd'
 
 import type { ItemType } from 'antd/es/menu/interface'
 import { useState } from 'react'
@@ -20,8 +20,8 @@ type DialogId = 'edit' | 'merge' | 'delete'
 
 /**
  * The free tags agents have added — tags in no category — with how many requests
- * carry each. A free tag nothing carries is deleted on its own, so every one
- * listed is in use somewhere.
+ * carry each. The API lists and counts by the requests the reader can see, so a
+ * tag only a private desk uses is missing here and still holds its name.
  */
 const FreeTagsList = () => {
   const {
@@ -91,6 +91,10 @@ const FreeTagsList = () => {
           title="Could not load the free tags. Use refresh to try again."
         />
       )}
+      <Typography.Paragraph type="secondary">
+        Lists the tags on requests you can see, and counts only those requests.
+        Editing, merging or deleting a tag changes it on every desk.
+      </Typography.Paragraph>
       <WaydGrid
         columns={columns}
         data={tags ?? []}

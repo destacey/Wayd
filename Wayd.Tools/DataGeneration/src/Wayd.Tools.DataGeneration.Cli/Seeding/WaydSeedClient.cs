@@ -389,7 +389,7 @@ public sealed class WaydSeedClient : IDisposable
     /// that points at it. The copies follow PPM's events in the background, so a seed can reach the outcome import
     /// before they land.
     /// </summary>
-    /// <param name="expected">For each project, a request on a desk the seed administers and the deliverables it must hold.</param>
+    /// <param name="expected">For each project, a request pointing at it and the deliverables it must hold.</param>
     /// <param name="stallTimeout">How long to wait with no copy landing before giving up.</param>
     public async Task WaitForDemandProjectCopies(
         IReadOnlyCollection<(Guid RequestId, Guid ProjectId, IReadOnlyCollection<Guid> DeliverableIds)> expected,
@@ -575,6 +575,7 @@ public sealed class WaydSeedClient : IDisposable
     {
         var byName = (await GetIntakeDesks(cancellationToken))
             .ToDictionary(d => d.Name!, d => d.Id!.Value, StringComparer.OrdinalIgnoreCase);
+        var scales = await _api.Api.DemandManagement.IntakeDesks.EstimationScaleChoices.GetAsync(cancellationToken: cancellationToken) ?? [];
         HashSet<string> seen = new(StringComparer.OrdinalIgnoreCase);
 
         foreach (var desk in desks)
@@ -586,20 +587,8 @@ public sealed class WaydSeedClient : IDisposable
             if (byName.ContainsKey(desk.Name))
                 continue;
 
-            var created = await _api.Api.DemandManagement.IntakeDesks.PostAsync(new CreateIntakeDeskRequest
-            {
-                Name = desk.Name,
-                Description = desk.Description,
-                Visibility = Enum.Parse<IntakeDeskVisibility>(desk.Visibility),
-                IsRequesterSelectable = true,
-                IsOpen = true,
-                RequesterMayAddParticipants = true,
-                Members = [.. desk.Members.Select(m => new IntakeDeskMemberRequest
-                {
-                    EmployeeId = employeeIdsByNumber[m.EmployeeNumber],
-                    Role = Enum.Parse<IntakeDeskRole>(m.Role),
-                })],
-            }, cancellationToken: cancellationToken);
+            var created = await _api.Api.DemandManagement.IntakeDesks.PostAsync(
+                ToCreateDeskRequest(desk, employeeIdsByNumber, scales), cancellationToken: cancellationToken);
 
             byName[desk.Name] = Created(created?.Id, $"intake desk '{desk.Name}'");
         }
@@ -608,15 +597,31 @@ public sealed class WaydSeedClient : IDisposable
     }
 
     /// <summary>
-    /// Gives each desk the scale it was generated with when it estimates on none, and answers with the
-    /// estimate values each desk's requests can be given, smallest first, keyed by desk name.
+    /// The desk as it is created. Its scale is part of that call because choosing one later takes a Desk Admin, whom a
+    /// token cannot act for.
     /// </summary>
-    /// <remarks>
-    /// Which desks get values is decided by <see cref="PlanIntakeDeskEstimationScales"/>. A desk the API refuses
-    /// to give a scale — one with a reopened request still carrying an estimate from before — is left without
-    /// values rather than stop the seed, so its requests go unestimated.
-    /// </remarks>
-    public async Task<IReadOnlyDictionary<string, IReadOnlyList<string>>> EnsureIntakeDeskEstimationScales(
+    public static CreateIntakeDeskRequest ToCreateDeskRequest(
+        IntakeDeskModel desk, IReadOnlyDictionary<string, Guid> employeeIdsByNumber, IEnumerable<IntakeEstimationScaleChoiceDto> scales) => new()
+    {
+        Name = desk.Name,
+        Description = desk.Description,
+        Visibility = Enum.Parse<IntakeDeskVisibility>(desk.Visibility),
+        IsRequesterSelectable = true,
+        IsOpen = true,
+        RequesterMayAddParticipants = true,
+        Members = [.. desk.Members.Select(m => new IntakeDeskMemberRequest
+        {
+            EmployeeId = employeeIdsByNumber[m.EmployeeNumber],
+            Role = Enum.Parse<IntakeDeskRole>(m.Role),
+        })],
+        EstimationScaleId = OfferedScale(desk, scales)?.Id,
+    };
+
+    /// <summary>
+    /// The estimate values each desk's requests can be given, smallest first, keyed by desk name, as
+    /// <see cref="PlanIntakeDeskEstimates"/> decides.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<string, IReadOnlyList<string>>> GetIntakeDeskEstimateValues(
         IEnumerable<IntakeDeskModel> desks,
         IReadOnlyDictionary<string, Guid> deskIdsByName,
         CancellationToken cancellationToken)
@@ -624,67 +629,44 @@ public sealed class WaydSeedClient : IDisposable
         var choices = await _api.Api.DemandManagement.IntakeDesks.EstimationScaleChoices.GetAsync(cancellationToken: cancellationToken) ?? [];
         var pinnedByDeskId = (await GetIntakeDesks(cancellationToken))
             .ToDictionary(d => d.Id!.Value, d => d.EstimationScale);
-        Dictionary<string, IReadOnlyList<string>> valuesByDesk = new(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var plan in PlanIntakeDeskEstimationScales(desks, deskIdsByName, choices, pinnedByDeskId))
-        {
-            if (plan.PinScaleId is { } scaleId)
-            {
-                try
-                {
-                    await _api.Api.DemandManagement.IntakeDesks[plan.DeskId].EstimationScale.PutAsync(
-                        new ChangeIntakeDeskEstimationScaleRequest { EstimationScaleId = scaleId, OpenEstimates = ScaleChangeEstimateHandling.Keep },
-                        cancellationToken: cancellationToken);
-                }
-                catch (ApiException e) when (e.ResponseStatusCode is 400 or 409)
-                {
-                    continue;
-                }
-            }
-
-            valuesByDesk[plan.DeskName] = plan.Values;
-        }
-
-        return valuesByDesk;
+        return PlanIntakeDeskEstimates(desks, deskIdsByName, choices, pinnedByDeskId);
     }
 
-    /// <summary>
-    /// The desks whose requests the seed can estimate, with the values of each one's scale and whether the desk
-    /// has to be given the scale first.
-    /// </summary>
+    /// <summary>The desks whose requests the seed can estimate, with the values of each one's scale.</summary>
     /// <remarks>
-    /// A desk already on a scale keeps it: someone chose it, and a desk with estimated open requests could not
-    /// move anyway. It is planned only when it is on the generated scale's current version, which is the one the
-    /// choices list; any other desk, like one whose scale the environment no longer offers by name, is left out,
-    /// so its requests go unestimated rather than be refused by the import.
+    /// A desk is given its scale when the seed creates it. One that was already there keeps what it has: only its Desk
+    /// Admins choose, and a token cannot act for them. So a desk counts only when it is on the generated scale's
+    /// current version, which is the one the choices list; any other goes unestimated rather than be refused by the
+    /// import.
     /// </remarks>
-    public static IReadOnlyList<IntakeDeskEstimationPlan> PlanIntakeDeskEstimationScales(
+    public static IReadOnlyDictionary<string, IReadOnlyList<string>> PlanIntakeDeskEstimates(
         IEnumerable<IntakeDeskModel> desks,
         IReadOnlyDictionary<string, Guid> deskIdsByName,
         IEnumerable<IntakeEstimationScaleChoiceDto> choices,
         IReadOnlyDictionary<Guid, EstimationScaleVersionNavigationDto?> pinnedByDeskId)
     {
         var offered = choices.ToList();
-        List<IntakeDeskEstimationPlan> plans = [];
+        Dictionary<string, IReadOnlyList<string>> valuesByDesk = new(StringComparer.OrdinalIgnoreCase);
 
         foreach (var desk in desks)
         {
-            if (desk.EstimationScaleName is null || !deskIdsByName.TryGetValue(desk.Name, out var deskId))
-                continue;
-
-            var scale = offered.FirstOrDefault(c => c.Id is not null && string.Equals(c.Name, desk.EstimationScaleName, StringComparison.OrdinalIgnoreCase));
-            if (scale is null)
+            if (OfferedScale(desk, offered) is not { } scale || !deskIdsByName.TryGetValue(desk.Name, out var deskId))
                 continue;
 
             var pinned = pinnedByDeskId.GetValueOrDefault(deskId);
-            if (pinned is not null && (pinned.Id != scale.Id || pinned.IsCurrentVersion != true))
-                continue;
-
-            plans.Add(new IntakeDeskEstimationPlan(desk.Name, deskId, pinned is null ? scale.Id : null, [.. scale.EstimateValues ?? []]));
+            if (pinned is not null && pinned.Id == scale.Id && pinned.IsCurrentVersion == true)
+                valuesByDesk[desk.Name] = [.. scale.EstimateValues ?? []];
         }
 
-        return plans;
+        return valuesByDesk;
     }
+
+    /// <summary>The scale the desk was generated with, or null when it has none or the environment does not offer it.</summary>
+    private static IntakeEstimationScaleChoiceDto? OfferedScale(IntakeDeskModel desk, IEnumerable<IntakeEstimationScaleChoiceDto> choices) =>
+        desk.EstimationScaleName is null
+            ? null
+            : choices.FirstOrDefault(c => c.Id is not null && string.Equals(c.Name, desk.EstimationScaleName, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// Switches a module on, answering whether it had to be.

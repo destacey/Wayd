@@ -105,7 +105,8 @@ const CreatePersonalAccessTokenForm = ({
             options={[
               {
                 value: TokenScope.Write,
-                label: 'Full access: anything your account can do',
+                label:
+                  'Full access: anything your account can do, except what needs admin access turned on',
               },
               {
                 value: TokenScope.Read,

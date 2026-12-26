@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using Wayd.Common.Domain.Authorization;
 using Wayd.Common.Domain.Enums.DemandManagement;
 using Wayd.Common.Domain.Events;
 using Wayd.Common.Domain.Events.DemandManagement;
@@ -168,5 +169,20 @@ public class RealtimeAccessEventHandlerTests
 
         // Assert
         await act.Should().NotThrowAsync();
+    }
+
+    [Fact]
+    public async Task Handle_ElevationEnded_RechecksTheUser()
+    {
+        // Arrange
+        var @event = new ApplicationUserElevationEndedEvent("user-1", [ElevationArea.StoryMaps], EventActor.System, Now);
+
+        // Act
+        await CreateSut().Handle(@event, TestContext.Current.CancellationToken);
+
+        // Assert
+        _revoker.Verify(
+            r => r.RecheckUsers(It.Is<IReadOnlyCollection<string>>(ids => ids.SequenceEqual(new[] { "user-1" })), It.IsAny<CancellationToken>()),
+            Times.Once);
     }
 }

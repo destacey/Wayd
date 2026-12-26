@@ -5,7 +5,7 @@ using Wayd.DemandManagement.Application.IntakeRequestTagCategories;
 namespace Wayd.DemandManagement.Application.IntakeRequestTags.Commands;
 
 /// <summary>
-/// Renames a free intake request tag or changes its description. The Administer permission is checked by the
+/// Renames a free intake request tag or changes its description. The Manage permission is checked by the
 /// endpoint. Every request carrying it reads the new name at once; to fold it into a tag that already has the
 /// name, merge it instead.
 /// </summary>

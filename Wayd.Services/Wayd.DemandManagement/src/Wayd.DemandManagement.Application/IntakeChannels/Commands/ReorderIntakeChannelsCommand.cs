@@ -3,7 +3,7 @@ using Wayd.Common.Domain.Events;
 namespace Wayd.DemandManagement.Application.IntakeChannels.Commands;
 
 /// <summary>
-/// Puts the channels in the order requesters see them. The Administer permission is checked by the endpoint.
+/// Puts the channels in the order requesters see them. The Manage permission is checked by the endpoint.
 /// </summary>
 /// <param name="OrderedChannelIds">
 /// Every channel, archived ones included, in the order they should be presented. The whole list, not a

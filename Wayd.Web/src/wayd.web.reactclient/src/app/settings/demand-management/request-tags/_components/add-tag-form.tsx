@@ -46,7 +46,7 @@ const AddTagForm = ({
       onComplete: onFormComplete,
       onCancel: onFormCancel,
       errorMessage: 'An error occurred while adding the tag. Please try again.',
-      permission: 'Permissions.IntakeRequests.Administer',
+      permission: 'Permissions.DemandManagement.Manage',
     })
 
   return (

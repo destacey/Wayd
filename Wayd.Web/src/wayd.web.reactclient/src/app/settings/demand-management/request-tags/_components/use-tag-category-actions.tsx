@@ -48,7 +48,7 @@ export const useTagCategoryActions = ({
     target: TagCategoryActionTarget
   } | null>(null)
   const { hasPermissionClaim } = useAuth()
-  const canManage = hasPermissionClaim('Permissions.IntakeRequests.Administer')
+  const canManage = hasPermissionClaim('Permissions.DemandManagement.Manage')
 
   const open = (dialog: DialogId, target: TagCategoryActionTarget) =>
     setActive({ dialog, target })

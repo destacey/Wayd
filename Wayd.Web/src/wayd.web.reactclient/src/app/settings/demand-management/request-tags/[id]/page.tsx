@@ -39,7 +39,7 @@ const TagCategoryDetailsPage = (props: { params: Promise<{ id: string }> }) => {
   // A platform-defined category is read-only whatever the viewer holds: the domain
   // refuses to add, change or remove its tags.
   const canManageTags =
-    hasPermissionClaim('Permissions.IntakeRequests.Administer') &&
+    hasPermissionClaim('Permissions.DemandManagement.Manage') &&
     category?.isSystem === false
 
   useDocumentTitle(
@@ -127,7 +127,7 @@ const TagCategoryDetailsPageWithAuthorization = requireFeatureFlag(
   authorizePage(
     TagCategoryDetailsPage,
     'Permission',
-    'Permissions.IntakeRequests.Administer',
+    'Permissions.DemandManagement.Manage',
   ),
   'demand-management',
 )

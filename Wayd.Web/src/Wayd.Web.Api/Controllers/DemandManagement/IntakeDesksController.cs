@@ -52,7 +52,7 @@ public class IntakeDesksController(IDispatcher dispatcher) : ControllerBase
 
     [HttpPost]
     [McpTool("IntakeDesks_Create", "Create intake desk", Destructive = false)]
-    [MustHavePermission(ApplicationAction.Administer, ApplicationResource.IntakeRequests)]
+    [MustHavePermission(ApplicationAction.Manage, ApplicationResource.DemandManagement)]
     [EndpointSummary("Create an intake desk with its initial members.")]
     [ApiConventionMethod(typeof(WaydApiConventions), nameof(WaydApiConventions.CreateReturn201IdAndKey))]
     public async Task<ActionResult<ObjectIdAndKey>> Create([FromBody] CreateIntakeDeskRequest request, CancellationToken cancellationToken)

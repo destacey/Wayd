@@ -58,7 +58,7 @@ describe('DeleteFreeTagForm', () => {
     mockDelete.mockReturnValue({ unwrap: () => Promise.resolve() })
   })
 
-  it('says how many requests lose the tag, then deletes it', async () => {
+  it('says the tag goes from every desk, counting only visible requests, then deletes it', async () => {
     // Arrange
     const onComplete = vi.fn()
     await renderForm(onComplete)
@@ -68,7 +68,7 @@ describe('DeleteFreeTagForm', () => {
 
     // Assert
     expect(
-      screen.getByText(/It will be removed from 3 request\(s\)/),
+      screen.getByText(/on every desk: 3 that you can see, and any on private/),
     ).toBeInTheDocument()
     expect(mockDelete).toHaveBeenCalledWith('t-free')
     expect(onComplete).toHaveBeenCalled()

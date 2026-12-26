@@ -12,14 +12,24 @@ namespace Wayd.Infrastructure.Auth;
 /// </remarks>
 public static class TokenScopeAccess
 {
-    /// <summary>Whether <paramref name="principal"/>'s token scope allows <paramref name="permission"/>.</summary>
+    /// <summary>
+    /// Whether <paramref name="principal"/>'s token allows <paramref name="permission"/>: its scope does, and the
+    /// permission is not one that elevation turns on, which no token gets.
+    /// </summary>
     public static bool Permits(ClaimsPrincipal? principal, string permission) =>
         Limit(principal) switch
         {
             { Limited: false } => true,
+            _ when ApplicationPermissions.ElevationAreaOf(permission) is not null => false,
             { Scope: { } scope } => scope.Permits(permission),
             _ => false,
         };
+
+    /// <summary>
+    /// Whether the user's elevation applies to <paramref name="principal"/>. It does to a sign-in to the web app, and
+    /// never to a personal access token or a connected application, whatever their scope.
+    /// </summary>
+    public static bool MayBeElevated(ClaimsPrincipal? principal) => !Limit(principal).Limited;
 
     /// <summary>
     /// Whether <paramref name="principal"/>'s token is limited to less than <see cref="TokenScope.Write"/>, so it may

@@ -21,6 +21,8 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 #else
         public string Description { get; set; }
 #endif
+        /// <summary>The active estimation scale the desk&apos;s requests are estimated on. Omit it for a desk that does not estimate.</summary>
+        public Guid? EstimationScaleId { get; set; }
         /// <summary>Whether the desk accepts new requests.</summary>
         public bool? IsOpen { get; set; }
         /// <summary>Whether a requester can pick the desk. One they cannot is a destination agents route to.</summary>
@@ -64,6 +66,7 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Models
             return new Dictionary<string, Action<IParseNode>>
             {
                 { "description", n => { Description = n.GetStringValue(); } },
+                { "estimationScaleId", n => { EstimationScaleId = n.GetGuidValue(); } },
                 { "isOpen", n => { IsOpen = n.GetBoolValue(); } },
                 { "isRequesterSelectable", n => { IsRequesterSelectable = n.GetBoolValue(); } },
                 { "members", n => { Members = n.GetCollectionOfObjectValues<global::Wayd.Tools.DataGeneration.Cli.Client.Models.IntakeDeskMemberRequest>(global::Wayd.Tools.DataGeneration.Cli.Client.Models.IntakeDeskMemberRequest.CreateFromDiscriminatorValue)?.AsList(); } },
@@ -80,6 +83,7 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Models
         {
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
             writer.WriteStringValue("description", Description);
+            writer.WriteGuidValue("estimationScaleId", EstimationScaleId);
             writer.WriteBoolValue("isOpen", IsOpen);
             writer.WriteBoolValue("isRequesterSelectable", IsRequesterSelectable);
             writer.WriteCollectionOfObjectValues<global::Wayd.Tools.DataGeneration.Cli.Client.Models.IntakeDeskMemberRequest>("members", Members);

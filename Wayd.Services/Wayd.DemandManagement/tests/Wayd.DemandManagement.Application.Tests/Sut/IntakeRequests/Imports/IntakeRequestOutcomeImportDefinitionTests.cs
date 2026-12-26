@@ -35,7 +35,7 @@ public sealed class IntakeRequestOutcomeImportDefinitionTests
     public IntakeRequestOutcomeImportDefinitionTests()
     {
         _definition = new IntakeRequestOutcomeImportDefinition(
-            _scenario.DbContext, _dispatcher.Object, _scenario.User.Object, _scenario.Clock, Mock.Of<IFeatureFlags>(),
+            _scenario.DbContext, _dispatcher.Object, _scenario.User.Object, _scenario.Principal.Object, _scenario.Clock, Mock.Of<IFeatureFlags>(),
             new ImportPayloadSerializer());
 
         _agent = _scenario.Employee();
@@ -56,13 +56,13 @@ public sealed class IntakeRequestOutcomeImportDefinitionTests
             isFinalChunk: true, TestContext.Current.CancellationToken);
 
     [Fact]
-    public void Definition_IsGatedOnAdministeringDemandManagement()
+    public void Definition_IsGatedOnSettingDemandManagementUp()
     {
         // Arrange & Act
         var permission = (_definition.PermissionAction, _definition.PermissionResource);
 
         // Assert
-        permission.Should().Be(("Administer", "IntakeRequests"));
+        permission.Should().Be(("Manage", "DemandManagement"));
         _definition.Passes.Select(p => p.Name).Should().Equal("RecordIntakeRequestOutcomes");
     }
 
@@ -274,5 +274,24 @@ public sealed class IntakeRequestOutcomeImportDefinitionTests
 
         // Assert
         result.IsValid.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DescribeCreatedRecords_NamesAPrivateDesksRequests_OnlyToThoseWhoMaySeeThem(bool administers)
+    {
+        // Arrange
+        var requester = _scenario.Employee();
+        var visible = _scenario.Request(_scenario.Desk(), requester);
+        var hidden = _scenario.Request(_scenario.Desk(IntakeDeskVisibility.Private), requester);
+        _scenario.Principal.Setup(p => p.HoldsPermission("Permissions.IntakeRequests.View", It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _scenario.Principal.Setup(p => p.HoldsPermission("Permissions.IntakeRequests.Administer", It.IsAny<CancellationToken>())).ReturnsAsync(administers);
+
+        // Act
+        var links = await _definition.DescribeCreatedRecords([visible.Id, hidden.Id], TestContext.Current.CancellationToken);
+
+        // Assert
+        links.Keys.Should().BeEquivalentTo(administers ? [visible.Id, hidden.Id] : new[] { visible.Id });
     }
 }

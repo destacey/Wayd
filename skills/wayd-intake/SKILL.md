@@ -7,7 +7,7 @@ description: Read before calling the Wayd MCP tools named IntakeRequests_*, Inta
 
 The intake tools are in the `intake` toolset. They and this skill are offered only while the organization has Demand Management turned on (Settings → System → Modules). If a call that worked before is refused as an unknown tool or answers 404 for a request you just read, the module may have been turned off: say so rather than retrying.
 
-An **intake request** is one ask for delivery capacity that is not yet a project or a work item. It is reviewed on one **desk** — a review responsibility, not a team — whose **members** are **Agents**, who act on its requests, and **Desk Admins**, who also run the desk. Being named on a desk is all it takes; working one desk gives nothing on another. The **Demand Management Admin** acts as a Desk Admin on every desk. Every request moves through its desk's review **workflow** of statuses.
+An **intake request** is one ask for delivery capacity that is not yet a project or a work item. It is reviewed on one **desk** — a review responsibility, not a team — whose **members** are **Agents**, who act on its requests, and **Desk Admins**, who also run the desk. Being named on a desk is all it takes; working one desk gives nothing on another. The **Demand Management Admin** acts as a Desk Admin on every desk, but only in Wayd's web app with admin access turned on, never through these tools: here an administrator can do only what their own desk roles allow. Every request moves through its desk's review **workflow** of statuses.
 
 ## Reference
 

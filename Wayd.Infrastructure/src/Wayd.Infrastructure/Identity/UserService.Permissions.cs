@@ -5,10 +5,19 @@ namespace Wayd.Infrastructure.Identity;
 internal partial class UserService
 {
     /// <summary>
-    /// The permissions <paramref name="userId"/>'s roles grant, or none for a deactivated user, so a principal built
-    /// before the deactivation cannot use a permission it no longer holds.
+    /// The permissions in effect for <paramref name="userId"/>: those their roles grant, without the ones whose area
+    /// they have not elevated. None for a deactivated user, so a principal built before the deactivation cannot use a
+    /// permission it no longer holds.
     /// </summary>
-    public async Task<List<string>> GetPermissionsAsync(string userId, CancellationToken cancellationToken)
+    /// <remarks>
+    /// Knows only the user, not how they signed in. A caller checking a request made with a token also applies
+    /// <see cref="TokenScopeAccess"/>, which refuses a token what elevation turns on.
+    /// </remarks>
+    public async Task<List<string>> GetPermissionsAsync(string userId, CancellationToken cancellationToken) =>
+        await InEffect(userId, await GrantedPermissions(userId, cancellationToken), cancellationToken);
+
+    /// <summary>Every permission the user's roles grant, elevated or not; none for a deactivated user.</summary>
+    private async Task<List<string>> GrantedPermissions(string userId, CancellationToken cancellationToken)
     {
         var user = await _userManager.FindByIdAsync(userId);
 

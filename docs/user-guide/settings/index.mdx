@@ -198,7 +198,7 @@ Managing roles, from **Settings → Access → Roles**:
 
 **Things to know:**
 
-- **The seeded Admin role holds every permission and cannot be edited, deleted, or have its permissions changed.** A permission added to Wayd is granted to it automatically on startup.
+- **The seeded Admin role holds every permission and cannot be edited, deleted, or have its permissions changed.** A permission added to Wayd is granted to it automatically on startup. The permissions that open private records apply only while the person has [admin access](./permissions.mdx#admin-access) turned on.
 - **A role in use can't be deleted** — not while users hold it, and not while it is an identity provider's default role.
 - **Copying permissions happens after the role is created.** If the copy fails, the role still exists without them and Wayd says so; set its permissions on the role's page. **Create** waits until the role to copy from has loaded.
 - **Manage Permissions** and **Save Permissions** wait while the role reloads, and **Manage Users** saves only once the role's users have reloaded. A failed **Save Permissions** keeps your changes on screen with the reason. If the role, its permissions or its users can't be loaded, Wayd says so and offers **Retry**.
@@ -505,11 +505,11 @@ System scales cannot be renamed or deleted. A custom scale that is not the organ
 
 ### Channels
 
-**Channels** is the company's list of where intake requests come from, managed by the Demand Management Admin (`Permissions.IntakeRequests.Administer`). Add, rename, describe, reorder and archive channels here; each desk then chooses which of them it offers. See [Demand Management: managing channels](../demand-management/index.mdx#managing-channels).
+**Channels** is the company's list of where intake requests come from, managed by anyone with **Manage Demand Management Setup** (`Permissions.DemandManagement.Manage`). Add, rename, describe, reorder and archive channels here; each desk then chooses which of them it offers. See [Demand Management: managing channels](../demand-management/index.mdx#managing-channels).
 
 ### Request Tags
 
-**Request Tags** holds the categories reviewers tag intake requests in, such as Area, and the tags in each, managed by the Demand Management Admin (`Permissions.IntakeRequests.Administer`). Add, rename, reorder, deactivate and delete categories and their tags here; a category or tag that requests carry is deactivated rather than deleted. The page also lists the free tags agents have added, to rename, merge or delete. Configured in **Settings → Demand Management → Request Tags**. See [Demand Management: managing tag categories](../demand-management/index.mdx#managing-tag-categories).
+**Request Tags** holds the categories reviewers tag intake requests in, such as Area, and the tags in each, managed by anyone with **Manage Demand Management Setup** (`Permissions.DemandManagement.Manage`). Add, rename, reorder, deactivate and delete categories and their tags here; a category or tag that requests carry is deactivated rather than deleted. The page also lists the free tags agents have added, to rename, merge or delete. Configured in **Settings → Demand Management → Request Tags**. See [Demand Management: managing tag categories](../demand-management/index.mdx#managing-tag-categories).
 
 ## PPM Settings
 

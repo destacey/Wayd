@@ -102,7 +102,8 @@ public interface IImportDefinition
 
     /// <summary>
     /// Says where to see each record this import's rows created, keyed by the id a row recorded. An id
-    /// whose record no longer exists is left out, which is how a reader learns it was deleted.
+    /// whose record no longer exists, or which the caller may not see, is left out. Every run of an import is readable by
+    /// whoever may submit it, so an import of records that can be private has to apply their read rule here.
     /// </summary>
     /// <param name="createdEntityIds">Ids from <see cref="ImportProcessRow.CreatedEntityId"/>, one page of rows at most.</param>
     Task<IReadOnlyDictionary<Guid, ImportRecordLink>> DescribeCreatedRecords(

@@ -991,7 +991,7 @@ public sealed class DemandManagementCommandTests(SqlServerDbContextFixture fixtu
         CSharpFunctionalExtensions.Result<ImportPassResult> result;
         await using (var context = _fixture.CreateContext())
         {
-            var definition = new IntakeRequestOutcomeImportDefinition(context, dispatcher.Object, User(), _clock, featureFlags.Object,
+            var definition = new IntakeRequestOutcomeImportDefinition(context, dispatcher.Object, User(), Mock.Of<ICurrentPrincipal>(), _clock, featureFlags.Object,
                 new ImportPayloadSerializer());
             result = await definition.ExecutePass(Guid.CreateVersion7(), 0,
                 [.. rows.Select((r, i) => ImportProcessRow.Create($"r{i + 1}", i + 1, definition.SerializeRow(r)))],

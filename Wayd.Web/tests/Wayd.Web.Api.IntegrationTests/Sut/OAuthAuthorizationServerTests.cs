@@ -20,6 +20,7 @@ using Wayd.Common.Application.FeatureManagement;
 using Wayd.Common.Application.FeatureManagement.Commands;
 using Wayd.Common.Application.Interfaces;
 using Wayd.Common.Domain.Events;
+using Wayd.Common.Domain.Events.Identity;
 using Wayd.Common.Domain.FeatureManagement;
 using Wayd.Infrastructure;
 using Wayd.Infrastructure.Auth;
@@ -591,6 +592,46 @@ public sealed class OAuthAuthorizationServerTests(WaydSqlServerApiFactory factor
     }
 
     [Fact]
+    public async Task Approve_IsRecordedOnceOnTheUsersActivity_WithTheAccessGranted()
+    {
+        // Arrange
+        await SetFlag(true);
+        var client = RegisterClient();
+        var handle = await StartAuthorization(client);
+        var user = await _factory.CreateAuthenticatedClient();
+
+        // Act
+        var approved = await user.Client.PostAsJsonAsync($"/api/oauth/authorization-requests/{handle}/approve", new { scope = "Read" }, TestContext.Current.CancellationToken);
+        await user.Client.PostAsJsonAsync($"/api/oauth/authorization-requests/{handle}/approve", new { scope = "Read" }, TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, approved.StatusCode);
+        var entry = Assert.Single(await ApprovalsBy(user));
+        Assert.Equal("ApplicationUser", entry.AggregateType);
+        Assert.Equal(ActivityCategory.Access, entry.Category);
+        Assert.Equal(user.UserId, entry.UserId);
+        var payload = JsonDocument.Parse(entry.Payload).RootElement;
+        Assert.Equal(client.ClientId, payload.GetProperty("clientId").GetString());
+        Assert.Equal("read", payload.GetProperty("scope").GetString());
+    }
+
+    [Fact]
+    public async Task Deny_RecordsNoApproval()
+    {
+        // Arrange
+        await SetFlag(true);
+        var handle = await StartAuthorization(RegisterClient());
+        var user = await _factory.CreateAuthenticatedClient();
+
+        // Act
+        var denied = await user.Client.PostAsync($"/api/oauth/authorization-requests/{handle}/deny", null, TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, denied.StatusCode);
+        Assert.Empty(await ApprovalsBy(user));
+    }
+
+    [Fact]
     public async Task Deny_RedirectsAccessDeniedWithStateAndIssuer()
     {
         // Arrange
@@ -872,6 +913,9 @@ public sealed class OAuthAuthorizationServerTests(WaydSqlServerApiFactory factor
             .Where(a => a.AggregateId == aggregateId)
             .ToListAsync(TestContext.Current.CancellationToken);
     }
+
+    private async Task<List<ActivityLogEntry>> ApprovalsBy(AuthenticatedClient user) =>
+        [.. (await ActivityFor(Guid.Parse(user.UserId))).Where(a => a.EventType == nameof(ApplicationUserConnectedApplicationApprovedEvent))];
 
     private static string TextOf(CallToolResult result) => string.Join("\n", result.Content.OfType<TextContentBlock>().Select(c => c.Text));
 

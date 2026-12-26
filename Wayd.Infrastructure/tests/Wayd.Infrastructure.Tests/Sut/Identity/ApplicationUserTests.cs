@@ -1,4 +1,5 @@
 using Wayd.Common.Application.Identity;
+using Wayd.Common.Domain.Authorization;
 using Wayd.Common.Domain.Events;
 using Wayd.Common.Domain.Events.Identity;
 using Wayd.Common.Domain.Identity;
@@ -300,6 +301,41 @@ public sealed class ApplicationUserTests
 
         // Assert
         RaisedEvents(user).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void RecordSignIn_ShouldCarryTheProviderSignedInWith()
+    {
+        // Arrange
+        var user = CreateUser();
+
+        // Act
+        user.RecordSignIn("Acme-Okta", Actor, Now);
+
+        // Assert
+        var signedIn = RaisedEvents(user).Should().ContainSingle().Which.Should().BeOfType<ApplicationUserSignedInEvent>().Subject;
+        signedIn.UserId.Should().Be(user.Id);
+        signedIn.LoginProvider.Should().Be("Acme-Okta");
+        signedIn.Actor.Should().Be(Actor);
+        signedIn.Timestamp.Should().Be(Now);
+    }
+
+    [Fact]
+    public void RecordConnectedApplicationApproval_ShouldCarryTheClientAndTheAccessGranted()
+    {
+        // Arrange
+        var user = CreateUser();
+
+        // Act
+        user.RecordConnectedApplicationApproval("https://agent.acme.example/client.json", TokenScope.Read, Actor, Now);
+
+        // Assert
+        var approved = RaisedEvents(user).Should().ContainSingle().Which.Should().BeOfType<ApplicationUserConnectedApplicationApprovedEvent>().Subject;
+        approved.UserId.Should().Be(user.Id);
+        approved.ClientId.Should().Be("https://agent.acme.example/client.json");
+        approved.Scope.Should().Be(TokenScope.Read);
+        approved.Actor.Should().Be(Actor);
+        approved.Timestamp.Should().Be(Now);
     }
 
     [Fact]

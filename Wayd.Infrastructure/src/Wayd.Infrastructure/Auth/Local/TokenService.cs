@@ -104,7 +104,7 @@ internal class TokenService(
 
         await EnsureActiveIdentityAsync(user, LoginProviders.Wayd, command.UserName, cancellationToken);
 
-        return await GenerateTokensAndUpdateUser(user, cancellationToken);
+        return await SignIn(user, LoginProviders.Wayd, cancellationToken);
     }
 
     /// <summary>
@@ -299,7 +299,7 @@ internal class TokenService(
         // The stored provider's name: the one written into UserIdentity.Provider at link time.
         await EnsureActiveIdentityAsync(user, provider.Name, user.UserName ?? user.Id, cancellationToken);
 
-        return await GenerateTokensAndUpdateUser(user, cancellationToken);
+        return await SignIn(user, provider.Name, cancellationToken);
     }
 
     public async Task LogoutAsync(string userId, string? refreshToken, CancellationToken cancellationToken)
@@ -377,7 +377,10 @@ internal class TokenService(
         }
     }
 
-    private async Task<TokenResponse> GenerateTokensAndUpdateUser(ApplicationUser user, CancellationToken cancellationToken)
+    /// <summary>
+    /// Opens a session for a user whose credentials have been checked, and records the sign-in on their activity log.
+    /// </summary>
+    private async Task<TokenResponse> SignIn(ApplicationUser user, string provider, CancellationToken cancellationToken)
     {
         var settings = GetSettings();
 
@@ -388,11 +391,16 @@ internal class TokenService(
         // clock.
         var permissions = await _userService.GetPermissionsAsync(user.Id, cancellationToken);
 
+        // The caller is still anonymous here, so the actor is the user signing in. The store's save commits this with
+        // the session, so neither exists without the other.
+        user.RecordSignIn(provider, EventActor.User(user.Id, user.EmployeeId), _dateTimeProvider.Now);
+
         // A fresh sign-in opens its own session rather than replacing whatever else the user
         // has open, so signing in on a second device leaves the first one working. The
         // credential version comes from the copy of the user the sign-in checked, so a password
         // changed while it ran leaves the session it opens unusable.
         var refreshToken = await _refreshTokenStore.Issue(user.Id, CredentialVersion.Of(user.SecurityStamp), _sessionContext.Current, cancellationToken);
+        _logger.LogInformation("User {UserId} signed in with {Provider}.", user.Id, provider);
 
         return BuildResponse(user, permissions, settings, refreshToken);
     }

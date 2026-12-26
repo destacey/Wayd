@@ -153,6 +153,7 @@ const eventBadges: Record<ActivityCategory, { color: string; label: string }> =
     [ActivityCategory.Health]: { color: 'cyan', label: 'Health' },
     [ActivityCategory.Removed]: { color: 'red', label: 'Removed' },
     [ActivityCategory.Baseline]: { color: 'default', label: 'Baseline' },
+    [ActivityCategory.Access]: { color: 'geekblue', label: 'Access' },
   }
 
 // A category added to the API before the client is redeployed still renders, as the most general kind.

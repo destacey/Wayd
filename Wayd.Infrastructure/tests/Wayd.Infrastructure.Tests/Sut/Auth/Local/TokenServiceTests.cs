@@ -193,6 +193,26 @@ public class TokenServiceTests
     }
 
     [Fact]
+    public async Task GetTokenAsync_ShouldRecordTheSignInAsTheUsersOwn_WhenCredentialsAreValid()
+    {
+        // Arrange
+        var user = CreateLocalUser();
+        user.EmployeeId = Guid.NewGuid();
+        SeedActiveWaydIdentity(user.Id);
+        _mockUserManager.Setup(x => x.FindByNameAsync("testuser")).ReturnsAsync(user);
+        _mockSignInManager.Setup(x => x.CheckPasswordSignInAsync(user, "Password123!", true))
+            .ReturnsAsync(SignInResult.Success);
+
+        // Act
+        await _sut.GetTokenAsync(new LoginCommand("testuser", "Password123!"), TestContext.Current.CancellationToken);
+
+        // Assert
+        var signedIn = ((IEntity)user).DomainEvents.Should().ContainSingle().Which.Should().BeOfType<ApplicationUserSignedInEvent>().Subject;
+        signedIn.LoginProvider.Should().Be(LoginProviders.Wayd);
+        signedIn.Actor.Should().Be(EventActor.User(user.Id, user.EmployeeId));
+    }
+
+    [Fact]
     public async Task GetTokenAsync_ShouldThrowUnauthorized_WhenUserNotFound()
     {
         // Arrange
@@ -258,6 +278,7 @@ public class TokenServiceTests
         // Assert
         await act.Should().ThrowAsync<UnauthorizedException>()
             .WithMessage(TokenService.SignInRefused);
+        ((IEntity)user).DomainEvents.Should().BeEmpty();
     }
 
     [Fact]
@@ -1095,6 +1116,32 @@ public class TokenServiceTests
         var handler = new JwtSecurityTokenHandler();
         var jwt = handler.ReadJwtToken(result.Token);
         jwt.Claims.First(c => c.Type == ClaimTypes.NameIdentifier).Value.Should().Be(user.Id);
+    }
+
+    [Fact]
+    public async Task ExchangeTokenAsync_ShouldRecordTheSignInWithItsProvider()
+    {
+        // Arrange
+        var user = CreateEntraUser();
+        var principal = CreateEntraPrincipal();
+        _mockOidcTokenValidator
+            .Setup(v => v.Validate(LoginProviders.MicrosoftEntraId, "entra-id-token", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(EntraToken(principal));
+        _mockUserService
+            .Setup(s => s.GetOrCreateFromPrincipalAsync(principal))
+            .ReturnsAsync((user.Id, (string?)null));
+        _mockUserManager.Setup(x => x.FindByIdAsync(user.Id)).ReturnsAsync(user);
+        SeedActiveEntraIdentity(user.Id);
+
+        // Act
+        await _sut.ExchangeTokenAsync(
+            new ExchangeTokenCommand(LoginProviders.MicrosoftEntraId, "entra-id-token"),
+            TestContext.Current.CancellationToken);
+
+        // Assert
+        var signedIn = ((IEntity)user).DomainEvents.Should().ContainSingle().Which.Should().BeOfType<ApplicationUserSignedInEvent>().Subject;
+        signedIn.LoginProvider.Should().Be(LoginProviders.MicrosoftEntraId);
+        signedIn.Actor.Should().Be(EventActor.User(user.Id));
     }
 
     [Fact]

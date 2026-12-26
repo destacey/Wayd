@@ -525,7 +525,7 @@ export const getTeamsGetTeamWorkDistributionUrl = (idOrCode: string,
 }
 
 /**
- * Groups the Requirement-tier work items the team completed between `from` and `to` (yyyy-MM-dd, inclusive, max 366 days; whole days in the time zone of the team's operating model, or the system time zone for a team with none, returned as `timeZone`) by portfolio, program, project, strategic theme or work type. Measures: Count, or StoryPoints (only work done while the team sized in story points; unestimated items excluded or filled from the team average). Work with no project is its own group.
+ * Groups the Requirement-tier work items the team completed between `from` and `to` (yyyy-MM-dd, inclusive, max 366 days; whole days in the time zone of the team's operating model, or the system time zone for a team with none, returned as `timeZone`) by portfolio, program, project, strategic theme, work type or business organization. Measures: Count, or StoryPoints (only work done while the team sized in story points; unestimated items excluded or filled from the team average). Work with no project is its own group, except by work type and business organization. The BusinessOrganization dimension groups by the business organization that owns the team that did the work (the top of the tree when none is set): `TeamRelationships` Historical (default) puts each item under the owner on the day it was done, Current everything under today's owner (for a closed team, that of the last team of teams it was in). `ownerChanges` names each change of owner inside the range. Returns 400 while the Business Organizations feature is off.
  * @summary Report where a team's completed work went.
  */
 export const teamsGetTeamWorkDistribution = async (idOrCode: string,

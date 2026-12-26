@@ -10,6 +10,7 @@ using Wayd.Common.Domain.Events;
 using Wayd.Common.Domain.FeatureManagement;
 using Wayd.Common.Domain.Tests.Data;
 using Wayd.Organization.Application.Teams;
+using Wayd.Organization.Application.Teams.Queries;
 using Wayd.Organization.Domain;
 using Wayd.Tests.Shared;
 using Wayd.Tests.Shared.Infrastructure;
@@ -44,6 +45,7 @@ internal sealed class TeamOwnerTestHarness
 
         SetFeature(true);
         Reader = new TeamOwnerReader(organization, dispatcher.Object, _featureFlags.Object);
+        OwnersHandler = new GetTeamOwnersQueryHandler(dispatcher.Object, _featureFlags.Object);
         Writer = new RecordOwnershipWriter(
             BusinessOrganizations, new TestingDateTimeProvider(new FakeClock(BusinessTree.Now)), _featureFlags.Object, principal);
     }
@@ -57,6 +59,8 @@ internal sealed class TeamOwnerTestHarness
     public FakeBusinessOrganizationsDbContext BusinessOrganizations { get; } = new();
 
     public TeamOwnerReader Reader { get; }
+
+    public GetTeamOwnersQueryHandler OwnersHandler { get; }
 
     public RecordOwnershipWriter Writer { get; }
 

@@ -42796,7 +42796,7 @@
           "Teams"
         ],
         "summary": "Report where a team's completed work went.",
-        "description": "Groups the Requirement-tier work items the team completed between `from` and `to` (yyyy-MM-dd, inclusive, max 366 days; whole days in the time zone of the team's operating model, or the system time zone for a team with none, returned as `timeZone`) by portfolio, program, project, strategic theme or work type. Measures: Count, or StoryPoints (only work done while the team sized in story points; unestimated items excluded or filled from the team average). Work with no project is its own group.",
+        "description": "Groups the Requirement-tier work items the team completed between `from` and `to` (yyyy-MM-dd, inclusive, max 366 days; whole days in the time zone of the team's operating model, or the system time zone for a team with none, returned as `timeZone`) by portfolio, program, project, strategic theme, work type or business organization. Measures: Count, or StoryPoints (only work done while the team sized in story points; unestimated items excluded or filled from the team average). Work with no project is its own group, except by work type and business organization. The BusinessOrganization dimension groups by the business organization that owns the team that did the work (the top of the tree when none is set): `TeamRelationships` Historical (default) puts each item under the owner on the day it was done, Current everything under today's owner (for a closed team, that of the last team of teams it was in). `ownerChanges` names each change of owner inside the range. Returns 400 while the Business Organizations feature is off.",
         "operationId": "Teams_GetTeamWorkDistribution",
         "parameters": [
           {
@@ -42882,6 +42882,21 @@
               "oneOf": [
                 {
                   "$ref": "#/components/schemas/ThemeCounting"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "name": "TeamRelationships",
+            "in": "query",
+            "description": "Count each team's work where the team was, and under the owner it had, on the day the work was done (Historical, the\ndefault), or all of it where the team is now and under today's owner (Current). A closed team stays in the last team\nof teams it was in.",
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/TeamRelationships"
                 },
                 {
                   "type": "null"
@@ -45300,7 +45315,7 @@
           "TeamsOfTeams"
         ],
         "summary": "Report where the completed work of a team of teams, and every team beneath it, went.",
-        "description": "Groups the Requirement-tier work items completed between `from` and `to` (yyyy-MM-dd, inclusive, max 366 days; whole days in the time zone of the team of teams' own operating model, or the system time zone for one with none, for every team beneath it, returned as `timeZone`) by portfolio, program, project, strategic theme or work type. Each team's work rolls up to the parent it had on the day the work was done. Measures: Count, StoryPoints (only teams sizing in story points), or TeamEffort (each team's split in its own sizing method, StoryPoints, Effort, Size or Count, as on the day the work was done, combined by share of completed items; recommended for teams of teams). Work with no project is its own group.",
+        "description": "Groups the Requirement-tier work items completed between `from` and `to` (yyyy-MM-dd, inclusive, max 366 days; whole days in the time zone of the team of teams' own operating model, or the system time zone for one with none, for every team beneath it, returned as `timeZone`) by portfolio, program, project, strategic theme, work type or business organization. `TeamRelationships` Historical (default) rolls each item up to the parent, and gives it the owner, its team had on the day it was done; Current counts all the work in the range of the teams beneath this one now, under today's owner, keeps closed teams in the last team of teams they were in, and reports work of teams that have since moved out in `leftOut`. Measures: Count, StoryPoints (only teams sizing in story points), or TeamEffort (each team's split in its own sizing method, StoryPoints, Effort, Size or Count, as on the day the work was done, combined by share of completed items; recommended for teams of teams). Work with no project is its own group, except by work type and business organization. The BusinessOrganization dimension groups by the business organization that owns the team that did the work (the top of the tree when none is set): the owner follows `TeamRelationships` too. `ownerChanges` names each change of owner inside the range. Returns 400 while the Business Organizations feature is off.",
         "operationId": "TeamsOfTeams_GetWorkDistribution",
         "parameters": [
           {
@@ -45386,6 +45401,21 @@
               "oneOf": [
                 {
                   "$ref": "#/components/schemas/ThemeCounting"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "name": "TeamRelationships",
+            "in": "query",
+            "description": "Count each team's work where the team was, and under the owner it had, on the day the work was done (Historical, the\ndefault), or all of it where the team is now and under today's owner (Current). A closed team stays in the last team\nof teams it was in.",
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/TeamRelationships"
                 },
                 {
                   "type": "null"
@@ -100878,6 +100908,14 @@
         "additionalProperties": false,
         "description": "A version still to ship, cut against one of the caller's teams' products."
       },
+      "TeamRelationships": {
+        "enum": [
+          "Historical",
+          "Current"
+        ],
+        "type": "string",
+        "description": "Which place in the team hierarchy, and which owner, a view that spans time gives a team's work."
+      },
       "TeamsConnectionConfigurationDto": {
         "required": [
           "tenantId",
@@ -101301,13 +101339,16 @@
       "TeamWorkDistributionDto": {
         "required": [
           "team",
+          "dimension",
+          "teamRelationships",
           "from",
           "to",
           "timeZone",
           "summary",
           "groups",
           "teams",
-          "periods"
+          "periods",
+          "ownerChanges"
         ],
         "type": "object",
         "properties": {
@@ -101318,6 +101359,33 @@
               }
             ],
             "description": "The team or team of teams the report is for."
+          },
+          "dimension": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/WorkDistributionDimension"
+              }
+            ],
+            "description": "What the work is grouped by."
+          },
+          "teamRelationships": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TeamRelationships"
+              }
+            ],
+            "description": "Whether each team's work is counted where the team was, and under the owner it had, on the day the work was done\n(Historical), or all of it where the team is now, under today's owner (Current)."
+          },
+          "leftOut": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/WorkDistributionLeftOutDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Current relationships only: the work left out because its team was beneath this one when it was done but is not now.\nNull when there is none."
           },
           "from": {
             "type": "string",
@@ -101353,7 +101421,7 @@
             "items": {
               "$ref": "#/components/schemas/WorkDistributionTeamRowDto"
             },
-            "description": "The team hierarchy, pre-ordered from the requested team, each placed under its latest parent in the window."
+            "description": "The team hierarchy, pre-ordered from the requested team, each placed under its latest parent in the window, or under its current one by current relationships."
           },
           "periods": {
             "type": "array",
@@ -101361,10 +101429,17 @@
               "$ref": "#/components/schemas/WorkDistributionPeriodDto"
             },
             "description": "The range split into contiguous periods, in date order: weeks for a range up to 31 days, two weeks up to 184\ndays, otherwise calendar months. The last period is cut short at `to`."
+          },
+          "ownerChanges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkDistributionOwnerChangeDto"
+            },
+            "description": "Business organization dimension only: each change of owner inside the range, up to today, among the teams whose work is\ncounted, in date order, whichever relationships were asked for. A change after the range is not listed, though it changes\nwhat current relationships show."
           }
         },
         "additionalProperties": false,
-        "description": "Where a team's completed work went from `from` to `to`, grouped by one dimension.\nFor a team of teams it covers every team beneath it, each placed where it sat on the day the work was done."
+        "description": "Where a team's completed work went from `from` to `to`, grouped by one dimension.\nFor a team of teams it covers every team beneath it, each placed by `teamRelationships`."
       },
       "TenantMigrationCandidateDto": {
         "required": [
@@ -106345,9 +106420,11 @@
           "Program",
           "Project",
           "StrategicTheme",
-          "WorkType"
+          "WorkType",
+          "BusinessOrganization"
         ],
-        "type": "string"
+        "type": "string",
+        "description": "What completed work is grouped by."
       },
       "WorkDistributionGroupDto": {
         "required": [
@@ -106374,14 +106451,14 @@
                 "$ref": "#/components/schemas/WorkDistributionGroupKind"
               }
             ],
-            "description": "What the group stands for: Record (a portfolio, program, project, theme or work type), NoProject (work with\nno project), or MissingLevel (work on a project that has no program, or no theme)."
+            "description": "What the group stands for: Record (a portfolio, program, project, theme, work type or business organization), NoProject (work with\nno project), or MissingLevel (work on a project that has no program, or no theme)."
           },
           "recordId": {
             "type": [
               "null",
               "string"
             ],
-            "description": "The portfolio, program, project or theme's id; null for work types and gap groups.",
+            "description": "The portfolio, program, project, theme or business organization's id; null for work types and gap groups.",
             "format": "uuid"
           },
           "recordKey": {
@@ -106389,7 +106466,14 @@
               "null",
               "string"
             ],
-            "description": "The portfolio, program, project or theme's key; null for work types and gap groups."
+            "description": "The portfolio, program, project, theme or business organization's key; null for work types and gap groups."
+          },
+          "recordCode": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "For a business organization group: its short code, which tells apart two organizations with one name. Null for any\nother group."
           },
           "name": {
             "type": "string",
@@ -106494,6 +106578,29 @@
         "type": "string",
         "description": "What a work distribution group stands for."
       },
+      "WorkDistributionLeftOutDto": {
+        "required": [
+          "items",
+          "teams"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "integer",
+            "description": "How many completed work items were left out.",
+            "format": "int32"
+          },
+          "teams": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkDistributionTeamReferenceDto"
+            },
+            "description": "The teams that did them, by name."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Work a team of teams' report leaves out because its teams have since moved out from beneath it."
+      },
       "WorkDistributionMeasure": {
         "enum": [
           "Count",
@@ -106501,6 +106608,47 @@
           "TeamEffort"
         ],
         "type": "string"
+      },
+      "WorkDistributionOwnerChangeDto": {
+        "required": [
+          "date",
+          "from",
+          "to",
+          "teams"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "The first day in the report under the new owner. Days a team was not active, or by historical relationships was\noutside the requested team of teams, are not in the report.",
+            "format": "date"
+          },
+          "from": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BusinessOrganizationReferenceDto"
+              }
+            ],
+            "description": "The business organization that owned the teams on their last day in the report before it, by its present name."
+          },
+          "to": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BusinessOrganizationReferenceDto"
+              }
+            ],
+            "description": "The business organization that owned them from that day, by its present name."
+          },
+          "teams": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkDistributionTeamReferenceDto"
+            },
+            "description": "The teams that changed owner, by name. Teams of teams are not listed."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A day in a work distribution report's range on which teams passed from one business organization to another."
       },
       "WorkDistributionPeriodDto": {
         "required": [

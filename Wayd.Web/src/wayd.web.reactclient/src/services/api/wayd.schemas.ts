@@ -21081,6 +21081,17 @@ export interface TeamProductReleasesDto {
 }
 
 /**
+ * Which place in the team hierarchy, and which owner, a view that spans time gives a team's work.
+ */
+export type TeamRelationships = typeof TeamRelationships[keyof typeof TeamRelationships];
+
+
+export const TeamRelationships = {
+  Historical: 'Historical',
+  Current: 'Current',
+} as const;
+
+/**
  * A Microsoft Teams connection's Microsoft Graph app-registration credentials; the `configuration` of a
  * Teams connection's details.
  */
@@ -21283,6 +21294,21 @@ export interface TeamTypeDto {
 }
 
 /**
+ * What completed work is grouped by.
+ */
+export type WorkDistributionDimension = typeof WorkDistributionDimension[keyof typeof WorkDistributionDimension];
+
+
+export const WorkDistributionDimension = {
+  Portfolio: 'Portfolio',
+  Program: 'Program',
+  Project: 'Project',
+  StrategicTheme: 'StrategicTheme',
+  WorkType: 'WorkType',
+  BusinessOrganization: 'BusinessOrganization',
+} as const;
+
+/**
  * A team named in a work distribution report.
  */
 export interface WorkDistributionTeamReferenceDto {
@@ -21292,6 +21318,16 @@ export interface WorkDistributionTeamReferenceDto {
   code: string;
   /** The team's name. */
   name: string;
+}
+
+/**
+ * Work a team of teams' report leaves out because its teams have since moved out from beneath it.
+ */
+export interface WorkDistributionLeftOutDto {
+  /** How many completed work items were left out. */
+  items: number;
+  /** The teams that did them, by name. */
+  teams: WorkDistributionTeamReferenceDto[];
 }
 
 /**
@@ -21355,20 +21391,26 @@ export interface WorkDistributionGroupDto {
   /** Stable within a response; cells and periods refer to groups by position, not by this. */
   id: string;
   /**
-     * What the group stands for: Record (a portfolio, program, project, theme or work type), NoProject (work with
+     * What the group stands for: Record (a portfolio, program, project, theme, work type or business organization), NoProject (work with
      * no project), or MissingLevel (work on a project that has no program, or no theme).
      */
   kind: WorkDistributionGroupKind;
   /**
-     * The portfolio, program, project or theme's id; null for work types and gap groups.
+     * The portfolio, program, project, theme or business organization's id; null for work types and gap groups.
      * @nullable
      */
   recordId?: string | null;
   /**
-     * The portfolio, program, project or theme's key; null for work types and gap groups.
+     * The portfolio, program, project, theme or business organization's key; null for work types and gap groups.
      * @nullable
      */
   recordKey?: string | null;
+  /**
+     * For a business organization group: its short code, which tells apart two organizations with one name. Null for any
+     * other group.
+     * @nullable
+     */
+  recordCode?: string | null;
   /**
      * The group's display name: the record's or work type's name, or No project, No program or No theme for a gap
      * group.
@@ -21479,12 +21521,41 @@ export interface WorkDistributionPeriodDto {
 }
 
 /**
+ * A day in a work distribution report's range on which teams passed from one business organization to another.
+ */
+export interface WorkDistributionOwnerChangeDto {
+  /**
+     * The first day in the report under the new owner. Days a team was not active, or by historical relationships was
+     * outside the requested team of teams, are not in the report.
+     */
+  date: string & { readonly __brand: 'CalendarDate' };
+  /** The business organization that owned the teams on their last day in the report before it, by its present name. */
+  from: BusinessOrganizationReferenceDto;
+  /** The business organization that owned them from that day, by its present name. */
+  to: BusinessOrganizationReferenceDto;
+  /** The teams that changed owner, by name. Teams of teams are not listed. */
+  teams: WorkDistributionTeamReferenceDto[];
+}
+
+/**
  * Where a team's completed work went from `from` to `to`, grouped by one dimension.
- * For a team of teams it covers every team beneath it, each placed where it sat on the day the work was done.
+ * For a team of teams it covers every team beneath it, each placed by `teamRelationships`.
  */
 export interface TeamWorkDistributionDto {
   /** The team or team of teams the report is for. */
   team: WorkTeamNavigationDto;
+  /** What the work is grouped by. */
+  dimension: WorkDistributionDimension;
+  /**
+     * Whether each team's work is counted where the team was, and under the owner it had, on the day the work was done
+     * (Historical), or all of it where the team is now, under today's owner (Current).
+     */
+  teamRelationships: TeamRelationships;
+  /**
+     * Current relationships only: the work left out because its team was beneath this one when it was done but is not now.
+     * Null when there is none.
+     */
+  leftOut?: WorkDistributionLeftOutDto | null;
   /** The first day of the range. */
   from: string & { readonly __brand: 'CalendarDate' };
   /** The last day of the range, included. */
@@ -21502,13 +21573,19 @@ export interface TeamWorkDistributionDto {
      * `values` and `shares` follow this order by position.
      */
   groups: WorkDistributionGroupDto[];
-  /** The team hierarchy, pre-ordered from the requested team, each placed under its latest parent in the window. */
+  /** The team hierarchy, pre-ordered from the requested team, each placed under its latest parent in the window, or under its current one by current relationships. */
   teams: WorkDistributionTeamRowDto[];
   /**
      * The range split into contiguous periods, in date order: weeks for a range up to 31 days, two weeks up to 184
      * days, otherwise calendar months. The last period is cut short at `to`.
      */
   periods: WorkDistributionPeriodDto[];
+  /**
+     * Business organization dimension only: each change of owner inside the range, up to today, among the teams whose work is
+     * counted, in date order, whichever relationships were asked for. A change after the range is not listed, though it changes
+     * what current relationships show.
+     */
+  ownerChanges: WorkDistributionOwnerChangeDto[];
 }
 
 /**
@@ -24509,17 +24586,6 @@ export type WorkdayConnectionListDto = Omit<ConnectionListDto, '$type'> & {
   $type: WorkdayConnectionListDtoType;
 };
 
-export type WorkDistributionDimension = typeof WorkDistributionDimension[keyof typeof WorkDistributionDimension];
-
-
-export const WorkDistributionDimension = {
-  Portfolio: 'Portfolio',
-  Program: 'Program',
-  Project: 'Project',
-  StrategicTheme: 'StrategicTheme',
-  WorkType: 'WorkType',
-} as const;
-
 export type WorkDistributionMeasure = typeof WorkDistributionMeasure[keyof typeof WorkDistributionMeasure];
 
 
@@ -25949,6 +26015,12 @@ export type TeamsGetTeamWorkDistributionParams = {
   Unestimated?: UnestimatedHandling;
   /** Strategic theme only: how to credit a project with several themes (default SplitEvenly). */
   ThemeCounting?: ThemeCounting;
+  /**
+   * Count each team's work where the team was, and under the owner it had, on the day the work was done (Historical, the
+   * default), or all of it where the team is now and under today's owner (Current). A closed team stays in the last team
+   * of teams it was in.
+   */
+  TeamRelationships?: TeamRelationships;
 };
 
 export type TeamsGetDependencyAnalysisParams = {
@@ -26047,6 +26119,12 @@ export type TeamsOfTeamsGetWorkDistributionParams = {
   Unestimated?: UnestimatedHandling;
   /** Strategic theme only: how to credit a project with several themes (default SplitEvenly). */
   ThemeCounting?: ThemeCounting;
+  /**
+   * Count each team's work where the team was, and under the owner it had, on the day the work was done (Historical, the
+   * default), or all of it where the team is now and under today's owner (Current). A closed team stays in the last team
+   * of teams it was in.
+   */
+  TeamRelationships?: TeamRelationships;
 };
 
 export type TeamsOfTeamsGetDependencyAnalysisParams = {

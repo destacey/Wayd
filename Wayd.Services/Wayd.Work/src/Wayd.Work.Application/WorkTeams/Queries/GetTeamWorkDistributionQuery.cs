@@ -41,6 +41,7 @@ public sealed class GetTeamWorkDistributionQueryValidator : AbstractValidator<Ge
         RuleFor(q => q.Options.Measure).IsInEnum();
         RuleFor(q => q.Options.Unestimated).IsInEnum();
         RuleFor(q => q.Options.ThemeCounting).IsInEnum();
+        RuleFor(q => q.Options.TeamRelationships).IsInEnum();
     }
 }
 
@@ -64,11 +65,21 @@ public sealed class GetTeamWorkDistributionQueryHandler(IWorkDbContext workDbCon
             return Result.Success<TeamWorkDistributionDto?>(null);
 
         // Work teams share their Organization team's id.
-        var structure = await _dispatcher.Send(new GetTeamStructureQuery(team.Id, request.From, request.To), cancellationToken);
+        var historical = await _dispatcher.Send(new GetTeamStructureQuery(team.Id, request.From, request.To), cancellationToken);
+        if (historical is null)
+            return Result.Success<TeamWorkDistributionDto?>(null);
+
+        // The system's day rather than the team's, as the team's own page names its owner.
+        var today = await _systemCalendar.Today(cancellationToken);
+        var byCurrent = request.Options.TeamRelationships == TeamRelationships.Current;
+        var structure = byCurrent
+            ? await _dispatcher.Send(new GetCurrentTeamStructureQuery(team.Id, request.From, request.To, today), cancellationToken)
+            : historical;
         if (structure is null)
             return Result.Success<TeamWorkDistributionDto?>(null);
 
-        var teamIds = structure.Teams.Select(t => t.Id).ToList();
+        // By current relationships, the teams that have left are read too, to say how much of their work is not counted.
+        var teamIds = structure.Teams.Concat(historical.Teams).Select(t => t.Id).Distinct().ToList();
         var calendar = await TeamReportCalendar.Load(_dispatcher, _systemCalendar, team.Id, cancellationToken);
         var start = calendar.StartOf(request.From);
         var end = calendar.StartOf(request.To.PlusDays(1));
@@ -103,6 +114,21 @@ public sealed class GetTeamWorkDistributionQueryHandler(IWorkDbContext workDbCon
             : (await _dispatcher.Send(new GetProjectClassificationsQuery(projectIds), cancellationToken))
                 .ToDictionary(p => p.ProjectId);
 
-        return WorkDistributionCalculator.Calculate(team, request.From, request.To, calendar, structure, workItems, projects, request.Options);
+        WorkDistributionOwners? owners = null;
+        if (request.Options.Dimension == WorkDistributionDimension.BusinessOrganization)
+        {
+            var ownedTeamIds = workItems.Select(w => w.TeamId).Distinct().ToList();
+            var teamOwners = await _dispatcher.Send(new GetTeamOwnersQuery(ownedTeamIds, request.From, request.To), cancellationToken);
+            var currentOwners = byCurrent
+                ? await _dispatcher.Send(new GetCurrentTeamOwnersQuery(ownedTeamIds, today), cancellationToken)
+                : null;
+            if (teamOwners is null || (byCurrent && currentOwners is null))
+                return Result.Failure<TeamWorkDistributionDto?>("Work cannot be grouped by business organization while the Business Organizations feature is off.");
+
+            owners = new WorkDistributionOwners(teamOwners, today, currentOwners);
+        }
+
+        return WorkDistributionCalculator.Calculate(
+            team, request.From, request.To, calendar, structure, workItems, projects, request.Options, owners, byCurrent ? historical : null);
     }
 }

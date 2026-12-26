@@ -1,11 +1,13 @@
+using Wayd.Common.Application.BusinessOrganizations.Dtos;
 using Wayd.Common.Application.Dtos;
+using Wayd.Common.Application.Requests.Organization;
 using Wayd.Work.Application.WorkTeams.WorkDistribution;
 
 namespace Wayd.Work.Application.WorkTeams.Dtos;
 
 /// <summary>
 /// Where a team's completed work went from <c>from</c> to <c>to</c>, grouped by one dimension.
-/// For a team of teams it covers every team beneath it, each placed where it sat on the day the work was done.
+/// For a team of teams it covers every team beneath it, each placed by <c>teamRelationships</c>.
 /// </summary>
 /// <remarks>
 /// <see cref="WorkDistributionTeamRowDto.Cells"/> and <see cref="WorkDistributionPeriodDto.Values"/> line up with
@@ -15,6 +17,21 @@ public sealed record TeamWorkDistributionDto
 {
     /// <summary>The team or team of teams the report is for.</summary>
     public required WorkTeamNavigationDto Team { get; init; }
+
+    /// <summary>What the work is grouped by.</summary>
+    public required WorkDistributionDimension Dimension { get; init; }
+
+    /// <summary>
+    /// Whether each team's work is counted where the team was, and under the owner it had, on the day the work was done
+    /// (Historical), or all of it where the team is now, under today's owner (Current).
+    /// </summary>
+    public required TeamRelationships TeamRelationships { get; init; }
+
+    /// <summary>
+    /// Current relationships only: the work left out because its team was beneath this one when it was done but is not now.
+    /// Null when there is none.
+    /// </summary>
+    public WorkDistributionLeftOutDto? LeftOut { get; init; }
 
     /// <summary>The first day of the range.</summary>
     public required LocalDate From { get; init; }
@@ -38,7 +55,7 @@ public sealed record TeamWorkDistributionDto
     /// </summary>
     public List<WorkDistributionGroupDto> Groups { get; init; } = [];
 
-    /// <summary>The team hierarchy, pre-ordered from the requested team, each placed under its latest parent in the window.</summary>
+    /// <summary>The team hierarchy, pre-ordered from the requested team, each placed under its latest parent in the window, or under its current one by current relationships.</summary>
     public List<WorkDistributionTeamRowDto> Teams { get; init; } = [];
 
     /// <summary>
@@ -46,6 +63,37 @@ public sealed record TeamWorkDistributionDto
     /// days, otherwise calendar months. The last period is cut short at <c>to</c>.
     /// </summary>
     public List<WorkDistributionPeriodDto> Periods { get; init; } = [];
+
+    /// <summary>
+    /// Business organization dimension only: each change of owner inside the range, up to today, among the teams whose work is
+    /// counted, in date order, whichever relationships were asked for. A change after the range is not listed, though it changes
+    /// what current relationships show.
+    /// </summary>
+    public List<WorkDistributionOwnerChangeDto> OwnerChanges { get; init; } = [];
+}
+
+/// <summary>Work a team of teams' report leaves out because its teams have since moved out from beneath it.</summary>
+/// <param name="Items">How many completed work items were left out.</param>
+/// <param name="Teams">The teams that did them, by name.</param>
+public sealed record WorkDistributionLeftOutDto(int Items, List<WorkDistributionTeamReferenceDto> Teams);
+
+/// <summary>A day in a work distribution report's range on which teams passed from one business organization to another.</summary>
+public sealed record WorkDistributionOwnerChangeDto
+{
+    /// <summary>
+    /// The first day in the report under the new owner. Days a team was not active, or by historical relationships was
+    /// outside the requested team of teams, are not in the report.
+    /// </summary>
+    public required LocalDate Date { get; init; }
+
+    /// <summary>The business organization that owned the teams on their last day in the report before it, by its present name.</summary>
+    public required BusinessOrganizationReferenceDto From { get; init; }
+
+    /// <summary>The business organization that owned them from that day, by its present name.</summary>
+    public required BusinessOrganizationReferenceDto To { get; init; }
+
+    /// <summary>The teams that changed owner, by name. Teams of teams are not listed.</summary>
+    public required List<WorkDistributionTeamReferenceDto> Teams { get; init; }
 }
 
 /// <summary>Totals over all the completed work in a work distribution report.</summary>
@@ -95,16 +143,22 @@ public sealed record WorkDistributionGroupDto
     public required string Id { get; init; }
 
     /// <summary>
-    /// What the group stands for: Record (a portfolio, program, project, theme or work type), NoProject (work with
+    /// What the group stands for: Record (a portfolio, program, project, theme, work type or business organization), NoProject (work with
     /// no project), or MissingLevel (work on a project that has no program, or no theme).
     /// </summary>
     public required WorkDistributionGroupKind Kind { get; init; }
 
-    /// <summary>The portfolio, program, project or theme's id; null for work types and gap groups.</summary>
+    /// <summary>The portfolio, program, project, theme or business organization's id; null for work types and gap groups.</summary>
     public Guid? RecordId { get; init; }
 
-    /// <summary>The portfolio, program, project or theme's key; null for work types and gap groups.</summary>
+    /// <summary>The portfolio, program, project, theme or business organization's key; null for work types and gap groups.</summary>
     public string? RecordKey { get; init; }
+
+    /// <summary>
+    /// For a business organization group: its short code, which tells apart two organizations with one name. Null for any
+    /// other group.
+    /// </summary>
+    public string? RecordCode { get; init; }
 
     /// <summary>
     /// The group's display name: the record's or work type's name, or No project, No program or No theme for a gap

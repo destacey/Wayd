@@ -1,6 +1,8 @@
 using AwesomeAssertions;
 using Moq;
 using NodaTime;
+using Wayd.Common.Application.BusinessOrganizations.Dtos;
+using Wayd.Common.Application.BusinessOrganizations.Ownership.Queries;
 using Wayd.Common.Application.Interfaces;
 using Wayd.Common.Application.Requests.Organization;
 using Wayd.Common.Application.Requests.ProjectPortfolioManagement;
@@ -50,6 +52,13 @@ public sealed class GetTeamWorkDistributionQueryTests : IDisposable
         _dispatcher
             .Setup(d => d.Send(It.IsAny<GetTeamStructureQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((GetTeamStructureQuery q, CancellationToken _) => new TeamStructure(
+                q.TeamId,
+                [new TeamStructureTeam(_team.Id, _team.Key, _team.Code.Value, _team.Name, TeamType.Team)],
+                [],
+                []));
+        _dispatcher
+            .Setup(d => d.Send(It.IsAny<GetCurrentTeamStructureQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((GetCurrentTeamStructureQuery q, CancellationToken _) => new TeamStructure(
                 q.TeamId,
                 [new TeamStructureTeam(_team.Id, _team.Key, _team.Code.Value, _team.Name, TeamType.Team)],
                 [],
@@ -182,5 +191,92 @@ public sealed class GetTeamWorkDistributionQueryTests : IDisposable
 
         // Assert
         _dispatcher.Verify(d => d.Send(It.IsAny<GetProjectClassificationsQuery>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    private GetTeamWorkDistributionQuery ByOwner(TeamRelationships relationships) => Query() with
+    {
+        Options = ItemsByProject with { Dimension = WorkDistributionDimension.BusinessOrganization, TeamRelationships = relationships },
+    };
+
+    [Theory]
+    [InlineData(TeamRelationships.Current, "Asia Pacific")]
+    [InlineData(TeamRelationships.Historical, "Europe")]
+    public async Task Handle_ByBusinessOrganization_ReadsTheOwnersOfTheRelationships(TeamRelationships relationships, string expected)
+    {
+        // Arrange — the owner changed after the range, so only current relationships give the new one
+        var today = new LocalDate(2026, 11, 29);
+        var emea = new BusinessOrganizationReferenceDto(Guid.NewGuid(), 1, "EMEA", "Europe");
+        var apac = new BusinessOrganizationReferenceDto(Guid.NewGuid(), 2, "APAC", "Asia Pacific");
+        _dispatcher
+            .Setup(d => d.Send(It.Is<GetTeamOwnersQuery>(q => q.TeamIds.Single() == _team.Id && q.From == From && q.To == To), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new RecordOwners(
+                [new(_team.Id, emea.Id, From, To, null)],
+                new[] { emea }.ToDictionary(o => o.Id)));
+        _dispatcher
+            .Setup(d => d.Send(It.Is<GetCurrentTeamOwnersQuery>(q => q.TeamIds.Single() == _team.Id && q.Today == today), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new CurrentTeamOwners(new Dictionary<Guid, BusinessOrganizationReferenceDto> { [_team.Id] = apac }));
+        AddItem();
+
+        // Act
+        var result = await Handler().Handle(ByOwner(relationships), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Value!.Groups.Select(g => (g.Name, g.Items)).Should().Equal((expected, 1.0));
+    }
+
+    [Fact]
+    public async Task Handle_ByBusinessOrganization_WhileTheFeatureIsOff_Fails()
+    {
+        // Arrange
+        _dispatcher
+            .Setup(d => d.Send(It.IsAny<GetTeamOwnersQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((RecordOwners?)null);
+        AddItem();
+
+        // Act
+        var result = await Handler().Handle(ByOwner(TeamRelationships.Current), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Contain("Business Organizations feature is off");
+    }
+
+    [Fact]
+    public async Task Handle_ByCurrentRelationships_ReadsTheWorkOfTeamsThatHaveLeftToSayItIsLeftOut()
+    {
+        // Arrange — the team was beneath the team of teams all through the range, and is not now
+        var parent = new WorkTeamFaker(TeamType.TeamOfTeams).Generate();
+        _context.AddWorkTeam(parent);
+        var root = new TeamStructureTeam(parent.Id, parent.Key, parent.Code.Value, parent.Name, TeamType.TeamOfTeams);
+        var team = new TeamStructureTeam(_team.Id, _team.Key, _team.Code.Value, _team.Name, TeamType.Team);
+        _dispatcher
+            .Setup(d => d.Send(It.IsAny<GetTeamStructureQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TeamStructure(parent.Id, [root, team], [new(_team.Id, parent.Id, From, To)], []));
+        _dispatcher
+            .Setup(d => d.Send(It.IsAny<GetCurrentTeamStructureQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TeamStructure(parent.Id, [root], [], []));
+        AddItem();
+        var query = Query(parent.Id) with { Options = ItemsByProject with { TeamRelationships = TeamRelationships.Current } };
+
+        // Act
+        var result = await Handler().Handle(query, TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Value!.Summary.ItemsCompleted.Should().Be(0);
+        result.Value.LeftOut!.Items.Should().Be(1);
+        result.Value.LeftOut.Teams.Select(t => t.Id).Should().Equal(_team.Id);
+    }
+
+    [Fact]
+    public async Task Handle_AnyOtherDimension_DoesNotAskForOwners()
+    {
+        // Arrange
+        AddItem();
+
+        // Act
+        await Handler().Handle(Query(), TestContext.Current.CancellationToken);
+
+        // Assert
+        _dispatcher.Verify(d => d.Send(It.IsAny<GetTeamOwnersQuery>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }

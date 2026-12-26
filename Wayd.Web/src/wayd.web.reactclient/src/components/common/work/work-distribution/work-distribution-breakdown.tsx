@@ -4,6 +4,7 @@ import { Alert, Flex, Table, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import Link from 'next/link'
 import { FC } from 'react'
+import useAuth from '@/src/components/contexts/auth'
 import {
   WorkDistributionDimension,
   WorkDistributionGroupDto,
@@ -45,7 +46,12 @@ export const GroupName: FC<{
   swatch: GroupSwatch
   dimension: WorkDistributionDimension
 }> = ({ group, swatch, dimension }) => {
-  const href = groupHref(group, dimension)
+  const { hasPermissionClaim } = useAuth()
+  // A team's owner is named to everyone who can view the team, but not everyone can open it.
+  const canOpen =
+    dimension !== WorkDistributionDimension.BusinessOrganization ||
+    hasPermissionClaim('Permissions.BusinessOrganizations.View')
+  const href = canOpen ? groupHref(group, dimension) : undefined
   const label = groupLabel(group, dimension)
   const description = describeGroup(group, dimension)
 
@@ -266,6 +272,7 @@ export const dimensionTitle = (dimension: WorkDistributionDimension) =>
     [WorkDistributionDimension.Project]: 'Project',
     [WorkDistributionDimension.StrategicTheme]: 'Strategic Theme',
     [WorkDistributionDimension.WorkType]: 'Work Type',
+    [WorkDistributionDimension.BusinessOrganization]: 'Business Organization',
   })[dimension]
 
 const shareBarLabel = (rows: Row[], dimension: WorkDistributionDimension) =>

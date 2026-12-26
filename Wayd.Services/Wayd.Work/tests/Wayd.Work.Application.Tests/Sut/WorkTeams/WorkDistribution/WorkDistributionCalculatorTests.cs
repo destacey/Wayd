@@ -1,5 +1,7 @@
 using AwesomeAssertions;
 using NodaTime;
+using Wayd.Common.Application.BusinessOrganizations.Dtos;
+using Wayd.Common.Application.BusinessOrganizations.Ownership.Queries;
 using Wayd.Common.Application.Requests.Organization;
 using Wayd.Common.Application.Requests.ProjectPortfolioManagement;
 using Wayd.Common.Domain.Enums.Organization;
@@ -486,5 +488,215 @@ public sealed class WorkDistributionCalculatorTests
 
         // Assert
         result.Groups.Single().LargestContributor.Should().Be(new WorkDistributionContributorDto(Mobile.Id, Mobile.Code, Mobile.Name, 2, 2));
+    }
+
+    private static readonly BusinessOrganizationReferenceDto Emea = new(Guid.NewGuid(), 1, "EMEA", "Europe");
+    private static readonly BusinessOrganizationReferenceDto Apac = new(Guid.NewGuid(), 2, "APAC", "Asia Pacific");
+    private static readonly LocalDate HandOver = new(2026, 8, 15);
+    private static readonly LocalDate Today = new(2026, 11, 29);
+
+    private static WorkDistributionOwners Owners(params (TeamStructureTeam Team, BusinessOrganizationReferenceDto Owner, LocalDate Start, LocalDate End)[] periods) => new(
+        new RecordOwners(
+            [.. periods.Select(p => new ResolvedOwnerPeriod(p.Team.Id, p.Owner.Id, p.Start, p.End, null))],
+            new[] { Emea, Apac }.ToDictionary(o => o.Id)),
+        Today,
+        new CurrentTeamOwners(periods.GroupBy(p => p.Team.Id).ToDictionary(g => g.Key, g => g.MaxBy(p => p.Start).Owner)));
+
+    private TeamWorkDistributionDto CalculateByOwner(
+        IReadOnlyList<WorkDistributionItem> items, WorkDistributionOwners owners, TeamRelationships relationships, TeamStructure? structure = null) =>
+        WorkDistributionCalculator.Calculate(
+            RootNavigation, From, To, TeamReportCalendar.Utc, structure ?? Structure(), items, _projects,
+            ItemsByPortfolio with { Dimension = WorkDistributionDimension.BusinessOrganization, TeamRelationships = relationships }, owners);
+
+    [Theory]
+    [InlineData(TeamRelationships.Current, 0, 3)]
+    [InlineData(TeamRelationships.Historical, 2, 1)]
+    public void Calculate_ByBusinessOrganization_PutsWorkUnderTheOwnerOfTheRelationships(TeamRelationships relationships, double emea, double apac)
+    {
+        // Arrange — one item on the last day under Europe, one on the first under Asia Pacific
+        var owners = Owners((Payments, Emea, From, HandOver.PlusDays(-1)), (Payments, Apac, HandOver, Today));
+        List<WorkDistributionItem> items =
+            [Item(Payments, doneOn: Early), Item(Payments, doneOn: HandOver.PlusDays(-1)), Item(Payments, doneOn: HandOver)];
+
+        // Act
+        var result = CalculateByOwner(items, owners, relationships);
+
+        // Assert
+        (result.Groups.SingleOrDefault(g => g.RecordId == Emea.Id)?.Items ?? 0).Should().Be(emea);
+        var group = result.Groups.Single(g => g.RecordId == Apac.Id);
+        (group.Items, group.Name, group.RecordKey, group.RecordCode, group.Kind).Should().Be((apac, "Asia Pacific", "2", "APAC", WorkDistributionGroupKind.Record));
+        (result.Dimension, result.TeamRelationships).Should().Be((WorkDistributionDimension.BusinessOrganization, relationships));
+    }
+
+    [Theory]
+    [InlineData(TeamRelationships.Current)]
+    [InlineData(TeamRelationships.Historical)]
+    public void Calculate_ByBusinessOrganization_NamesAChangeOnceForEveryTeamThatChangedWithIt(TeamRelationships relationships)
+    {
+        // Arrange
+        var owners = Owners(
+            (Payments, Emea, From, HandOver.PlusDays(-1)), (Payments, Apac, HandOver, Today),
+            (Mobile, Emea, From, HandOver.PlusDays(-1)), (Mobile, Apac, HandOver, Today));
+
+        // Act
+        var result = CalculateByOwner([Item(Payments), Item(Mobile)], owners, relationships);
+
+        // Assert
+        var change = result.OwnerChanges.Should().ContainSingle().Subject;
+        (change.Date, change.From, change.To).Should().Be((HandOver, Emea, Apac));
+        change.Teams.Select(t => t.Name).Should().Equal("Mobile Team", "Payments Team");
+    }
+
+    [Fact]
+    public void Calculate_ByBusinessOrganization_LeavesOutChangesOutsideTheRangeAndOfTeamsWithNoWork()
+    {
+        // Arrange — Payments changes the day after the range, Mobile inside it but without completed work
+        var owners = Owners(
+            (Payments, Emea, From, To), (Payments, Apac, To.PlusDays(1), Today),
+            (Mobile, Emea, From, HandOver.PlusDays(-1)), (Mobile, Apac, HandOver, Today));
+
+        // Act
+        var result = CalculateByOwner([Item(Payments)], owners, TeamRelationships.Historical);
+
+        // Assert
+        result.OwnerChanges.Should().BeEmpty();
+        result.Groups.Select(g => g.Name).Should().Equal("Europe");
+    }
+
+    [Fact]
+    public void Calculate_ByBusinessOrganization_ATeamThatTakesItsOwnerByJoiningHasNotChangedOwner()
+    {
+        // Arrange
+        var structure = Structure(
+        [
+            new(Engineering.Id, Root.Id, From.PlusYears(-1), null),
+            new(Mobile.Id, Engineering.Id, HandOver, null),
+        ]);
+        var owners = Owners((Mobile, Emea, From, HandOver.PlusDays(-1)), (Mobile, Apac, HandOver, Today));
+
+        // Act
+        var result = CalculateByOwner([Item(Mobile, doneOn: Late)], owners, TeamRelationships.Historical, structure);
+
+        // Assert
+        result.Summary.ItemsCompleted.Should().Be(1);
+        result.OwnerChanges.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Calculate_ByBusinessOrganization_OnATeamsOwnReport_ComparesOnlyTheDaysItWasActive()
+    {
+        // Arrange — the tree's top answers for the days before the team existed and after it closed
+        var opened = new LocalDate(2026, 7, 15);
+        var closed = new LocalDate(2026, 9, 15);
+        var structure = new TeamStructure(Payments.Id, [Payments with { ActiveFrom = opened, ActiveTo = closed }], [], []);
+        var owners = Owners(
+            (Payments, Emea, From, opened.PlusDays(-1)),
+            (Payments, Apac, opened, HandOver.PlusDays(-1)),
+            (Payments, Emea, HandOver, closed),
+            (Payments, Apac, closed.PlusDays(1), Today));
+
+        // Act
+        var result = CalculateByOwner([Item(Payments, doneOn: Late)], owners, TeamRelationships.Historical, structure);
+
+        // Assert
+        result.OwnerChanges.Select(c => (c.Date, c.From.Code, c.To.Code)).Should().Equal((HandOver, "APAC", "EMEA"));
+    }
+
+    [Fact]
+    public void Calculate_ByBusinessOrganization_NamesAMoveBetweenParentsWithDifferentOwners()
+    {
+        // Arrange
+        var structure = Structure(
+        [
+            new(Engineering.Id, Root.Id, From.PlusYears(-1), null),
+            new(Experience.Id, Root.Id, From.PlusYears(-1), null),
+            new(Mobile.Id, Engineering.Id, From.PlusYears(-1), HandOver.PlusDays(-1)),
+            new(Mobile.Id, Experience.Id, HandOver, null),
+        ]);
+        var owners = Owners((Mobile, Emea, From, HandOver.PlusDays(-1)), (Mobile, Apac, HandOver, Today));
+
+        // Act
+        var result = CalculateByOwner([Item(Mobile)], owners, TeamRelationships.Current, structure);
+
+        // Assert
+        result.OwnerChanges.Select(c => (c.Date, c.From.Code, c.To.Code)).Should().Equal((HandOver, "EMEA", "APAC"));
+    }
+
+    [Fact]
+    public void Calculate_ByBusinessOrganization_LeavesOutAPlannedChange()
+    {
+        // Arrange
+        var owners = Owners((Payments, Emea, From, HandOver.PlusDays(-1)), (Payments, Apac, HandOver, To))
+            with { Today = HandOver.PlusDays(-1) };
+
+        // Act
+        var result = CalculateByOwner([Item(Payments)], owners, TeamRelationships.Current);
+
+        // Assert
+        result.OwnerChanges.Should().BeEmpty();
+    }
+
+    private static readonly WorkDistributionOptions Current = ItemsByPortfolio with { TeamRelationships = TeamRelationships.Current };
+
+    /// <summary>The structure by current relationships, with each team beneath the one parent it has now.</summary>
+    private static TeamStructure CurrentStructure(IReadOnlyList<TeamStructureTeam> teams, params (TeamStructureTeam Child, TeamStructureTeam Parent)[] memberships) => new(
+        Root.Id,
+        [Root, .. teams],
+        [.. memberships.Select(m => new TeamStructureMembership(m.Child.Id, m.Parent.Id, LocalDate.MinIsoValue, null))],
+        []);
+
+    [Fact]
+    public void Calculate_ByCurrentRelationships_CountsAllOfATeamsWorkUnderItsPresentParent()
+    {
+        // Arrange — Mobile moved from Engineering to Experience between its two items
+        var structure = CurrentStructure([Engineering, Experience, Mobile], (Engineering, Root), (Experience, Root), (Mobile, Experience));
+
+        // Act
+        var result = Calculate([Item(Mobile, doneOn: Early), Item(Mobile, doneOn: Late)], Current, structure);
+
+        // Assert
+        result.Teams.Select(t => (t.Name, t.Items)).Should().Equal(("Platform ART", 2), ("Engineering", 0), ("Experience", 2), ("Mobile Team", 2));
+        result.TeamRelationships.Should().Be(TeamRelationships.Current);
+        result.LeftOut.Should().BeNull();
+    }
+
+    [Fact]
+    public void Calculate_ByCurrentRelationships_SaysWhatIsLeftOutBecauseItsTeamHasMovedOut()
+    {
+        // Arrange — Mobile was under the root until the hand-over, so only its early item was ever this report's work
+        var historical = Structure(
+        [
+            new(Engineering.Id, Root.Id, From.PlusYears(-1), null),
+            new(Payments.Id, Engineering.Id, From.PlusYears(-1), null),
+            new(Mobile.Id, Engineering.Id, From.PlusYears(-1), HandOver.PlusDays(-1)),
+        ]);
+        var structure = CurrentStructure([Engineering, Payments], (Engineering, Root), (Payments, Engineering));
+
+        // Act
+        var result = WorkDistributionCalculator.Calculate(
+            RootNavigation, From, To, TeamReportCalendar.Utc, structure,
+            [Item(Payments), Item(Mobile, doneOn: Early), Item(Mobile, doneOn: Late)], _projects, Current, historical: historical);
+
+        // Assert
+        result.Summary.ItemsCompleted.Should().Be(1);
+        result.LeftOut!.Items.Should().Be(1);
+        result.LeftOut.Teams.Should().Equal(new WorkDistributionTeamReferenceDto(Mobile.Id, Mobile.Code, Mobile.Name));
+    }
+
+    [Fact]
+    public void Calculate_ByCurrentRelationships_ListsTeamsClosedBeforeTheRangeOnlyWhenTheyHoldUpWork()
+    {
+        // Arrange — Engineering closed long ago but Payments, which did work, is still placed beneath it
+        var longAgo = From.PlusYears(-1);
+        var engineering = Engineering with { ActiveTo = longAgo };
+        var experience = Experience with { ActiveTo = longAgo };
+        var structure = CurrentStructure([engineering, experience, Payments, Mobile with { ActiveTo = longAgo }],
+            (engineering, Root), (experience, Root), (Payments, engineering), (Mobile, experience));
+
+        // Act
+        var result = Calculate([Item(Payments)], Current, structure);
+
+        // Assert
+        result.Teams.Select(t => t.Name).Should().Equal("Platform ART", "Engineering", "Payments Team");
     }
 }

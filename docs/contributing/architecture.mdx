@@ -325,13 +325,18 @@ of `ManageTeams`, or any new FK to a copy, needs the same guard.
 A copy is worth keeping when a domain writes against the concept or reads it on every request. A report
 that only needs another domain's data now and then asks the owner instead, through a request in
 `Common.Application/Requests` that the owning module handles. The team work distribution report
-(`GetTeamWorkDistributionQuery`, Work) does this twice:
+(`GetTeamWorkDistributionQuery`, Work) does this for each area it needs:
 
 - `GetTeamStructureQuery` (Organization) returns a team and every team beneath it over a date range as
   **dated membership edges** plus each team's sizing periods, not one resolved tree — a team can change
-  parents inside the window, and work belongs to the parent it had on the day it was done.
+  parents inside the window, and by `TeamRelationships.Historical` work belongs to the parent it had on the day it was
+  done. `GetCurrentTeamStructureQuery` answers for `TeamRelationships.Current`: one parent per team, today's, or the last
+  one for a closed team.
 - `GetProjectClassificationsQuery` (PPM) returns each project's portfolio, program and **effective themes**
   (the project's own, or its program's when it has none).
+- `GetTeamOwnersQuery` (Organization), only when grouping by business organization, returns each team's owners as
+  **dated periods** from the platform's `GetRecordOwnersQuery`, or null while the feature flag is off. `GetCurrentTeamOwnersQuery`
+  gives the one owner each team has by current relationships.
 
 Keep the calculation out of the handler: `WorkDistributionCalculator` is a pure function over those results and
 the queried work items, so its rules are unit tested without a context or a dispatcher.

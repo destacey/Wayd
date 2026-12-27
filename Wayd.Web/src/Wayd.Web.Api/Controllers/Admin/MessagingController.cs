@@ -1,5 +1,7 @@
 using JasperFx.Core;
+using Wayd.Common.Application.Interfaces;
 using Wayd.Common.Application.Models;
+using Wayd.Infrastructure.Messaging;
 using Wayd.Web.Api.Extensions;
 using Wayd.Web.Api.Models.Admin.Messaging;
 using Wolverine.Persistence.Durability;
@@ -15,9 +17,13 @@ namespace Wayd.Web.Api.Controllers.Admin;
 /// </summary>
 [Route("api/admin/messaging")]
 [ApiController]
-public class MessagingController(IMessageStore messageStore) : ControllerBase
+public class MessagingController(IMessageStore messageStore, ICurrentPrincipal currentPrincipal) : ControllerBase
 {
+    private const string HiddenContentDocs =
+        "A message about an intake request or a roadmap can name a private one, so its exception message and body are returned only while the caller has admin access on for that area, and never to a token. Otherwise both are null and `hiddenArea` names the area.";
+
     private readonly IMessageStore _messageStore = messageStore;
+    private readonly ICurrentPrincipal _currentPrincipal = currentPrincipal;
 
     [HttpGet("counts")]
     [MustHavePermission(ApplicationAction.View, ApplicationResource.Messaging)]
@@ -39,6 +45,7 @@ public class MessagingController(IMessageStore messageStore) : ControllerBase
     [HttpGet("dead-letters")]
     [MustHavePermission(ApplicationAction.View, ApplicationResource.Messaging)]
     [EndpointSummary("Get a page of dead-lettered messages, optionally filtered by message type, exception type, and time range.")]
+    [EndpointDescription(HiddenContentDocs)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(HttpValidationProblemDetails), StatusCodes.Status422UnprocessableEntity)]
     public async Task<ActionResult<PagedResponse<DeadLetterMessageResponse>>> GetDeadLetters(
@@ -67,16 +74,23 @@ public class MessagingController(IMessageStore messageStore) : ControllerBase
 
         var results = await _messageStore.DeadLetters.QueryAsync(query, cancellationToken);
 
+        List<DeadLetterMessageResponse> items = [];
+        foreach (var envelope in results.Envelopes)
+        {
+            items.Add(DeadLetterMessageResponse.From(envelope, await HiddenArea(envelope, cancellationToken)));
+        }
+
         return Ok(new PagedResponse<DeadLetterMessageResponse>(
-            [.. results.Envelopes.Select(DeadLetterMessageResponse.From)], results.TotalCount, paging.Page, paging.PageSize));
+            items, results.TotalCount, paging.Page, paging.PageSize));
     }
 
     [HttpGet("dead-letters/{id:guid}")]
     [MustHavePermission(ApplicationAction.View, ApplicationResource.Messaging)]
     [EndpointSummary("Get the full detail of a dead-lettered message, including its serialized body.")]
+    [EndpointDescription(HiddenContentDocs)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<DeadLetterMessageDetailsResponse>> GetDeadLetterById(Guid id)
+    public async Task<ActionResult<DeadLetterMessageDetailsResponse>> GetDeadLetterById(Guid id, CancellationToken cancellationToken)
     {
         var envelope = await _messageStore.DeadLetters.DeadLetterEnvelopeByIdAsync(id, null);
         if (envelope is null)
@@ -84,8 +98,16 @@ public class MessagingController(IMessageStore messageStore) : ControllerBase
             return NotFound();
         }
 
-        return Ok(DeadLetterMessageDetailsResponse.From(envelope, DeadLetterMessageResponse.From(envelope)));
+        var summary = DeadLetterMessageResponse.From(envelope, await HiddenArea(envelope, cancellationToken));
+        return Ok(DeadLetterMessageDetailsResponse.From(envelope, summary));
     }
+
+    /// <summary>The area whose private records the message can name and the caller may not read, or null.</summary>
+    private async Task<ElevationArea?> HiddenArea(DeadLetterEnvelope envelope, CancellationToken cancellationToken) =>
+        StoredMessageContent.AreaOf(envelope.MessageType, envelope.Envelope.Data) is { } area
+        && !await _currentPrincipal.HoldsPermission(ApplicationPermissions.PermissionFor(area), cancellationToken)
+            ? area
+            : null;
 
     [HttpPost("dead-letters/replay")]
     [MustHavePermission(ApplicationAction.Run, ApplicationResource.Messaging)]

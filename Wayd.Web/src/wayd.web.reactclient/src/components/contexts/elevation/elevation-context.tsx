@@ -31,6 +31,8 @@ import ElevationForm from './elevation-form'
 import { refreshCache } from './refresh-cache'
 
 export interface ElevationContextType {
+  /** Whether the server has said which areas there are and what is on. */
+  isKnown: boolean
   /** The areas the user's roles let them elevate; empty for most users. */
   availableAreas: ElevationAreaDto[]
   /** The elevation in effect, or null. */
@@ -40,6 +42,8 @@ export interface ElevationContextType {
    * on. The area of the page it is opened from starts selected.
    */
   openElevation: () => void
+  /** Opens the same form with `area` selected, whatever page it is opened from. */
+  openElevationFor: (area: ElevationArea) => void
   /** Changes when the page has to be mounted afresh. */
   pageKey: number
   /** Mounts the page afresh, with nothing cached. */
@@ -47,9 +51,11 @@ export interface ElevationContextType {
 }
 
 export const ElevationContext = createContext<ElevationContextType>({
+  isKnown: false,
   availableAreas: [],
   active: null,
   openElevation: () => {},
+  openElevationFor: () => {},
   pageKey: 0,
   reloadPage: () => {},
 })
@@ -165,9 +171,11 @@ export const ElevationProvider = ({ children }: PropsWithChildren) => {
   return (
     <ElevationContext.Provider
       value={{
+        isKnown: !!known,
         availableAreas,
         active,
         openElevation: () => setFormArea({ area: areaForPath(pathname) }),
+        openElevationFor: (area) => setFormArea({ area }),
         pageKey,
         reloadPage,
       }}

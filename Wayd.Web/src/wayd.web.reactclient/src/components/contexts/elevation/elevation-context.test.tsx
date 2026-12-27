@@ -45,6 +45,11 @@ vi.mock(import('@/src/hooks'), async (importOriginal) =>
   ),
 )
 
+vi.mock(import('@/src/services/api/messaging'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  messagingGetDeadLetterById: () => mockDeadLetter(),
+}))
+
 vi.mock('@/src/services/api/search', () => ({
   searchSearch: () => mockSearch(),
 }))
@@ -57,6 +62,7 @@ import {
   type DiscussionTarget,
   discussionTag,
 } from '@/src/store/features/common/discussion-tags'
+import { useGetDeadLetterByIdQuery } from '@/src/store/features/admin/messaging-api'
 import { QueryTags } from '@/src/store/features/query-tags'
 import { useGlobalSearchQuery } from '@/src/store/features/search/search-api'
 import {
@@ -98,6 +104,7 @@ const mockProject = vi.fn()
 const mockSlowReport = vi.fn()
 const mockNotes = vi.fn()
 const mockSearch = vi.fn()
+const mockDeadLetter = vi.fn()
 const probeApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     probeRoadmaps: builder.query<string, void>({
@@ -124,12 +131,15 @@ const probeApi = apiSlice.injectEndpoints({
 
 const Page = () => {
   const { data } = probeApi.useProbeRoadmapsQuery()
-  const { active, openElevation } = useElevation()
+  const { active, openElevation, openElevationFor } = useElevation()
   return (
     <>
       <div data-testid="roadmaps">{data}</div>
       <div data-testid="active">{active?.areas.join() ?? 'none'}</div>
       <button onClick={openElevation}>Open</button>
+      <button onClick={() => openElevationFor('StoryMaps')}>
+        Open Story Maps
+      </button>
     </>
   )
 }
@@ -162,6 +172,11 @@ const Notes = (target: DiscussionTarget) => (
 const Search = () => {
   const { data } = useGlobalSearchQuery({ query: 'plan' })
   return <div data-testid="search">{JSON.stringify(data)}</div>
+}
+
+const FailedMessage = () => {
+  const { data } = useGetDeadLetterByIdQuery('m-1')
+  return <div data-testid="message">{data?.body}</div>
 }
 
 const NotFound = () => {
@@ -450,6 +465,31 @@ describe('ElevationProvider', () => {
     )
   })
 
+  it.each(['DemandManagement', 'Roadmaps'] as const)(
+    'drops the content of a failed message when %s ends',
+    async (area) => {
+      // Arrange
+      mockGet.mockResolvedValue(elevation([area], [area]))
+      mockDeadLetter.mockResolvedValue({ body: 'Private title' })
+      const store = renderPage(<FailedMessage />)
+      await waitFor(() =>
+        expect(screen.getByTestId('message')).toHaveTextContent(
+          'Private title',
+        ),
+      )
+
+      // Act
+      mockGet.mockResolvedValue(elevation([], [area]))
+      mockDeadLetter.mockRejectedValue(new Error('Refused'))
+      await refetchElevation(store)
+
+      // Assert
+      await waitFor(() =>
+        expect(screen.getByTestId('message')).toBeEmptyDOMElement(),
+      )
+    },
+  )
+
   it('asks again after a failed first request, and only then', async () => {
     // Arrange
     vi.useFakeTimers({ shouldAdvanceTime: true })
@@ -535,6 +575,35 @@ describe('ElevationProvider', () => {
       expect(mockMessage.success).toHaveBeenCalledWith('Admin access is on.'),
     )
   })
+
+  it.each([
+    ['nothing is on', [], 'Turn On Admin Access'],
+    ['another area is on', ['Roadmaps'], 'Add Areas'],
+  ] as const)(
+    'opens for a given area, whatever the page, while %s',
+    async (_, active, title) => {
+      // Arrange
+      mockPathname = '/planning/roadmaps/12'
+      mockGet.mockResolvedValue(
+        elevation([...active], ['Roadmaps', 'StoryMaps', 'PlanningPoker']),
+      )
+      renderPage()
+      await waitFor(() => expect(mockGet).toHaveBeenCalled())
+
+      // Act
+      await waitFor(() => {
+        fireEvent.click(screen.getByText('Open Story Maps'))
+        expect(screen.getByRole('dialog')).toBeInTheDocument()
+      })
+
+      // Assert
+      expect(screen.getByRole('dialog')).toHaveTextContent(title)
+      expect(screen.getByRole('checkbox', { name: /Story Maps/ })).toBeChecked()
+      expect(
+        screen.getByRole('checkbox', { name: /PlanningPoker/ }),
+      ).not.toBeChecked()
+    },
+  )
 
   it('offers only the areas not yet on, with no reason or duration, while access is on', async () => {
     // Arrange

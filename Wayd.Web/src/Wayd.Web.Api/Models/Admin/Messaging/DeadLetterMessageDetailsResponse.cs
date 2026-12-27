@@ -8,7 +8,10 @@ namespace Wayd.Web.Api.Models.Admin.Messaging;
 /// </summary>
 public class DeadLetterMessageDetailsResponse : DeadLetterMessageResponse
 {
-    /// <summary>The message body as UTF-8 text, normally JSON; null when the envelope carries no body.</summary>
+    /// <summary>
+    /// The message body as UTF-8 text, normally JSON; null when the envelope carries no body or
+    /// <c>hiddenArea</c> is set.
+    /// </summary>
     public string? Body { get; set; }
 
     /// <summary>The body's content type, such as <c>application/json</c>.</summary>
@@ -36,7 +39,8 @@ public class DeadLetterMessageDetailsResponse : DeadLetterMessageResponse
             SentAt = summary.SentAt,
             Replayable = summary.Replayable,
             Attempts = summary.Attempts,
-            Body = envelope.Envelope.Data is { Length: > 0 } data ? Encoding.UTF8.GetString(data) : null,
+            HiddenArea = summary.HiddenArea,
+            Body = summary.HiddenArea is null && envelope.Envelope.Data is { Length: > 0 } data ? Encoding.UTF8.GetString(data) : null,
             ContentType = envelope.Envelope.ContentType,
             CorrelationId = envelope.Envelope.CorrelationId,
             Destination = envelope.Envelope.Destination?.ToString(),

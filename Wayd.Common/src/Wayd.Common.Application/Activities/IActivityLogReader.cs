@@ -62,4 +62,20 @@ public interface IActivityLogReader : IScopedService
         IReadOnlyCollection<string> eventTypes,
         PageRequest? paging = null,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Reads one page of an aggregate's activity entries without those of the given event types, newest first. The
+    /// total count leaves them out too, so it does not disclose that anything was withheld.
+    /// </summary>
+    /// <param name="aggregateId">The aggregate root identifier.</param>
+    /// <param name="aggregateType">The aggregate type name.</param>
+    /// <param name="hiddenEventTypes">The event type names the reader may not see.</param>
+    /// <param name="paging">The page to read, already validated by the calling query; null for the first page at the default size.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<PagedResponse<ActivityLogDto>> ReadWithoutEventTypes(
+        Guid aggregateId,
+        string aggregateType,
+        IReadOnlyCollection<string> hiddenEventTypes,
+        PageRequest? paging = null,
+        CancellationToken cancellationToken = default);
 }

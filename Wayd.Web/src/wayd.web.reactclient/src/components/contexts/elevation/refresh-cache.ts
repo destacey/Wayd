@@ -12,6 +12,7 @@ const TAGS_BY_AREA: Record<ElevationArea, QueryTags[]> = {
     QueryTags.Roadmap,
     QueryTags.RoadmapItem,
     QueryTags.RoadmapActivity,
+    QueryTags.DeadLetterMessage,
   ],
   StoryMaps: [
     QueryTags.StoryMap,
@@ -28,6 +29,7 @@ const TAGS_BY_AREA: Record<ElevationArea, QueryTags[]> = {
     QueryTags.IntakeRequestEstimate,
     QueryTags.PokerSession,
     QueryTags.PokerSessionRound,
+    QueryTags.DeadLetterMessage,
   ],
   TimeAway: [QueryTags.EmployeeTimeAway],
 }

@@ -35,6 +35,8 @@ describe('ProfileMenu admin access', () => {
       availableAreas: [roadmaps],
       active: null,
       openElevation: mockOpen,
+      isKnown: true,
+      openElevationFor: vi.fn(),
     })
     await openMenu()
 
@@ -54,6 +56,7 @@ describe('ProfileMenu admin access', () => {
       availableAreas,
       active,
       openElevation: mockOpen,
+      openElevationFor: vi.fn(),
     })
 
     // Act

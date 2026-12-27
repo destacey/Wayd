@@ -34,6 +34,8 @@ const arrange = (active: string[]) =>
         }
       : null,
     openElevation: mockOpen,
+    isKnown: true,
+    openElevationFor: vi.fn(),
   })
 
 describe('ElevationIndicator', () => {

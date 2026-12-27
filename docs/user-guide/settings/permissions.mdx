@@ -44,7 +44,7 @@ Some records are private to the people on them, and some permissions open them a
 | **Roadmaps** | `Permissions.Roadmaps.Administer` | Every private roadmap, and managing any roadmap |
 | **Story Maps** | `Permissions.StoryMaps.Administer` | Every private story map, and managing any map |
 | **Planning Poker** | `Permissions.PokerSessions.Administer` | Every private session, and running any session |
-| **Demand Management** | `Permissions.IntakeRequests.Administer` | Requests on every desk, private desks and internal notes included, and acting as Desk Admin on any desk |
+| **Demand Management** | `Permissions.IntakeRequests.Administer` | Requests on every desk, private desks and internal notes included, acting as Desk Admin on any desk, and the content of [failed messages](./index.mdx#messaging) about requests |
 | **Time Away** | `Permissions.EmployeeTimeAway.Administer` | Why anyone is away, and recording time away for anyone |
 
 This applies to every role that grants one of these permissions, the seeded **Admin** role included. Every other permission works all the time.
@@ -64,7 +64,7 @@ While it is on, every page shows **Admin access** in the header with the time le
 - **Adding an area does not extend it.** To have longer, end it and turn it on again.
 - **It never applies to a token.** A [personal access token](../../getting-started/mcp-server.mdx) or an application you connected, such as an AI agent, reads and changes only what you could without admin access, even while yours is on.
 - **An account change ends it.** Deactivating the user, or taking away the permission behind any area that is on, ends all of it. Undoing the change does not bring it back; it has to be turned on again.
-- **It is recorded.** Turning it on (with the areas, reason and duration), adding an area and its ending early appear in your user's **Activity**.
+- **It is recorded.** Turning it on (with the areas, reason and duration), adding an area and its ending early appear in your user's **Activity**. Only you and holders of `Permissions.AccessElevations.View` see those entries. Opening a user's page to read them, your own included, also needs `Permissions.Users.View`.
 - **An administrator still counts as one.** The rule that [Wayd keeps at least one administrator](#user-administration-and-privileged-permissions) looks at what roles grant, whether or not admin access is on.
 
 :::note[What this does and does not do]
@@ -89,6 +89,7 @@ Every permission Wayd defines, as **Settings → Access → Roles** groups them.
 | Identity | `Roles` | `View`, `Manage` (privileged) |
 | Identity | `PrivilegedUsers` | `Manage` (privileged; see [User administration](#user-administration-and-privileged-permissions)) |
 | Identity | `Permissions` | `View` |
+| Identity | `AccessElevations` | `View`: who turned on [admin access](#admin-access), when, for which areas and why |
 | Identity | `OidcProviders` | `View`, `Create`, `Update`, `Delete` (all but `View` privileged) |
 | Identity | `RateLimits` | `Elevated` (see [Elevated rate limits](#elevated-rate-limits)) |
 | Employees | `Employees` | `View`, `Create`, `Update`, `Delete`, `Import` |
@@ -381,6 +382,10 @@ When a PPM or sprint action is missing from a menu or rejected on submit, it is 
 **Administrators turn on admin access to see private records.** Holders of `Permissions.Roadmaps.Administer`, `Permissions.StoryMaps.Administer`, `Permissions.PokerSessions.Administer`, `Permissions.IntakeRequests.Administer` or `Permissions.EmployeeTimeAway.Administer`, members of the seeded **Admin** role included, no longer see private records or manage records they are not on until they [turn on admin access](#admin-access). It applies to every organization on upgrade and cannot be switched off. No role changes. A script, service account or connected application that relied on one of these permissions loses what it gave, because a token never has admin access: name its account on the records it works with instead, as an owner, facilitator or desk member.
 
 **Setting up Demand Management has its own permission.** Creating desks, managing channels and request tags, and importing requests now need `Permissions.DemandManagement.Manage` in place of `Permissions.IntakeRequests.Administer`. The upgrade gives it to every role that held `IntakeRequests.Administer`, and it needs no admin access.
+
+**Who sees when admin access was on has its own permission.** On another person's Activity, entries about admin access, with the reasons given, need `Permissions.AccessElevations.View`; `Permissions.Users.View` alone no longer shows them. The seeded **Admin** role holds it. Grant it, too, to any role of your own that is meant to hold every permission: a role missing one no longer counts as an administrator.
+
+**Some failed messages need admin access to read.** The content of a failed message about an intake request is shown on **Settings → System → Messaging** only while the reader has admin access on for Demand Management.
 
 **Links follow the record they are on.** `Permissions.Links.View`, `.Create`, `.Update` and `.Delete` are deleted from every role, with nothing in their place; see [Links](#links-the-record-they-are-on). Someone who could change links everywhere may no longer be able to on a project, program or portfolio they do not lead, or a sprint whose team they are not on. The upgrade removes links whose record was deleted, and completes an address saved with no scheme, such as `example.com/page`, with `https://`; one saved with another scheme, such as `ftp://`, is kept. New and changed addresses must start with `http://` or `https://`.
 

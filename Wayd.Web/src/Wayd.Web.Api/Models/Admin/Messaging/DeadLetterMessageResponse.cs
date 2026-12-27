@@ -1,3 +1,4 @@
+using Wayd.Common.Domain.Authorization;
 using Wolverine.Persistence.Durability;
 
 namespace Wayd.Web.Api.Models.Admin.Messaging;
@@ -22,7 +23,10 @@ public class DeadLetterMessageResponse
     /// <summary>Type of the exception that moved the message to the dead letter queue.</summary>
     public string? ExceptionType { get; set; }
 
-    /// <summary>Message of the exception that moved the message to the dead letter queue.</summary>
+    /// <summary>
+    /// Message of the exception that moved the message to the dead letter queue; null when <c>hiddenArea</c> is
+    /// set.
+    /// </summary>
     public string? ExceptionMessage { get; set; }
 
     /// <summary>When the message was originally sent.</summary>
@@ -34,7 +38,13 @@ public class DeadLetterMessageResponse
     /// <summary>How many times handling the message was attempted before it was dead-lettered.</summary>
     public int Attempts { get; set; }
 
-    internal static DeadLetterMessageResponse From(DeadLetterEnvelope envelope)
+    /// <summary>
+    /// The area to turn on admin access for before the exception message and body are returned, because they can name
+    /// a private record; null when nothing is withheld.
+    /// </summary>
+    public ElevationArea? HiddenArea { get; set; }
+
+    internal static DeadLetterMessageResponse From(DeadLetterEnvelope envelope, ElevationArea? hiddenArea)
     {
         return new DeadLetterMessageResponse
         {
@@ -43,10 +53,11 @@ public class DeadLetterMessageResponse
             ReceivedAt = envelope.ReceivedAt,
             Source = envelope.Source,
             ExceptionType = envelope.ExceptionType,
-            ExceptionMessage = envelope.ExceptionMessage,
+            ExceptionMessage = hiddenArea is null ? envelope.ExceptionMessage : null,
             SentAt = envelope.SentAt,
             Replayable = envelope.Replayable,
             Attempts = envelope.Envelope.Attempts,
+            HiddenArea = hiddenArea,
         };
     }
 }

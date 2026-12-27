@@ -21,6 +21,9 @@ public sealed class SkipConcurrentExecutionAttributeTests : IDisposable
         internal static SemaphoreSlim Started = new(0);
         internal static SemaphoreSlim Finish = new(0);
 
+        /// <summary>Released each time a locked-out run is compared with the run holding the lock.</summary>
+        internal static SemaphoreSlim Compared = new(0);
+
         [SkipConcurrentExecution]
         public static async Task Held()
         {
@@ -62,8 +65,11 @@ public sealed class SkipConcurrentExecutionAttributeTests : IDisposable
     /// <summary>A run covers another of the same method when both are for the same scope.</summary>
     public sealed class SameScope : IRunCoverage
     {
-        public bool Covers(Hangfire.Common.Job running, Hangfire.Common.Job started) =>
-            Equals(running.Args[0], started.Args[0]);
+        public bool Covers(Hangfire.Common.Job running, Hangfire.Common.Job started)
+        {
+            Jobs.Compared.Release();
+            return Equals(running.Args[0], started.Args[0]);
+        }
     }
 
     private readonly InMemoryStorage _storage = new();
@@ -74,6 +80,7 @@ public sealed class SkipConcurrentExecutionAttributeTests : IDisposable
     {
         Jobs.Started = new SemaphoreSlim(0);
         Jobs.Finish = new SemaphoreSlim(0);
+        Jobs.Compared = new SemaphoreSlim(0);
         _client = new BackgroundJobClient(_storage);
         _server = new BackgroundJobServer(new BackgroundJobServerOptions { WorkerCount = 3 }, _storage);
     }
@@ -180,11 +187,11 @@ public sealed class SkipConcurrentExecutionAttributeTests : IDisposable
         // Arrange — "b" waits behind the holder "a", which covers neither
         await StartRun(() => Jobs.HeldFor("a"));
         var waiting = _client.Enqueue(() => Jobs.HeldFor("b"));
-        await WaitForState(waiting, ProcessingState.StateName);
+        await WaitForLockedOutRun();
 
         // Act — a second "b" is covered by the waiting one, which may yet time out or be overtaken
         var alsoWaiting = _client.Enqueue(() => Jobs.HeldFor("b"));
-        await WaitForState(alsoWaiting, ProcessingState.StateName);
+        await WaitForLockedOutRun();
         Jobs.Finish.Release();
         for (var run = 0; run < 2; run++)
         {
@@ -233,6 +240,14 @@ public sealed class SkipConcurrentExecutionAttributeTests : IDisposable
             .Should().BeTrue("the first run should have started");
         return jobId;
     }
+
+    /// <summary>
+    /// Waits until a run has found the lock held. A run is Processing before it tries the lock, so its state does not
+    /// say so.
+    /// </summary>
+    private static async Task WaitForLockedOutRun() =>
+        (await Jobs.Compared.WaitAsync(Timeout, TestContext.Current.CancellationToken))
+            .Should().BeTrue("the run should have found the lock held");
 
     private string? CurrentState(string jobId)
     {

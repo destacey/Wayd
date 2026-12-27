@@ -19,7 +19,7 @@ public sealed class ActivityLogReader(IActivityLogDbContext dbContext, IKpisDbCo
         string? aggregateType = null,
         PageRequest? paging = null,
         CancellationToken cancellationToken = default) =>
-        Read(aggregateId, aggregateType, eventTypes: null, parts: null, paging ?? new(), cancellationToken);
+        Read(aggregateId, aggregateType, eventTypes: null, hiddenEventTypes: null, parts: null, paging ?? new(), cancellationToken);
 
     public Task<PagedResponse<ActivityLogDto>> ReadWithParts(
         Guid aggregateId,
@@ -28,7 +28,7 @@ public sealed class ActivityLogReader(IActivityLogDbContext dbContext, IKpisDbCo
         IReadOnlyCollection<Guid> partIds,
         PageRequest? paging = null,
         CancellationToken cancellationToken = default) =>
-        Read(aggregateId, aggregateType, eventTypes: null, (partType, partIds), paging ?? new(), cancellationToken);
+        Read(aggregateId, aggregateType, eventTypes: null, hiddenEventTypes: null, (partType, partIds), paging ?? new(), cancellationToken);
 
     public Task<PagedResponse<ActivityLogDto>> ReadEventTypes(
         Guid aggregateId,
@@ -36,12 +36,21 @@ public sealed class ActivityLogReader(IActivityLogDbContext dbContext, IKpisDbCo
         IReadOnlyCollection<string> eventTypes,
         PageRequest? paging = null,
         CancellationToken cancellationToken = default) =>
-        Read(aggregateId, aggregateType, eventTypes, parts: null, paging ?? new(), cancellationToken);
+        Read(aggregateId, aggregateType, eventTypes, hiddenEventTypes: null, parts: null, paging ?? new(), cancellationToken);
+
+    public Task<PagedResponse<ActivityLogDto>> ReadWithoutEventTypes(
+        Guid aggregateId,
+        string aggregateType,
+        IReadOnlyCollection<string> hiddenEventTypes,
+        PageRequest? paging = null,
+        CancellationToken cancellationToken = default) =>
+        Read(aggregateId, aggregateType, eventTypes: null, hiddenEventTypes, parts: null, paging ?? new(), cancellationToken);
 
     private async Task<PagedResponse<ActivityLogDto>> Read(
         Guid aggregateId,
         string? aggregateType,
         IReadOnlyCollection<string>? eventTypes,
+        IReadOnlyCollection<string>? hiddenEventTypes,
         (string Type, IReadOnlyCollection<Guid> Ids)? parts,
         PageRequest paging,
         CancellationToken cancellationToken)
@@ -84,6 +93,12 @@ public sealed class ActivityLogReader(IActivityLogDbContext dbContext, IKpisDbCo
         {
             var types = eventTypes.ToArray();
             query = query.Where(a => types.Contains(a.EventType));
+        }
+
+        if (hiddenEventTypes is not null)
+        {
+            var hidden = hiddenEventTypes.ToArray();
+            query = query.Where(a => !hidden.Contains(a.EventType));
         }
 
         var totalCount = await query.CountAsync(cancellationToken);

@@ -5339,7 +5339,8 @@ export interface DeadLetterMessageResponse {
      */
   exceptionType?: string | null;
   /**
-     * Message of the exception that moved the message to the dead letter queue.
+     * Message of the exception that moved the message to the dead letter queue; null when `hiddenArea` is
+     * set.
      * @nullable
      */
   exceptionMessage?: string | null;
@@ -5349,6 +5350,11 @@ export interface DeadLetterMessageResponse {
   replayable: boolean;
   /** How many times handling the message was attempted before it was dead-lettered. */
   attempts: number;
+  /**
+     * The area to turn on admin access for before the exception message and body are returned, because they can name
+     * a private record; null when nothing is withheld.
+     */
+  hiddenArea?: ElevationArea | null;
 }
 
 /**
@@ -5356,7 +5362,8 @@ export interface DeadLetterMessageResponse {
  */
 export type DeadLetterMessageDetailsResponse = DeadLetterMessageResponse & ({
   /**
-     * The message body as UTF-8 text, normally JSON; null when the envelope carries no body.
+     * The message body as UTF-8 text, normally JSON; null when the envelope carries no body or
+     * `hiddenArea` is set.
      * @nullable
      */
   body?: string | null;

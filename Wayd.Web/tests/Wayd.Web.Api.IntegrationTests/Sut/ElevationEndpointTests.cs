@@ -155,6 +155,40 @@ public sealed class ElevationEndpointTests(WaydSqlServerApiFactory factory)
     }
 
     [Fact]
+    public async Task AUsersActivity_ShowsTheirElevations_OnlyToThemAndToWhoeverMaySeeThem()
+    {
+        // Arrange
+        var ct = TestContext.Current.CancellationToken;
+        const string viewUsers = "Permissions.Users.View";
+        var admin = await _factory.CreateAuthenticatedClient(viewUsers, AdministerRoadmaps, AdministerStoryMaps);
+        var colleague = await _factory.CreateAuthenticatedClient(viewUsers);
+        var auditor = await _factory.CreateAuthenticatedClient(viewUsers, "Permissions.AccessElevations.View");
+        await admin.Client.Elevate(ElevationArea.Roadmaps);
+        await admin.Client.PostAsJsonAsync($"{Elevation}/areas", new { areas = new[] { "StoryMaps" } }, ct);
+        await admin.Client.DeleteAsync(Elevation, ct);
+
+        // Act
+        var own = await Read(admin.Client);
+        var seenByColleague = await Read(colleague.Client);
+        var seenByAuditor = await Read(auditor.Client);
+        var colleaguesFirstPage = await colleague.Client.GetFromJsonAsync<JsonElement>(
+            $"/api/user-management/users/{admin.UserId}/activities?pageSize=1", ct);
+
+        // Assert
+        own.Elevations.Should().Be(3);
+        seenByAuditor.Should().Be(own);
+        seenByColleague.Should().Be((0, own.Total - 3), "the count does not give away that entries are hidden");
+        colleaguesFirstPage.GetProperty("items").GetArrayLength().Should().Be(1, "hidden entries leave no gap in a page");
+
+        async Task<(int Elevations, int Total)> Read(HttpClient client)
+        {
+            var page = await client.GetFromJsonAsync<JsonElement>($"/api/user-management/users/{admin.UserId}/activities", ct);
+            var elevations = page.GetProperty("items").EnumerateArray().Count(i => i.GetProperty("eventType").GetString()!.Contains("Elevation"));
+            return (elevations, page.GetProperty("totalCount").GetInt32());
+        }
+    }
+
+    [Fact]
     public async Task Start_ElevatesSeveralAreasAtOnce_AndAddingOneKeepsTheEnd()
     {
         // Arrange

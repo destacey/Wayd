@@ -139,7 +139,8 @@ const MessagingPage = () => {
       },
       {
         id: 'exceptionMessage',
-        accessorKey: 'exceptionMessage',
+        accessorFn: (row) =>
+          row.hiddenArea ? 'Needs admin access' : row.exceptionMessage,
         header: 'Exception Message',
         size: 320,
       },

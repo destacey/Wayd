@@ -51,6 +51,7 @@ public static class ApplicationResource
     public const string UserRoles = nameof(UserRoles);
     public const string Roles = nameof(Roles);
     public const string PrivilegedUsers = nameof(PrivilegedUsers);
+    public const string AccessElevations = nameof(AccessElevations);
     public const string Permissions = nameof(Permissions);
     public const string OidcProviders = nameof(OidcProviders);
     public const string RateLimits = nameof(RateLimits);
@@ -198,6 +199,8 @@ public static class ApplicationPermissions
         // Lets user administration reach the accounts holding a privileged permission, and grant the roles that
         // carry one; without it, both are refused whatever else the caller holds.
         new("Manage Privileged Users", ApplicationAction.Manage, ApplicationResource.PrivilegedUsers, IdentityCategory, IsPrivileged: true),
+
+        new("View Admin Access. This shows who turned on admin access, when, for which areas and why.", ApplicationAction.View, ApplicationResource.AccessElevations, IdentityCategory),
 
         new("View Permissions", ApplicationAction.View, ApplicationResource.Permissions, IdentityCategory),
 

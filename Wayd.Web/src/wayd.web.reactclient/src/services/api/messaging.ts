@@ -87,6 +87,7 @@ if (encodedParams.to != null) {
 }
 
 /**
+ * A message about an intake request or a roadmap can name a private one, so its exception message and body are returned only while the caller has admin access on for that area, and never to a token. Otherwise both are null and `hiddenArea` names the area.
  * @summary Get a page of dead-lettered messages, optionally filtered by message type, exception type, and time range.
  */
 export const messagingGetDeadLetters = async (params?: MessagingGetDeadLettersParams, options?: Parameters<typeof apiFetch>[1]): Promise<PagedResponseOfDeadLetterMessageResponse> => {
@@ -110,6 +111,7 @@ export const getMessagingGetDeadLetterByIdUrl = (id: string,) => {
 }
 
 /**
+ * A message about an intake request or a roadmap can name a private one, so its exception message and body are returned only while the caller has admin access on for that area, and never to a token. Otherwise both are null and `hiddenArea` names the area.
  * @summary Get the full detail of a dead-lettered message, including its serialized body.
  */
 export const messagingGetDeadLetterById = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<DeadLetterMessageDetailsResponse> => {

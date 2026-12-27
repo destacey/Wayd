@@ -1,13 +1,20 @@
+using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
+using NodaTime;
+using Wayd.Common.Application.Interfaces;
 using Wayd.Common.Application.Models;
+using Wayd.Common.Domain.Authorization;
+using Wayd.Common.Domain.Events.DemandManagement;
+using Wayd.Common.Domain.Events.Discussions;
 using Wayd.Web.Api.Controllers.Admin;
 using Wayd.Web.Api.Models.Admin.Messaging;
 using Wayd.Web.Api.IntegrationTests.Infrastructure;
 using Wolverine;
 using Wolverine.Persistence.Durability;
+using Wolverine.Util;
 
 namespace Wayd.Web.Api.IntegrationTests.Sut;
 
@@ -49,7 +56,7 @@ public sealed class MessagingControllerTests(WaydSqlServerApiFactory factory)
 
         // Act
         var listResponse = await controller.GetDeadLetters(ct, pageSize: 500);
-        var detailResponse = await controller.GetDeadLetterById(envelopeId);
+        var detailResponse = await controller.GetDeadLetterById(envelopeId, ct);
 
         // Assert — the seeded envelope shows up in the page with its failure metadata...
         var page = Assert.IsType<PagedResponse<DeadLetterMessageResponse>>(Assert.IsType<OkObjectResult>(listResponse.Result).Value);
@@ -89,6 +96,122 @@ public sealed class MessagingControllerTests(WaydSqlServerApiFactory factory)
             new[] { Assert.Single(firstPage.Items).Id, Assert.Single(secondPage.Items).Id }.Order());
     }
 
+    /// <summary>
+    /// The intake request message is never replayed here, so its real type reaches no handler.
+    /// </summary>
+    [Fact]
+    public async Task ADeadLetterAboutAnIntakeRequest_ShowsItsContent_OnlyWhileDemandManagementIsElevated()
+    {
+        // Arrange
+        var ct = TestContext.Current.CancellationToken;
+        var messageType = typeof(IntakeRequestCreatedEventV2).ToMessageTypeName();
+        var id = await SeedDeadLetter(ct, messageType);
+        var other = await SeedDeadLetter(ct);
+        var admin = await _factory.CreateAuthenticatedClient(
+            ApplicationPermission.NameFor(ApplicationAction.View, ApplicationResource.Messaging),
+            ApplicationPermissions.PermissionFor(ElevationArea.DemandManagement),
+            ApplicationPermissions.PermissionFor(ElevationArea.Roadmaps));
+        var readToken = await TokenOf(admin, "Read");
+        var writeToken = await TokenOf(admin, "Write");
+
+        // Act
+        var before = await ContentOf(admin.Client, id, messageType);
+        var unrelated = await ContentOf(admin.Client, other, FakeMessageType);
+        await admin.Client.Elevate(ElevationArea.Roadmaps);
+        var withAnotherArea = await ContentOf(admin.Client, id, messageType);
+        (await admin.Client.PostAsJsonAsync("/api/user-management/elevation/areas", new { areas = new[] { "DemandManagement" } }, ct)).EnsureSuccessStatusCode();
+        var elevated = await ContentOf(admin.Client, id, messageType);
+        var throughAReadToken = await ContentOf(readToken, id, messageType);
+        var throughAWriteToken = await ContentOf(writeToken, id, messageType);
+
+        // Assert
+        var hidden = new Content(ListedError: false, Error: false, Body: false, HiddenArea: "DemandManagement");
+        var shown = new Content(ListedError: true, Error: true, Body: true, HiddenArea: null);
+        Assert.Equal(hidden, before);
+        Assert.Equal(shown, unrelated);
+        Assert.Equal(hidden, withAnotherArea);
+        Assert.Equal(shown, elevated);
+        Assert.Equal(hidden, throughAReadToken);
+        Assert.Equal(hidden, throughAWriteToken);
+    }
+
+    [Fact]
+    public async Task ADeadLetterAboutAPost_IsHidden_OnlyWhenThePostIsOnAnIntakeRequest()
+    {
+        // Arrange
+        var ct = TestContext.Current.CancellationToken;
+        var messageType = typeof(DiscussionMessagePostedEvent).ToMessageTypeName();
+        var onARequest = await SeedDeadLetter(ct, messageType, new { channelType = "demand.intake-request" });
+        var onAProject = await SeedDeadLetter(ct, messageType, new { channelType = "ppm.project" });
+        var admin = await _factory.CreateAuthenticatedClient(
+            ApplicationPermission.NameFor(ApplicationAction.View, ApplicationResource.Messaging));
+
+        // Act
+        var request = await ContentOf(admin.Client, onARequest, messageType);
+        var project = await ContentOf(admin.Client, onAProject, messageType);
+
+        // Assert
+        Assert.Equal(new Content(ListedError: false, Error: false, Body: false, HiddenArea: "DemandManagement"), request);
+        Assert.Equal(new Content(ListedError: true, Error: true, Body: true, HiddenArea: null), project);
+    }
+
+    [Fact]
+    public async Task AHiddenDeadLetter_CanBeDiscarded_WithoutAdminAccess()
+    {
+        // Arrange
+        var ct = TestContext.Current.CancellationToken;
+        var id = await SeedDeadLetter(ct, typeof(IntakeRequestCreatedEventV2).ToMessageTypeName());
+        var admin = await _factory.CreateAuthenticatedClient(
+            ApplicationPermission.NameFor(ApplicationAction.View, ApplicationResource.Messaging),
+            ApplicationPermission.NameFor(ApplicationAction.Delete, ApplicationResource.Messaging));
+
+        // Act
+        var response = await admin.Client.PostAsJsonAsync("/api/admin/messaging/dead-letters/discard", new { ids = new[] { id } }, ct);
+
+        // Assert
+        Assert.Equal(System.Net.HttpStatusCode.NoContent, response.StatusCode);
+        var afterwards = await admin.Client.GetAsync($"/api/admin/messaging/dead-letters/{id}", ct);
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, afterwards.StatusCode);
+    }
+
+    /// <summary>Which of a dead letter's content the list and its details return.</summary>
+    private sealed record Content(bool ListedError, bool Error, bool Body, string? HiddenArea);
+
+    private static async Task<Content> ContentOf(HttpClient client, Guid id, string messageType)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var list = await client.GetFromJsonAsync<JsonElement>(
+            $"/api/admin/messaging/dead-letters?pageSize=500&messageType={Uri.EscapeDataString(messageType)}", ct);
+        var listed = Assert.Single(list.GetProperty("items").EnumerateArray(), i => i.GetProperty("id").GetGuid() == id);
+        var detail = await client.GetFromJsonAsync<JsonElement>($"/api/admin/messaging/dead-letters/{id}", ct);
+
+        Assert.Equal(Text(detail, "hiddenArea"), Text(listed, "hiddenArea"));
+        return new Content(
+            Text(listed, "exceptionMessage") is not null,
+            Text(detail, "exceptionMessage") is not null,
+            Text(detail, "body") is not null,
+            Text(detail, "hiddenArea"));
+
+        static string? Text(JsonElement element, string property) =>
+            element.TryGetProperty(property, out var value) ? value.GetString() : null;
+    }
+
+    private async Task<HttpClient> TokenOf(AuthenticatedClient user, string scope)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var response = await user.Client.PostAsJsonAsync("/api/user-management/personal-access-tokens", new
+        {
+            name = $"Messaging {scope}",
+            expiresAt = SystemClock.Instance.GetCurrentInstant().Plus(Duration.FromDays(7)).ToString(),
+            scope,
+        }, ct);
+        response.EnsureSuccessStatusCode();
+
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Add("x-api-key", (await response.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("token").GetString());
+        return client;
+    }
+
     [Fact]
     public async Task GetDeadLetterById_UnknownId_ReturnsNotFound()
     {
@@ -96,7 +219,7 @@ public sealed class MessagingControllerTests(WaydSqlServerApiFactory factory)
         var controller = CreateController();
 
         // Act
-        var response = await controller.GetDeadLetterById(Guid.NewGuid());
+        var response = await controller.GetDeadLetterById(Guid.NewGuid(), TestContext.Current.CancellationToken);
 
         // Assert
         Assert.IsType<NotFoundResult>(response.Result);
@@ -137,7 +260,7 @@ public sealed class MessagingControllerTests(WaydSqlServerApiFactory factory)
 
         // Assert — gone from the store entirely.
         Assert.IsType<NoContentResult>(response);
-        var detailResponse = await controller.GetDeadLetterById(envelopeId);
+        var detailResponse = await controller.GetDeadLetterById(envelopeId, ct);
         Assert.IsType<NotFoundResult>(detailResponse.Result);
     }
 
@@ -171,14 +294,15 @@ public sealed class MessagingControllerTests(WaydSqlServerApiFactory factory)
     private MessagingController CreateController()
     {
         var store = _factory.Services.GetRequiredService<IMessageStore>();
-        return new MessagingController(store)
+        var principal = _factory.Services.CreateScope().ServiceProvider.GetRequiredService<ICurrentPrincipal>();
+        return new MessagingController(store, principal)
         {
             // ProblemDetailsExtensions.ForBadRequest reads the request/trace info off HttpContext.
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
         };
     }
 
-    private async Task<Guid> SeedDeadLetter(CancellationToken ct, string messageType = FakeMessageType)
+    private async Task<Guid> SeedDeadLetter(CancellationToken ct, string messageType = FakeMessageType, object? body = null)
     {
         _ = ct; // MoveToDeadLetterStorageAsync has no cancellable overload.
 
@@ -188,7 +312,7 @@ public sealed class MessagingControllerTests(WaydSqlServerApiFactory factory)
         {
             Id = Guid.NewGuid(),
             MessageType = messageType,
-            Data = JsonSerializer.SerializeToUtf8Bytes(new { marker = "dead-letter-integration-test" }),
+            Data = JsonSerializer.SerializeToUtf8Bytes(body ?? new { marker = "dead-letter-integration-test" }),
             ContentType = "application/json",
             Destination = new Uri("local://durable/"),
             SentAt = DateTimeOffset.UtcNow,

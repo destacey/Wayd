@@ -110,6 +110,32 @@ public sealed class UserServiceElevationTests(SqlServerDbContextFixture fixture)
     }
 
     [Fact]
+    public async Task AnElevationFromBeforeTimeAwayWasTakenOut_KeepsItsOtherAreas_ThroughARoleChange()
+    {
+        // Arrange
+        var ct = TestContext.Current.CancellationToken;
+        var kept = await SeedRole(ElevationArea.Roadmaps);
+        var user = await SeedUser(await SeedRole(ElevationArea.StoryMaps), kept);
+        await Store(user.Id, ElevationArea.Roadmaps, ct);
+        await using (var context = _fixture.CreateContext())
+        {
+            (await context.AccessElevations.SingleAsync(e => e.UserId == user.Id, ct)).Areas = [ElevationArea.Roadmaps, ElevationArea.TimeAway];
+            await context.SaveChangesAsync(ct);
+        }
+
+        var sut = CreateUserService();
+
+        // Act
+        await sut.AssignRolesAsync(new AssignUserRolesCommand(user.Id, [kept.Name!]), ct);
+        var elevation = await sut.GetElevation(user.Id, ct);
+
+        // Assert
+        elevation.Active!.Areas.Should().Equal(ElevationArea.Roadmaps);
+        elevation.AvailableAreas.Select(a => a.Code).Should().Equal(ElevationArea.Roadmaps);
+        (await EndedEvents(user.Id, ct)).Should().Be(0);
+    }
+
+    [Fact]
     public async Task LosingARole_KeepsTheElevation_WhileAnotherRoleGrantsItsAreas()
     {
         // Arrange

@@ -192,7 +192,7 @@ const TimeAwayForm = ({
         <FormItem
           name="reason"
           label="Reason"
-          extra="Shown only to the person, the people they report to and time away administrators. Everyone else sees that they are away, not why."
+          extra="Shown only to the person, the people they report to and anyone allowed to manage everyone's time away. Everyone else sees that they are away, not why."
           rules={[{ required: true }]}
         >
           <Select placeholder="Select a reason" options={reasonOptions} />

@@ -47,7 +47,7 @@ internal partial class UserService
         var administrators = await LoadAdministrators(cancellationToken);
         if (administrators.LosesTheLast(administrators.WithUserRoles(user, command.RoleNames)))
         {
-            _logger.LogWarning("Refused to change the roles of user {UserId}, the only active user holding every permission.", user.Id);
+            _logger.LogWarning("Refused to change the roles of user {UserId}, the only active user holding every permission the Admin role has.", user.Id);
             throw new ConflictException(Administrators.KeepOne);
         }
 
@@ -126,7 +126,7 @@ internal partial class UserService
                 .WithoutRoleMembers(roleName, toRemove.Select(u => u.Id));
             if (administrators.LosesTheLast(after))
             {
-                _logger.LogWarning("Refused to remove from role {RoleName} every active user holding every permission.", roleName);
+                _logger.LogWarning("Refused to remove from role {RoleName} every active user holding every permission the Admin role has.", roleName);
                 return Result.Failure(Administrators.KeepOne);
             }
         }

@@ -8,7 +8,7 @@ using System;
 namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 {
     /// <summary>
-    /// Replaces the set of permissions a role grants. The Admin role&apos;s permissions cannot be changed, and the change is refused if no active user would then hold every permission.
+    /// Replaces the set of permissions a role grants. The Admin role&apos;s permissions cannot be changed, and the change is refused if no active user would then hold every permission the Admin role has.
     /// </summary>
     [global::System.CodeDom.Compiler.GeneratedCode("Kiota", "1.0.0")]
     public partial class UpdateRolePermissionsRequest : IParsable

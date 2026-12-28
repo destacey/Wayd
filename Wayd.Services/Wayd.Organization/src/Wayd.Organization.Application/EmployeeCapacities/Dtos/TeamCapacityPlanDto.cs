@@ -41,7 +41,7 @@ public sealed record TeamCapacityPlanPersonDto
 
     /// <summary>
     /// Whether the caller may record, change and remove this person's time away: the person, anyone they report up
-    /// to, and a time away administrator.
+    /// to, and a holder of the Manage Employee Time Away permission.
     /// </summary>
     public bool CanManageTimeAway { get; set; }
 

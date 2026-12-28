@@ -21,7 +21,7 @@ import ElevationIndicator, { timeLeftText } from './elevation-indicator'
 
 const areas = [
   { code: 'Roadmaps', name: 'Roadmaps', permission: 'a' },
-  { code: 'TimeAway', name: 'Time Away', permission: 'b' },
+  { code: 'DemandManagement', name: 'Demand Management', permission: 'b' },
 ]
 
 const arrange = (active: string[]) =>
@@ -56,7 +56,7 @@ describe('ElevationIndicator', () => {
 
   it('names the areas and time left, and ends the access', async () => {
     // Arrange
-    arrange(['TimeAway'])
+    arrange(['DemandManagement'])
     mockEnd.mockReturnValue({ unwrap: () => Promise.resolve() })
     render(<ElevationIndicator />)
 
@@ -64,7 +64,7 @@ describe('ElevationIndicator', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Admin access is on, 1h 30m left' }),
     )
-    expect(await screen.findByText('Time Away')).toBeInTheDocument()
+    expect(await screen.findByText('Demand Management')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'End Now' }))
 
     // Assert
@@ -76,7 +76,7 @@ describe('ElevationIndicator', () => {
 
   it('says so when ending fails', async () => {
     // Arrange
-    arrange(['Roadmaps', 'TimeAway'])
+    arrange(['Roadmaps', 'DemandManagement'])
     mockEnd.mockReturnValue({ unwrap: () => Promise.reject(new Error('no')) })
     render(<ElevationIndicator />)
 

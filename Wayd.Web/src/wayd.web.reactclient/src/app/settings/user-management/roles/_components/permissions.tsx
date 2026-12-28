@@ -41,6 +41,8 @@ interface PermissionItem {
   name: string
   description: string
   isPrivileged: boolean
+  /** Whether the Admin role goes without it. */
+  isRoot: boolean
 }
 
 interface PermissionGroup {
@@ -171,6 +173,7 @@ const Permissions = (props: PermissionsProps) => {
         name: permission.name,
         description: permission.description,
         isPrivileged: permission.isPrivileged,
+        isRoot: permission.isRoot,
       })
     })
 
@@ -272,8 +275,9 @@ const Permissions = (props: PermissionsProps) => {
 
   const handleSelectAll = (select: boolean) => {
     if (select) {
+      // One the Admin role goes without is for someone to choose by itself.
       const allNames = allGroups.flatMap((g) =>
-        g.permissions.map((p) => p.name),
+        g.permissions.filter((p) => !p.isRoot).map((p) => p.name),
       )
       setPermissions([...new Set([...permissions, ...allNames])])
     } else {
@@ -407,6 +411,18 @@ const Permissions = (props: PermissionsProps) => {
                             style={{ marginInlineStart: 'var(--ant-margin-xs)' }}
                           >
                             Privileged
+                          </Tag>
+                        </Tooltip>
+                      )}
+                      {permission.isRoot && (
+                        <Tooltip title="The Admin role does not include it, and Select All leaves it out. Switch it on only for the people who need it.">
+                          <Tag
+                            tabIndex={0}
+                            style={{
+                              marginInlineStart: 'var(--ant-margin-xs)',
+                            }}
+                          >
+                            Not in Admin
                           </Tag>
                         </Tooltip>
                       )}

@@ -309,12 +309,12 @@ public sealed class EmployeeTimeAwayHandlerTests(SqlServerDbContextFixture fixtu
         return principal.Object;
     }
 
-    /// <summary>A caller holding the Administer Employee Time Away permission, linked to <paramref name="employeeId"/>.</summary>
+    /// <summary>A caller holding the Manage Employee Time Away permission, linked to <paramref name="employeeId"/>.</summary>
     private static ICurrentPrincipal Administrator(Guid employeeId)
     {
         var principal = new Mock<ICurrentPrincipal>();
-        principal.Setup(p => p.HasPermission(TimeAwayAuthorization.AdministratorPermission, It.IsAny<CancellationToken>())).ReturnsAsync(true);
-        principal.Setup(p => p.HoldsPermission(TimeAwayAuthorization.AdministratorPermission, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        principal.Setup(p => p.HasPermission(TimeAwayAuthorization.ManagePermission, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        principal.Setup(p => p.HoldsPermission(TimeAwayAuthorization.ManagePermission, It.IsAny<CancellationToken>())).ReturnsAsync(true);
         principal.Setup(p => p.GetEmployeeId(It.IsAny<CancellationToken>())).ReturnsAsync(employeeId);
         return principal.Object;
     }

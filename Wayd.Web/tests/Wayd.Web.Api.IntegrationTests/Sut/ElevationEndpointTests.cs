@@ -30,8 +30,8 @@ public sealed class ElevationEndpointTests(WaydSqlServerApiFactory factory)
 
     private static readonly string ViewRoadmaps = ApplicationPermission.NameFor(ApplicationAction.View, ApplicationResource.Roadmaps);
     private static readonly string CreateRoadmaps = ApplicationPermission.NameFor(ApplicationAction.Create, ApplicationResource.Roadmaps);
-    private static readonly string AdministerRoadmaps = ApplicationPermissions.PermissionFor(ElevationArea.Roadmaps);
-    private static readonly string AdministerStoryMaps = ApplicationPermissions.PermissionFor(ElevationArea.StoryMaps);
+    private static readonly string AdministerRoadmaps = ApplicationPermissions.PermissionFor(ElevationArea.Roadmaps)!;
+    private static readonly string AdministerStoryMaps = ApplicationPermissions.PermissionFor(ElevationArea.StoryMaps)!;
 
     private readonly WaydSqlServerApiFactory _factory = factory;
 
@@ -193,26 +193,26 @@ public sealed class ElevationEndpointTests(WaydSqlServerApiFactory factory)
     {
         // Arrange
         var ct = TestContext.Current.CancellationToken;
-        var admin = await _factory.CreateAuthenticatedClient([.. Enum.GetValues<ElevationArea>().Select(ApplicationPermissions.PermissionFor)]);
+        var admin = await _factory.CreateAuthenticatedClient([.. Enum.GetValues<ElevationArea>().Select(ApplicationPermissions.PermissionFor).OfType<string>()]);
 
         // Act
-        var started = await Elevated(await admin.Client.PostAsJsonAsync(Elevation, StartRequest("TimeAway", "Roadmaps"), ct));
+        var started = await Elevated(await admin.Client.PostAsJsonAsync(Elevation, StartRequest("DemandManagement", "Roadmaps"), ct));
         var second = await admin.Client.PostAsJsonAsync(Elevation, StartRequest("StoryMaps"), ct);
         var added = await Elevated(await admin.Client.PostAsJsonAsync($"{Elevation}/areas", new { areas = new[] { "PlanningPoker", "Roadmaps" } }, ct));
         await admin.Client.DeleteAsync(Elevation, ct);
 
         // Assert
-        AreasOf(started).Should().Equal("Roadmaps", "TimeAway");
+        AreasOf(started).Should().Equal("Roadmaps", "DemandManagement");
         (InstantOf(started, "endsAt") - InstantOf(started, "startedAt")).Should().Be(TimeSpan.FromHours(4));
         second.StatusCode.Should().Be(HttpStatusCode.BadRequest, "one elevation is active at a time");
-        AreasOf(added).Should().Equal("Roadmaps", "PlanningPoker", "TimeAway");
+        AreasOf(added).Should().Equal("Roadmaps", "PlanningPoker", "DemandManagement");
         InstantOf(added, "endsAt").Should().Be(InstantOf(started, "endsAt"));
 
         var activity = await ActivityOf(admin);
         activity.Select(a => a.EventType).Should().BeEquivalentTo(
             nameof(ApplicationUserElevationStartedEvent), nameof(ApplicationUserElevationAreasAddedEvent), nameof(ApplicationUserElevationEndedEvent));
         activity.Single(a => a.EventType == nameof(ApplicationUserElevationStartedEvent)).Payload
-            .Should().Contain("Clean up after a leaver").And.Contain("timeAway");
+            .Should().Contain("Clean up after a leaver").And.Contain("demandManagement");
     }
 
     [Fact]

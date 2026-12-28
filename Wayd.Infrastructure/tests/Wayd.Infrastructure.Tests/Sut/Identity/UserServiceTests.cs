@@ -3999,18 +3999,17 @@ public class UserServiceTests
         _mockRoleManager.Verify(x => x.FindByIdAsync(It.IsAny<string>()), Times.Never);
     }
 
-    [Fact]
-    public async Task GetOrCreateFromPrincipalAsync_ShouldRefuseRegistrationAndCreateNoUser_WhenTheDefaultRoleIsPrivileged()
+    [Theory]
+    [InlineData("Permissions.PrivilegedUsers.Manage")]
+    [InlineData("Permissions.EmployeeTimeAway.Manage")]
+    public async Task GetOrCreateFromPrincipalAsync_ShouldRefuseRegistrationAndCreateNoUser_WhenTheDefaultRoleIsNotForEveryone(string permission)
     {
         // Arrange
         const string roleId = "role-guid-privileged";
         var role = new ApplicationRole("Helpdesk") { Id = roleId };
         ArrangeNewUserCreatePath(CreateEntraProviderWithPolicy(requireEmployeeRecord: false, defaultRoleId: roleId));
         _mockRoleManager.Setup(x => x.FindByIdAsync(roleId)).ReturnsAsync(role);
-        _mockRoleManager.Setup(x => x.GetClaimsAsync(role)).ReturnsAsync(
-        [
-            new Claim(ApplicationClaims.Permission, ApplicationPermission.NameFor(ApplicationAction.Manage, ApplicationResource.PrivilegedUsers)),
-        ]);
+        _mockRoleManager.Setup(x => x.GetClaimsAsync(role)).ReturnsAsync([new Claim(ApplicationClaims.Permission, permission)]);
         var sut = CreateSut();
 
         // Act

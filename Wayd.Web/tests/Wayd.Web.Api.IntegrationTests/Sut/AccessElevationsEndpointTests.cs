@@ -51,7 +51,7 @@ public sealed class AccessElevationsEndpointTests(WaydSqlServerApiFactory factor
 
         // Act
         await Start(admin, "Clean up after a leaver", "Roadmaps");
-        await admin.Client.PostAsJsonAsync($"{Elevation}/areas", new { areas = new[] { "TimeAway" } }, ct);
+        await admin.Client.PostAsJsonAsync($"{Elevation}/areas", new { areas = new[] { "DemandManagement" } }, ct);
         var activeWhileOn = await ActiveOf(auditor, admin);
         var historyWhileOn = await HistoryOf(auditor, admin);
         await admin.Client.DeleteAsync(Elevation, ct);
@@ -72,7 +72,7 @@ public sealed class AccessElevationsEndpointTests(WaydSqlServerApiFactory factor
             elevation.GetProperty("person").GetProperty("name").GetString().Should().Be("Integration Test");
             elevation.GetProperty("reason").GetString().Should().Be("Clean up after a leaver");
             var areas = elevation.GetProperty("areas").EnumerateArray().ToList();
-            areas.Select(a => a.GetProperty("code").GetString()).Should().Equal("Roadmaps", "TimeAway");
+            areas.Select(a => a.GetProperty("code").GetString()).Should().Equal("Roadmaps", "DemandManagement");
             areas[0].GetProperty("addedAt").ValueKind.Should().Be(JsonValueKind.Null);
             areas[1].GetProperty("addedAt").GetDateTimeOffset().Should().BeAfter(elevation.GetProperty("startedAt").GetDateTimeOffset());
         }
@@ -84,20 +84,44 @@ public sealed class AccessElevationsEndpointTests(WaydSqlServerApiFactory factor
         // Arrange
         var auditor = await Auditor();
         var admin = await Administrator();
-        await StartAndEnd(admin, "From the start", "Roadmaps", "TimeAway");
-        await StartAndEnd(admin, "timeAway", "Roadmaps");
-        await StartAndEnd(admin, "[\"timeAway\",\"timeAway\"]", "Roadmaps");
+        await StartAndEnd(admin, "From the start", "Roadmaps", "DemandManagement");
+        await StartAndEnd(admin, "demandManagement", "Roadmaps");
+        await StartAndEnd(admin, "[\"demandManagement\",\"demandManagement\"]", "Roadmaps");
         await Start(admin, "Added later", "Roadmaps");
-        await admin.Client.PostAsJsonAsync($"{Elevation}/areas", new { areas = new[] { "TimeAway" } }, TestContext.Current.CancellationToken);
+        await admin.Client.PostAsJsonAsync($"{Elevation}/areas", new { areas = new[] { "DemandManagement" } }, TestContext.Current.CancellationToken);
         await admin.Client.DeleteAsync(Elevation, TestContext.Current.CancellationToken);
 
         // Act
-        var timeAway = await HistoryOf(auditor, admin, "&area=TimeAway");
+        var demandManagement = await HistoryOf(auditor, admin, "&area=DemandManagement");
         var storyMaps = await HistoryOf(auditor, admin, "&area=StoryMaps");
 
         // Assert
-        Reasons(timeAway).Should().Equal("Added later", "From the start");
+        Reasons(demandManagement).Should().Equal("Added later", "From the start");
         storyMaps.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task TheHistory_StillFindsPastAccessToTimeAway_WhichCanNoLongerBeTurnedOn()
+    {
+        // Arrange — an elevation as it was recorded while Time Away was an area
+        var ct = TestContext.Current.CancellationToken;
+        var auditor = await Auditor();
+        var admin = await Administrator();
+        await StartAndEnd(admin, "Before", "Roadmaps", "DemandManagement");
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var userId = Guid.Parse(admin.UserId);
+            await scope.ServiceProvider.GetRequiredService<WaydDbContext>().ActivityLogs
+                .Where(a => a.AggregateId == userId && a.EventType.Contains("Elevation"))
+                .ExecuteUpdateAsync(s => s.SetProperty(a => a.Payload, a => a.Payload.Replace("demandManagement", "timeAway")), ct);
+        }
+
+        // Act
+        var found = await HistoryOf(auditor, admin, "&area=TimeAway");
+
+        // Assert
+        found.Should().ContainSingle().Which.GetProperty("areas").EnumerateArray()
+            .Select(a => a.GetProperty("name").GetString()).Should().Equal("Roadmaps", "Time Away");
     }
 
     [Fact]
@@ -231,7 +255,7 @@ public sealed class AccessElevationsEndpointTests(WaydSqlServerApiFactory factor
         (await _factory.CreateAuthenticatedClient("Permissions.AccessElevations.View")).Client;
 
     private Task<AuthenticatedClient> Administrator() => _factory.CreateAuthenticatedClient(
-        [.. Enum.GetValues<ElevationArea>().Select(ApplicationPermissions.PermissionFor)]);
+        [.. Enum.GetValues<ElevationArea>().Select(ApplicationPermissions.PermissionFor).OfType<string>()]);
 
     private static async Task Start(AuthenticatedClient admin, string reason, params string[] areas)
     {

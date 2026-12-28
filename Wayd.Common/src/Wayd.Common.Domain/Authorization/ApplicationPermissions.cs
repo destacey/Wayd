@@ -281,7 +281,7 @@ public static class ApplicationPermissions
         // Time away is availability, which feeds team capacity, so it stays here rather than with Employees.
         // An employee records their own time away, and so does anyone they report up to, with no permission.
         // This one is for everyone else: people with no manager here, and time away recorded on someone's behalf.
-        new("Administer Employee Time Away", ApplicationAction.Administer, ApplicationResource.EmployeeTimeAway, OrganizationCategory, ElevationArea: Authorization.ElevationArea.TimeAway),
+        new("Manage Employee Time Away", ApplicationAction.Manage, ApplicationResource.EmployeeTimeAway, OrganizationCategory, IsRoot: true),
 
         new("View Teams and Teams of Teams", ApplicationAction.View, ApplicationResource.Teams, OrganizationCategory),
         new("Create Teams", ApplicationAction.Create, ApplicationResource.Teams, OrganizationCategory),
@@ -527,8 +527,13 @@ public static class ApplicationPermissions
         .Union(_strategicManagement)
         .Union(_work)];
 
+    /// <summary>Every permission Wayd defines, each of which a custom role may grant.</summary>
     public static IReadOnlyList<ApplicationPermission> All { get; } = new ReadOnlyCollection<ApplicationPermission>(_all);
+
+    /// <summary>The permissions the Admin role is not given, so that somebody chooses who holds each of them.</summary>
     public static IReadOnlyList<ApplicationPermission> Root { get; } = new ReadOnlyCollection<ApplicationPermission>([.. _all.Where(p => p.IsRoot)]);
+
+    /// <summary>The permissions the Admin role holds, and that a user must hold to count as an administrator.</summary>
     public static IReadOnlyList<ApplicationPermission> Admin { get; } = new ReadOnlyCollection<ApplicationPermission>([.. _all.Where(p => !p.IsRoot)]);
 
     /// <summary>
@@ -537,6 +542,17 @@ public static class ApplicationPermissions
     /// with <c>Permissions.PrivilegedUsers.Manage</c>.
     /// </summary>
     public static IReadOnlyList<ApplicationPermission> Privileged { get; } = new ReadOnlyCollection<ApplicationPermission>([.. _all.Where(p => p.IsPrivileged)]);
+
+    /// <summary>
+    /// Names that are no longer permissions but may still be stored on a role: startup takes them off every role, and
+    /// saving a role leaves them out rather than refusing it. Never give one a new meaning.
+    /// </summary>
+    public static IReadOnlyList<string> Retired { get; } =
+    [
+        // Not replaced on the roles that had it: Permissions.EmployeeTimeAway.Manage needs no admin access, so who
+        // gets it is for someone to decide.
+        "Permissions.EmployeeTimeAway.Administer",
+    ];
 
     private static readonly Dictionary<string, ElevationArea> _elevationAreas =
         _all.Where(p => p.ElevationArea is not null).ToDictionary(p => p.Name, p => p.ElevationArea!.Value);
@@ -548,12 +564,18 @@ public static class ApplicationPermissions
     public static ElevationArea? ElevationAreaOf(string permission) =>
         _elevationAreas.TryGetValue(permission, out var area) ? area : null;
 
-    /// <summary>The name of the permission that takes effect while <paramref name="area"/> is elevated.</summary>
-    public static string PermissionFor(ElevationArea area) => _all.Single(p => p.ElevationArea == area).Name;
+    /// <summary>
+    /// The name of the permission that takes effect while <paramref name="area"/> is elevated, or null for an area
+    /// that is only read back from the history of admin access and opens nothing.
+    /// </summary>
+    public static string? PermissionFor(ElevationArea area) => _all.SingleOrDefault(p => p.ElevationArea == area)?.Name;
 }
 
 /// <summary>A permission in the catalog, granted to users through the roles that carry it.</summary>
-/// <param name="IsRoot">Whether the permission is left out of <see cref="ApplicationPermissions.Admin"/>, the set the Admin role is seeded with.</param>
+/// <param name="IsRoot">
+/// Whether the permission is left out of the Admin role, for access that running Wayd does not call for. A custom role
+/// may still grant it. See <see cref="ApplicationPermissions.Root"/>.
+/// </param>
 /// <param name="IsPrivileged">
 /// Whether the permission changes other people's access, which makes whoever holds it a privileged account. See
 /// <see cref="ApplicationPermissions.Privileged"/>.

@@ -22,6 +22,7 @@ public enum ElevationArea
     [Display(Name = "Demand Management", Description = "Every intake desk and the requests on it.", Order = 4)]
     DemandManagement = 4,
 
+    /// <summary>Only for reading past admin access: no permission belongs to it, so it cannot be elevated.</summary>
     [Display(Name = "Time Away", Description = "The reason for anyone's time away.", Order = 5)]
     TimeAway = 5,
 }

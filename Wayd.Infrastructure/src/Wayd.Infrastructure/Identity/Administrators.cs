@@ -4,8 +4,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Wayd.Infrastructure.Identity;
 
 /// <summary>
-/// The accounts that keep Wayd administrable: active users whose roles between them grant every permission in the
-/// catalog. Wayd refuses any change that would leave none, since nobody could then restore one.
+/// The accounts that keep Wayd administrable: active users whose roles between them grant every permission the
+/// Admin role holds (<see cref="ApplicationPermissions.Admin"/>). Wayd refuses any change that would leave none, since nobody could then restore one.
 /// </summary>
 /// <remarks>
 /// Decided by permissions rather than by membership of the Admin role, so an organisation that builds its own full
@@ -15,7 +15,7 @@ namespace Wayd.Infrastructure.Identity;
 internal sealed class Administrators
 {
     /// <summary>Wayd's answer when a change would leave no administrator.</summary>
-    public const string KeepOne = "Wayd must keep at least one active user who holds every permission.";
+    public const string KeepOne = "Wayd must keep at least one active user who holds every permission the Admin role has.";
 
     private static readonly HashSet<string> _catalog = [.. ApplicationPermissions.Admin.Select(p => p.Name)];
 

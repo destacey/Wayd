@@ -155,7 +155,7 @@ internal partial class UserService
 
         return new AccessElevationDto
         {
-            AvailableAreas = [.. available.Select(a => new ElevationAreaDto(a, a.GetDisplayName(), a.GetDisplayDescription(), ApplicationPermissions.PermissionFor(a)))],
+            AvailableAreas = [.. available.Select(a => new ElevationAreaDto(a, a.GetDisplayName(), a.GetDisplayDescription(), ApplicationPermissions.PermissionFor(a)!))],
             Durations = [.. Enum.GetValues<ElevationDuration>().Select(d => new ElevationDurationDto(d, d.GetDisplayName()))],
             Active = elevation is not null && areas.Count > 0 && elevation.IsActiveAt(_dateTimeProvider.Now)
                 ? new ActiveElevationDto(areas, elevation.Reason, elevation.StartedAt, elevation.EndsAt)

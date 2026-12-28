@@ -20,8 +20,8 @@ public sealed record EmployeeTimeAwayRequest
     public int PercentAway { get; set; }
 
     /// <summary>
-    /// Why the employee is away. Shown only to the employee, the people they report up to and time away
-    /// administrators.
+    /// Why the employee is away. Shown only to the employee, the people they report up to and holders of
+    /// the Manage Employee Time Away permission.
     /// </summary>
     public TimeAwayReason Reason { get; set; }
 

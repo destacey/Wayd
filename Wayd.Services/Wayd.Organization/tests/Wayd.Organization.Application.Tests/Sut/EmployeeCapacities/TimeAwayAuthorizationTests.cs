@@ -103,10 +103,10 @@ public class TimeAwayAuthorizationTests : IDisposable
     }
 
     [Fact]
-    public async Task CanManageTimeAway_ForATimeAwayAdministrator_IsTrueForAnyone()
+    public async Task CanManageTimeAway_ForAHolderOfTheManagePermission_IsTrueForAnyone()
     {
         // Arrange — a peer, and the director nobody is above
-        var principal = TestPrincipal.LinkedTo(_peer.Id, timeAwayAdministrator: true);
+        var principal = TestPrincipal.LinkedTo(_peer.Id, managesAllTimeAway: true);
 
         // Act
         var forAPeer = await principal.CanManageTimeAway(_dbContext, _employee.Id, TestContext.Current.CancellationToken);
@@ -172,10 +172,10 @@ public class TimeAwayAuthorizationTests : IDisposable
     }
 
     [Fact]
-    public async Task EmployeesWithManageableTimeAway_ForAnAdministrator_IsEveryone()
+    public async Task EmployeesWithManageableTimeAway_ForAHolderOfTheManagePermission_IsEveryone()
     {
         // Arrange
-        var principal = TestPrincipal.LinkedTo(null, timeAwayAdministrator: true);
+        var principal = TestPrincipal.LinkedTo(null, managesAllTimeAway: true);
 
         // Act
         var manageable = await principal.EmployeesWithManageableTimeAway(
@@ -188,10 +188,10 @@ public class TimeAwayAuthorizationTests : IDisposable
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task EmployeesWithManageableTimeAway_WithAReadOnlyToken_IsNobody(bool administrator)
+    public async Task EmployeesWithManageableTimeAway_WithAReadOnlyToken_IsNobody(bool holdsManage)
     {
         // Arrange — the director manages the peer by who they are, which a token's scope does not narrow on its own
-        var principal = TestPrincipal.LinkedTo(_director.Id, timeAwayAdministrator: administrator, readOnly: true);
+        var principal = TestPrincipal.LinkedTo(_director.Id, managesAllTimeAway: holdsManage, readOnly: true);
 
         // Act
         var manageable = await principal.EmployeesWithManageableTimeAway(

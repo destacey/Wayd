@@ -2,7 +2,7 @@ namespace Wayd.Organization.Application.EmployeeCapacities.Commands;
 
 /// <summary>
 /// Removes a stretch of an employee's time away, so they count as available on those days again. Allowed for
-/// the employee, anyone they report up to, and a time away administrator, whether or not the employee is
+/// the employee, anyone they report up to, and a holder of the Manage Employee Time Away permission, whether or not the employee is
 /// still active.
 /// </summary>
 public sealed record RemoveEmployeeTimeAwayCommand(Guid EmployeeId, Guid TimeAwayId) : ICommand, IRequireLinkedEmployee;

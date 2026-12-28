@@ -274,7 +274,7 @@ public sealed class EmployeesControllerTests
         _mocker
             .GetMock<IDispatcher>()
             .Setup(d => d.Send(It.IsAny<RemoveEmployeeTimeAwayCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure("Only the employee, the people they report to, or a time away administrator can record, change or remove their time away."));
+            .ReturnsAsync(Result.Failure("Only the employee, the people they report to, or someone with the Manage Employee Time Away permission can record, change or remove their time away."));
         var controller = CreateController();
 
         // Act

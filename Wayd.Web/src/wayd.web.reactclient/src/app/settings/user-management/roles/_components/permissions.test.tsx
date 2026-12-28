@@ -145,6 +145,49 @@ describe('Permissions', () => {
     confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
   })
 
+  /** The second permission is one the Admin role goes without. */
+  const withholdFromAdmin = () =>
+    mockPermissionsQuery.mockReturnValue({
+      data: [
+        { ...PERMISSIONS[0], isRoot: false },
+        { ...PERMISSIONS[1], isRoot: true },
+      ],
+      isLoading: false,
+    })
+
+  it('leaves those permissions out of Select All', async () => {
+    // Arrange
+    withholdFromAdmin()
+    renderWithRail()
+
+    // Act
+    makeDirty()
+    fireEvent.click(screen.getByRole('button', { name: 'Save Permissions' }))
+
+    // Assert
+    await vi.waitFor(() =>
+      expect(mockUpdatePermissions).toHaveBeenCalledWith({
+        roleId: 'r1',
+        permissions: ['Permissions.Projects.View'],
+      }),
+    )
+    expect(await screen.findByText('Manage Permissions')).toBeInTheDocument()
+  })
+
+  it('says which permissions the Admin role goes without', async () => {
+    // Arrange
+    withholdFromAdmin()
+    renderWithRail()
+
+    // Act
+    fireEvent.click(screen.getByRole('button', { name: 'Manage Permissions' }))
+    fireEvent.click(screen.getByText('Expand All'))
+
+    // Assert
+    const tag = await screen.findByText('Not in Admin')
+    expect(tag.parentElement).toHaveTextContent('Update projects')
+  })
+
   describe('unsaved-changes guard', () => {
     it('does not prompt while nothing has changed', () => {
       // Arrange

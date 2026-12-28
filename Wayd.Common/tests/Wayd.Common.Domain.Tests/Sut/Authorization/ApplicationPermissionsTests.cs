@@ -24,6 +24,26 @@ public sealed class ApplicationPermissionsTests
     }
 
     [Fact]
+    public void Root_IsThePermissionsAnAdministratorIsNotGiven()
+    {
+        // Act
+        var root = ApplicationPermissions.Root.Select(p => p.Name);
+
+        // Assert — a permission added here is one no administrator has until somebody grants it, so it is pinned.
+        root.Should().Equal("Permissions.EmployeeTimeAway.Manage");
+        ApplicationPermissions.Admin.Select(p => p.Name).Should().NotContain(root);
+        ApplicationPermissions.All.Select(p => p.Name).Should().Contain(root);
+    }
+
+    [Fact]
+    public void Retired_NamesNoPermissionStillInUse()
+    {
+        // Assert
+        ApplicationPermissions.Retired.Should().NotBeEmpty();
+        ApplicationPermissions.All.Select(p => p.Name).Should().NotIntersectWith(ApplicationPermissions.Retired);
+    }
+
+    [Fact]
     public void Privileged_IsThePermissionsThatChangeOtherPeoplesAccess()
     {
         // Act
@@ -54,18 +74,20 @@ public sealed class ApplicationPermissionsTests
             ["Permissions.StoryMaps.Administer"] = ElevationArea.StoryMaps,
             ["Permissions.PokerSessions.Administer"] = ElevationArea.PlanningPoker,
             ["Permissions.IntakeRequests.Administer"] = ElevationArea.DemandManagement,
-            ["Permissions.EmployeeTimeAway.Administer"] = ElevationArea.TimeAway,
         });
     }
 
     [Fact]
-    public void PermissionFor_NamesTheOnePermissionOfEveryArea()
+    public void PermissionFor_NamesThePermissionOfEveryAreaButTimeAway()
     {
         // Act
-        var areas = Enum.GetValues<ElevationArea>()
-            .Select(a => ApplicationPermissions.ElevationAreaOf(ApplicationPermissions.PermissionFor(a)));
+        var withoutOne = Enum.GetValues<ElevationArea>().Where(a => ApplicationPermissions.PermissionFor(a) is null);
+        var others = Enum.GetValues<ElevationArea>()
+            .Where(a => a != ElevationArea.TimeAway)
+            .Select(a => (Area: (ElevationArea?)a, Named: ApplicationPermissions.ElevationAreaOf(ApplicationPermissions.PermissionFor(a)!)));
 
         // Assert
-        areas.Should().Equal(Enum.GetValues<ElevationArea>().Cast<ElevationArea?>());
+        withoutOne.Should().Equal(ElevationArea.TimeAway);
+        others.Should().OnlyContain(o => o.Area == o.Named);
     }
 }

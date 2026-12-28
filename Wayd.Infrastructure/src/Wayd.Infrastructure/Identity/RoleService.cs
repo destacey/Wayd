@@ -27,7 +27,7 @@ internal class RoleService(
     private readonly ILogger<RoleService> _logger = logger;
 
     /// <summary>Every permission a role may hold.</summary>
-    private static readonly HashSet<string> _catalog = [.. ApplicationPermissions.Admin.Select(p => p.Name)];
+    private static readonly HashSet<string> _catalog = [.. ApplicationPermissions.All.Select(p => p.Name)];
 
     public async Task<List<RoleListDto>> GetList(CancellationToken cancellationToken)
         => await _roleManager.Roles.ProjectToType<RoleListDto>().ToListAsync(cancellationToken);
@@ -143,7 +143,7 @@ internal class RoleService(
         }
 
         var requested = request.Permissions
-            .Where(p => !string.IsNullOrEmpty(p))
+            .Where(p => !string.IsNullOrEmpty(p) && !ApplicationPermissions.Retired.Contains(p))
             .ToHashSet();
 
         // A claim the catalog does not define is checked by no endpoint, so it can only be a mistake, or a permission
@@ -156,18 +156,18 @@ internal class RoleService(
         }
 
         // Auto-registration grants a provider's default role to everyone who signs in, so it must not come to grant a
-        // privileged permission after the provider was set up with it.
+        // privileged or withheld permission after the provider was set up with it.
         if (!DefaultRoleRules.MayBeDefault(role.Name!, requested)
             && await _defaultRoleChecker.CountProvidersUsingRole(role.Id, cancellationToken) > 0)
         {
             _logger.LogWarning("Role permissions update rejected for {RoleId}: it is an identity provider's default role.", role.Id);
-            return Result.Failure("This role is an identity provider's default role, so it cannot grant a privileged permission. Choose another default role first.");
+            return Result.Failure("This role is an identity provider's default role, so it cannot grant a privileged permission or one the Admin role does not include. Choose another default role first.");
         }
 
         var administrators = await Administrators.Load(_userManager, _roleManager, cancellationToken);
         if (administrators.LosesTheLast(administrators.WithRolePermissions(role.Name!, requested)))
         {
-            _logger.LogWarning("Role permissions update rejected for {RoleId}: no active user would hold every permission.", role.Id);
+            _logger.LogWarning("Role permissions update rejected for {RoleId}: no active user would hold every permission the Admin role has.", role.Id);
             return Result.Failure(Administrators.KeepOne);
         }
 

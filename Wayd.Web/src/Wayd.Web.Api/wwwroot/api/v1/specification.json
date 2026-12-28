@@ -40476,7 +40476,7 @@
           "Employees"
         ],
         "summary": "Get when an employee is away and the holiday calendar they take.",
-        "description": "Returns each stretch of time away in date order with the share of each day it takes (`percentAway`), and the holiday calendar the employee follows when it is not the system default. Time away lowers the employee's availability to every team they are allocated to and never counts toward their 100% allocation. `canManage` says whether the caller may record this employee's time away: the employee, anyone they report up to, and holders of the Administer Employee Time Away permission. Each stretch's `reason` is null unless `canManage` is true. Requires the team-capacity-management feature flag; returns 404 when it is off or no employee has the id.",
+        "description": "Returns each stretch of time away in date order with the share of each day it takes (`percentAway`), and the holiday calendar the employee follows when it is not the system default. Time away lowers the employee's availability to every team they are allocated to and never counts toward their 100% allocation. `canManage` says whether the caller may record this employee's time away: the employee, anyone they report up to, and holders of the Manage Employee Time Away permission. Each stretch's `reason` is null unless `canManage` is true. Requires the team-capacity-management feature flag; returns 404 when it is off or no employee has the id.",
         "operationId": "Employees_GetTimeAway",
         "parameters": [
           {
@@ -40522,7 +40522,7 @@
           "Employees"
         ],
         "summary": "Record an employee as away for a stretch of days.",
-        "description": "Records the employee as away from every team they are allocated to for `percentAway` of each day from `start` to `end`. Stretches may overlap, but a day cannot add up to more than a whole day away. Needs no permission: allowed for the employee, anyone they report up to, and holders of the Administer Employee Time Away permission, and the caller must be linked to an employee. Returns the id of the time away. Requires the team-capacity-management feature flag; returns 404 when it is off. No employee having the id returns 404 to a caller allowed to manage any employee's time away and the same refusal as any other employee to everyone else.",
+        "description": "Records the employee as away from every team they are allocated to for `percentAway` of each day from `start` to `end`. Stretches may overlap, but a day cannot add up to more than a whole day away. Needs no permission: allowed for the employee, anyone they report up to, and holders of the Manage Employee Time Away permission, and the caller must be linked to an employee. Returns the id of the time away. Requires the team-capacity-management feature flag; returns 404 when it is off. No employee having the id returns 404 to a caller allowed to manage any employee's time away and the same refusal as any other employee to everyone else.",
         "operationId": "Employees_RecordTimeAway",
         "parameters": [
           {
@@ -62994,7 +62994,7 @@
           }
         },
         "additionalProperties": false,
-        "description": "Replaces the roles a user holds. You cannot change your own roles, and the change is refused if it would leave no active user holding every permission."
+        "description": "Replaces the roles a user holds. You cannot change your own roles, and the change is refused if it would leave no active user holding every permission the Admin role has."
       },
       "AssignWorkflowSchemeRequest": {
         "required": [
@@ -66729,7 +66729,7 @@
               "null",
               "string"
             ],
-            "description": "Id of the role given to accounts created by auto-registration; it cannot be a built-in role or one that grants a privileged permission. Required when `allowAutoRegistration` is true; must be omitted when it is false."
+            "description": "Id of the role given to accounts created by auto-registration; it cannot be a built-in role or one that grants a privileged permission or one the Admin role does not include. Required when `allowAutoRegistration` is true; must be omitted when it is false."
           }
         },
         "additionalProperties": false,
@@ -71079,7 +71079,7 @@
         "properties": {
           "canManage": {
             "type": "boolean",
-            "description": "Whether the caller may record, change and remove this employee's time away: the employee, anyone they\nreport up to, and a time away administrator. False through a read-only token, which still receives each\nstretch's reason when the caller could otherwise manage it; for everyone else the reason is left out."
+            "description": "Whether the caller may record, change and remove this employee's time away: the employee, anyone they\nreport up to, and a holder of the Manage Employee Time Away permission. False through a read-only token, which still receives each\nstretch's reason when the caller could otherwise manage it; for everyone else the reason is left out."
           },
           "workingDayHours": {
             "type": "number",
@@ -71159,7 +71159,7 @@
                 "type": "null"
               }
             ],
-            "description": "Why the employee is away. Null unless the caller is the employee, someone they report up to, or a time\naway administrator."
+            "description": "Why the employee is away. Null unless the caller is the employee, someone they report up to, or a holder\nof the Manage Employee Time Away permission."
           }
         },
         "additionalProperties": false,
@@ -71197,7 +71197,7 @@
                 "$ref": "#/components/schemas/TimeAwayReason"
               }
             ],
-            "description": "Why the employee is away. Shown only to the employee, the people they report up to and time away\nadministrators."
+            "description": "Why the employee is away. Shown only to the employee, the people they report up to and holders of\nthe Manage Employee Time Away permission."
           }
         },
         "additionalProperties": false,
@@ -99588,7 +99588,7 @@
           },
           "canManageTimeAway": {
             "type": "boolean",
-            "description": "Whether the caller may record, change and remove this person's time away: the person, anyone they report up\nto, and a time away administrator."
+            "description": "Whether the caller may record, change and remove this person's time away: the person, anyone they report up\nto, and a holder of the Manage Employee Time Away permission."
           },
           "days": {
             "type": "array",
@@ -103284,7 +103284,7 @@
               "null",
               "string"
             ],
-            "description": "Id of the role given to accounts created by auto-registration; it cannot be a built-in role or one that grants a privileged permission. Required when `allowAutoRegistration` is true; must be omitted when it is false."
+            "description": "Id of the role given to accounts created by auto-registration; it cannot be a built-in role or one that grants a privileged permission or one the Admin role does not include. Required when `allowAutoRegistration` is true; must be omitted when it is false."
           }
         },
         "additionalProperties": false,
@@ -104857,7 +104857,7 @@
           }
         },
         "additionalProperties": false,
-        "description": "Replaces the set of permissions a role grants. The Admin role's permissions cannot be changed, and the change is refused if no active user would then hold every permission."
+        "description": "Replaces the set of permissions a role grants. The Admin role's permissions cannot be changed, and the change is refused if no active user would then hold every permission the Admin role has."
       },
       "UpdateSchedulingSettingsRequest": {
         "required": [

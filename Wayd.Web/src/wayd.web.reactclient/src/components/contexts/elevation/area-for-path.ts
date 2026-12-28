@@ -5,7 +5,6 @@ const AREA_PATHS: [string, ElevationArea][] = [
   ['/planning/story-maps', ElevationArea.StoryMaps],
   ['/planning/poker-sessions', ElevationArea.PlanningPoker],
   ['/demand-management', ElevationArea.DemandManagement],
-  ['/organizations/employees', ElevationArea.TimeAway],
 ]
 
 /** The area whose hidden records the page at `pathname` would show, if any. */

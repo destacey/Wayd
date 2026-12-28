@@ -509,7 +509,7 @@ export const getEmployeesGetTimeAwayUrl = (id: string,) => {
 }
 
 /**
- * Returns each stretch of time away in date order with the share of each day it takes (`percentAway`), and the holiday calendar the employee follows when it is not the system default. Time away lowers the employee's availability to every team they are allocated to and never counts toward their 100% allocation. `canManage` says whether the caller may record this employee's time away: the employee, anyone they report up to, and holders of the Administer Employee Time Away permission. Each stretch's `reason` is null unless `canManage` is true. Requires the team-capacity-management feature flag; returns 404 when it is off or no employee has the id.
+ * Returns each stretch of time away in date order with the share of each day it takes (`percentAway`), and the holiday calendar the employee follows when it is not the system default. Time away lowers the employee's availability to every team they are allocated to and never counts toward their 100% allocation. `canManage` says whether the caller may record this employee's time away: the employee, anyone they report up to, and holders of the Manage Employee Time Away permission. Each stretch's `reason` is null unless `canManage` is true. Requires the team-capacity-management feature flag; returns 404 when it is off or no employee has the id.
  * @summary Get when an employee is away and the holiday calendar they take.
  */
 export const employeesGetTimeAway = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<EmployeeTimeAwayDto> => {
@@ -533,7 +533,7 @@ export const getEmployeesRecordTimeAwayUrl = (id: string,) => {
 }
 
 /**
- * Records the employee as away from every team they are allocated to for `percentAway` of each day from `start` to `end`. Stretches may overlap, but a day cannot add up to more than a whole day away. Needs no permission: allowed for the employee, anyone they report up to, and holders of the Administer Employee Time Away permission, and the caller must be linked to an employee. Returns the id of the time away. Requires the team-capacity-management feature flag; returns 404 when it is off. No employee having the id returns 404 to a caller allowed to manage any employee's time away and the same refusal as any other employee to everyone else.
+ * Records the employee as away from every team they are allocated to for `percentAway` of each day from `start` to `end`. Stretches may overlap, but a day cannot add up to more than a whole day away. Needs no permission: allowed for the employee, anyone they report up to, and holders of the Manage Employee Time Away permission, and the caller must be linked to an employee. Returns the id of the time away. Requires the team-capacity-management feature flag; returns 404 when it is off. No employee having the id returns 404 to a caller allowed to manage any employee's time away and the same refusal as any other employee to everyone else.
  * @summary Record an employee as away for a stretch of days.
  */
 export const employeesRecordTimeAway = async (id: string,

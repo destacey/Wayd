@@ -1,6 +1,6 @@
 ﻿namespace Wayd.Web.Api.Models.UserManagement.Roles;
 
-/// <summary>Replaces the set of permissions a role grants. The Admin role's permissions cannot be changed, and the change is refused if no active user would then hold every permission.</summary>
+/// <summary>Replaces the set of permissions a role grants. The Admin role's permissions cannot be changed, and the change is refused if no active user would then hold every permission the Admin role has.</summary>
 public sealed record UpdateRolePermissionsRequest
 {
     /// <summary>The role's id; must match the id in the route.</summary>

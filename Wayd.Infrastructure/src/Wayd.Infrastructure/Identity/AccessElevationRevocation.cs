@@ -44,7 +44,8 @@ internal static class AccessElevationRevocation
         var anyEnded = false;
         foreach (var elevation in elevations)
         {
-            var needed = elevation.Areas.Select(ApplicationPermissions.PermissionFor).ToList();
+            // An area without a permission opens nothing, so there is nothing to take away.
+            var needed = elevation.Areas.Select(ApplicationPermissions.PermissionFor).OfType<string>().ToList();
             var granted = await db.UserRoles
                 .Where(ur => ur.UserId == elevation.UserId)
                 .Join(db.RoleClaims, ur => ur.RoleId, rc => rc.RoleId, (_, rc) => rc)

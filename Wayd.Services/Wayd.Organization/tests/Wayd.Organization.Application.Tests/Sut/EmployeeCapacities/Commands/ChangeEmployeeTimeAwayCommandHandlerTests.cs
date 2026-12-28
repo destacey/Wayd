@@ -42,7 +42,7 @@ public class ChangeEmployeeTimeAwayCommandHandlerTests : IDisposable
         _dbContext.AddEmployeeCapacity(_capacity);
     }
 
-    private ChangeEmployeeTimeAwayCommandHandler CreateHandler(Guid? callerEmployeeId, bool timeAwayAdministrator = false)
+    private ChangeEmployeeTimeAwayCommandHandler CreateHandler(Guid? callerEmployeeId, bool managesAllTimeAway = false)
     {
         var currentUser = new Mock<ICurrentUser>();
         currentUser.Setup(u => u.GetUserId()).Returns(SystemUser.Id);
@@ -50,7 +50,7 @@ public class ChangeEmployeeTimeAwayCommandHandlerTests : IDisposable
         return new ChangeEmployeeTimeAwayCommandHandler(
             _dbContext,
             currentUser.Object,
-            TestPrincipal.LinkedTo(callerEmployeeId, timeAwayAdministrator),
+            TestPrincipal.LinkedTo(callerEmployeeId, managesAllTimeAway),
             _dateTimeProvider);
     }
 

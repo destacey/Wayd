@@ -38,7 +38,7 @@ internal partial class UserService
 
     private static readonly HashSet<string> _privileged = [.. ApplicationPermissions.Privileged.Select(p => p.Name)];
 
-    private static readonly HashSet<string> _catalog = [.. ApplicationPermissions.Admin.Select(p => p.Name)];
+    private static readonly HashSet<string> _catalog = [.. ApplicationPermissions.All.Select(p => p.Name)];
 
     /// <summary>
     /// Throws <see cref="ForbiddenException"/> when <paramref name="target"/> is privileged and the caller may not

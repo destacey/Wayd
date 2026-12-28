@@ -6,7 +6,7 @@ namespace Wayd.Organization.Application.EmployeeCapacities.Commands;
 /// <summary>
 /// Records an employee as away from every team they are allocated to from <paramref name="Start"/> to
 /// <paramref name="End"/>, returning the id of the time away. Allowed for the employee, anyone they report up
-/// to, and a time away administrator.
+/// to, and a holder of the Manage Employee Time Away permission.
 /// </summary>
 /// <param name="PercentAway">The share of each day the employee is away, from 1 to 100.</param>
 public sealed record RecordEmployeeTimeAwayCommand(Guid EmployeeId, LocalDate Start, LocalDate End, int PercentAway, TimeAwayReason Reason)

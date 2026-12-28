@@ -41,7 +41,7 @@ public sealed record CreateOidcProviderRequest : IOidcRegistrationPolicyRequest
     /// <summary>Whether auto-registration is limited to people who have a matching employee record. Required when <c>allowAutoRegistration</c> is true; must be omitted when it is false.</summary>
     public bool? RequireEmployeeRecord { get; set; }
 
-    /// <summary>Id of the role given to accounts created by auto-registration; it cannot be a built-in role or one that grants a privileged permission. Required when <c>allowAutoRegistration</c> is true; must be omitted when it is false.</summary>
+    /// <summary>Id of the role given to accounts created by auto-registration; it cannot be a built-in role or one that grants a privileged permission or one the Admin role does not include. Required when <c>allowAutoRegistration</c> is true; must be omitted when it is false.</summary>
     public string? DefaultRoleId { get; set; }
 }
 
@@ -81,7 +81,7 @@ public sealed record UpdateOidcProviderRequest : IOidcRegistrationPolicyRequest
     /// <summary>Whether auto-registration is limited to people who have a matching employee record. Required when <c>allowAutoRegistration</c> is true; must be omitted when it is false.</summary>
     public bool? RequireEmployeeRecord { get; set; }
 
-    /// <summary>Id of the role given to accounts created by auto-registration; it cannot be a built-in role or one that grants a privileged permission. Required when <c>allowAutoRegistration</c> is true; must be omitted when it is false.</summary>
+    /// <summary>Id of the role given to accounts created by auto-registration; it cannot be a built-in role or one that grants a privileged permission or one the Admin role does not include. Required when <c>allowAutoRegistration</c> is true; must be omitted when it is false.</summary>
     public string? DefaultRoleId { get; set; }
 }
 

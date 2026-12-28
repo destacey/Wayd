@@ -18,7 +18,7 @@ import {
 } from '@/src/services/api/wayd.schemas'
 import {
   useGetSprintMetricsQuery,
-  useGetSprintScopeQuery,
+  useGetSprintScopeSummaryQuery,
 } from '@/src/store/features/work-management/sprints-api'
 import { useGetTeamSprintMetricsQuery } from '@/src/store/features/organizations/team-api'
 import {
@@ -72,9 +72,8 @@ const SprintMetrics: FC<SprintMetricsProps> = ({
   const { data: metrics, isLoading: metricsLoading } = useGetSprintMetricsQuery(
     sprint.key,
   )
-  const { data: scope, isLoading: scopeLoading } = useGetSprintScopeQuery(
-    sprint.key,
-  )
+  const { data: scope, isLoading: scopeLoading } =
+    useGetSprintScopeSummaryQuery(sprint.key)
   const isLoading = metricsLoading || scopeLoading
   const activeDays = sprintActiveDays(sprint)
   const isActive = sprint.state.id === IterationState.Active

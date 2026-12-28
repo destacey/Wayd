@@ -100,7 +100,7 @@ public class SprintsController(ILogger<SprintsController> logger, IDispatcher di
     [HttpGet("{idOrKey}/metrics")]
     [MustHavePermission(ApplicationAction.View, ApplicationResource.Iterations)]
     [EndpointSummary("Get sprint work item metrics.")]
-    [EndpointDescription("`idOrKey` takes the sprint's UUID `id` or integer `key`. Counts and estimates of the work in the sprint now — total, completed, in progress, not started and unestimated — with a cycle-time rollup. Estimates are in `sizingMethod`, the team's on the sprint's planned start. Not history: for the commitment and what became of it use `Sprints_GetScope`, and for the trend `Sprints_GetBurn`.")]
+    [EndpointDescription("`idOrKey` takes the sprint's UUID `id` or integer `key`. Counts and estimates of the work in the sprint now — total, completed, in progress, not started and unestimated — with a cycle-time rollup. Estimates are in `sizingMethod`, the team's on the sprint's planned start. Not history: for the commitment and what became of it use `Sprints_GetScopeSummary`, and for the trend `Sprints_GetBurn`.")]
     [McpTool("Sprints_GetMetrics", "Get sprint metrics")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -117,7 +117,7 @@ public class SprintsController(ILogger<SprintsController> logger, IDispatcher di
     [MustHavePermission(ApplicationAction.View, ApplicationResource.Iterations)]
     [EndpointSummary("Get sprint scope.")]
     [McpTool("Sprints_GetScope", "Get sprint scope")]
-    [EndpointDescription("`idOrKey` takes the sprint's UUID `id` or integer `key`. What the sprint committed to and what became of it, worked out from work item history between its effective start and end: each requirement-tier item that was in the sprint, whether it was committed or added, and whether it was completed, completed as Removed, carried over or descoped. Not found when the sprint has no planned dates.")]
+    [EndpointDescription("`idOrKey` takes the sprint's UUID `id` or integer `key`. What the sprint committed to and what became of it, worked out from work item history between its effective start and end: each requirement-tier item that was in the sprint, whether it was committed or added, and whether it was completed, completed as Removed, carried over or descoped. When only the totals are needed, `Sprints_GetScopeSummary` returns them without the items. Not found when the sprint has no planned dates.")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<SprintScopeDto>> GetSprintScope(string idOrKey, CancellationToken cancellationToken)
@@ -126,6 +126,22 @@ public class SprintsController(ILogger<SprintsController> logger, IDispatcher di
 
         return scope is not null
             ? Ok(scope)
+            : NotFound();
+    }
+
+    [HttpGet("{idOrKey}/scope/summary")]
+    [MustHavePermission(ApplicationAction.View, ApplicationResource.Iterations)]
+    [EndpointSummary("Get sprint scope totals.")]
+    [McpTool("Sprints_GetScopeSummary", "Get sprint scope totals")]
+    [EndpointDescription("`idOrKey` takes the sprint's UUID `id` or integer `key`. The totals of the sprint's scope without its work items: how much was committed, added, completed, completed as Removed, carried over, descoped and remaining, as counts and estimates, with say/do and predictability, and the ideal burn-down line. When `historyIncomplete` is true the figures are unreliable until a full sync has run. The figures are those of `Sprints_GetScope`, which lists the items behind them. Not found when the sprint has no planned dates.")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<SprintScopeSummaryDto>> GetSprintScopeSummary(string idOrKey, CancellationToken cancellationToken)
+    {
+        var summary = await _dispatcher.Send(new GetSprintScopeSummaryQuery(idOrKey), cancellationToken);
+
+        return summary is not null
+            ? Ok(summary)
             : NotFound();
     }
 

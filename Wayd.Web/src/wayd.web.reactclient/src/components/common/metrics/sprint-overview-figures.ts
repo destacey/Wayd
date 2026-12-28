@@ -1,5 +1,5 @@
 import {
-  SprintScopeDto,
+  SprintScopeSummaryDto,
   SprintScopeMeasureDto,
 } from '@/src/services/api/wayd.schemas'
 import type { SprintCommitment } from '@/src/utils/iteration-health'
@@ -55,16 +55,16 @@ export interface SprintOverviewFigures {
 
 /** Whether a scope report has figures to show at `now`. */
 export const scopeIsReadable = (
-  scope: SprintScopeDto | undefined,
+  scope: SprintScopeSummaryDto | undefined,
   now: Date = new Date(),
-): scope is SprintScopeDto =>
+): scope is SprintScopeSummaryDto =>
   !!scope &&
   !scope.historyIncomplete &&
   now.getTime() >= new Date(scope.effectiveStart).getTime()
 
 export const sprintOverviewFigures = (
   metrics: SprintMetricFigures | undefined,
-  scope: SprintScopeDto | undefined,
+  scope: SprintScopeSummaryDto | undefined,
   byCount: boolean,
   now: Date = new Date(),
 ): SprintOverviewFigures => {

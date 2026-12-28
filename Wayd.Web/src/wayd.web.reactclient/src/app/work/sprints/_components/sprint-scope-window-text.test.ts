@@ -1,4 +1,7 @@
-import { SizingMethod, SprintScopeDto } from '@/src/services/api/wayd.schemas'
+import {
+  SizingMethod,
+  SprintScopeSummaryDto,
+} from '@/src/services/api/wayd.schemas'
 import { sprintScopeWindowText } from './sprint-scope-window-text'
 import { asInstant } from '@/src/utils/instant'
 
@@ -11,7 +14,7 @@ const scope = {
   endIsActual: false,
   timeZone: 'America/Chicago',
   hasTeam: true,
-} as unknown as SprintScopeDto
+} as unknown as SprintScopeSummaryDto
 
 const during = new Date('2026-10-06T12:00:00Z')
 

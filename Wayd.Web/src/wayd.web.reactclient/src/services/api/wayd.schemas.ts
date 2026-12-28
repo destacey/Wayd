@@ -6282,6 +6282,20 @@ export interface EmployeeTimeAwayRequest {
 }
 
 /**
+ * An employee's assigned work in figures only, without the work items behind them.
+ */
+export interface EmployeeWorkSummaryDto {
+  /** Requirement-tier work items assigned to the employee in a Proposed or Active status category. */
+  openWorkItemsCount: number;
+  /**
+     * The cycle time of the work items the employee's cycle time report covers by default: those done in the
+     * 90 days before today, through today, in the system time zone. Items without a cycle time, never activated or
+     * done no later than they were activated, are not counted, so the report can list more items than this counts.
+     */
+  cycleTime: CycleTimeSummary;
+}
+
+/**
  * Ends a business organization, or corrects the day it ends.
  */
 export interface EndBusinessOrganizationRequest {
@@ -24955,6 +24969,14 @@ export interface WorkItemBacklogItemDto {
 }
 
 /**
+ * How many work items a list holds, for a reader that shows only the number.
+ */
+export interface WorkItemCountDto {
+  /** The number of work items the list would return. */
+  count: number;
+}
+
+/**
  * A work item with its full details; returned by the get-work-item operation.
  */
 export interface WorkItemDetailsDto {
@@ -25372,6 +25394,11 @@ export type KpisGetScorecardHistoryParams = {
 
 export type MeGetWorkItemsParams = {
   statusCategories?: StatusCategory[];
+  doneFrom?: string & { readonly __brand: 'Instant' };
+  doneTo?: string & { readonly __brand: 'Instant' };
+};
+
+export type MeGetDoneWorkItemCountParams = {
   doneFrom?: string & { readonly __brand: 'Instant' };
   doneTo?: string & { readonly __brand: 'Instant' };
 };

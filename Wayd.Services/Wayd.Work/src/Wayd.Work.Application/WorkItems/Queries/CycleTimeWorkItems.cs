@@ -23,8 +23,12 @@ internal static class CycleTimeWorkItems
         if (last > today)
             return Result.Failure<(LocalDate, LocalDate)>(EndInFutureError);
 
-        return (from ?? last.PlusDays(-DefaultLookbackDays), last);
+        return (from ?? DefaultRange(last).From, last);
     }
+
+    /// <summary>The <see cref="DefaultLookbackDays"/> before <paramref name="last"/>, through it.</summary>
+    public static (LocalDate From, LocalDate To) DefaultRange(LocalDate last) =>
+        (last.PlusDays(-DefaultLookbackDays), last);
 
     /// <summary>
     /// Requirement-tier items of <paramref name="scope"/> done at or after <paramref name="start"/> and before

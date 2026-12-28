@@ -1,5 +1,4 @@
-﻿using Wayd.Common.Domain.Enums.Work;
-using Wayd.Common.Domain.StatusWorkflows.Enums;
+﻿using Wayd.Common.Domain.StatusWorkflows.Enums;
 using Wayd.Work.Application.Persistence;
 using Wayd.Work.Application.WorkItems.Dtos;
 
@@ -20,26 +19,8 @@ public sealed class GetEmployeeWorkItemsQueryHandler(
 
     public async Task<List<WorkItemListDto>> Handle(GetEmployeeWorkItemsQuery request, CancellationToken cancellationToken)
     {
-        var query = _workDbContext.WorkItems
-            .Where(item => item.AssignedToId == request.EmployeeId)
-            .Where(item => item.Type.Level!.Tier == WorkTypeTier.Requirement);
-
-        if (request.StatusCategories?.Length > 0)
-        {
-            query = query.Where(item => request.StatusCategories.Contains(item.StatusCategory));
-        }
-
-        if (request.DoneFrom.HasValue)
-        {
-            query = query.Where(item => item.DoneTimestamp.HasValue && item.DoneTimestamp >= request.DoneFrom.Value);
-        }
-
-        if (request.DoneTo.HasValue)
-        {
-            query = query.Where(item => item.DoneTimestamp.HasValue && item.DoneTimestamp <= request.DoneTo.Value);
-        }
-
-        return await query
+        return await EmployeeWorkItems
+            .Matching(_workDbContext.WorkItems, request.EmployeeId, request.StatusCategories, request.DoneFrom, request.DoneTo)
             .OrderBy(item => item.StackRank)
             .ThenBy(item => item.Id)
             .ProjectToType<WorkItemListDto>()

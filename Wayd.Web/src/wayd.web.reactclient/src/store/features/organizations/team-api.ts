@@ -55,6 +55,7 @@ import {
   teamsGetSprintMetrics,
   teamsGetSprints,
   teamsGetTeamBacklog,
+  teamsGetTeamBacklogCount,
   teamsGetTeamBacklogHealth,
   teamsGetTeamDependencies,
   teamsGetTeamMemberships,
@@ -276,7 +277,47 @@ export const teamApi = apiSlice.injectEndpoints({
       providesTags: (result, error, arg) => [
         QueryTags.TeamBacklog,
         { type: QueryTags.TeamBacklog, id: arg },
+        { type: QueryTags.TeamBacklog, id: `${arg}-list` },
       ],
+      // The count loads at another time; the list's length is the newer figure.
+      onQueryStarted: (idOrCode, { dispatch, queryFulfilled }) =>
+        queryFulfilled.then(
+          ({ data }) =>
+            void dispatch(
+              teamApi.util.upsertQueryData(
+                'getTeamBacklogCount',
+                idOrCode,
+                data.length,
+              ),
+            ),
+          () => undefined,
+        ),
+    }),
+
+    /** How many work items `getTeamBacklog` lists, without loading them. */
+    getTeamBacklogCount: builder.query<number, string>({
+      queryFn: (idOrCode) =>
+        fromApi(async () => (await teamsGetTeamBacklogCount(idOrCode)).count),
+      providesTags: (result, error, arg) => [
+        QueryTags.TeamBacklog,
+        { type: QueryTags.TeamBacklog, id: arg },
+      ],
+      // A cached list of another length is out of date, so it is dropped, or
+      // read again if it is on screen.
+      onQueryStarted: (idOrCode, { dispatch, getState, queryFulfilled }) =>
+        queryFulfilled.then(
+          ({ data: count }) => {
+            const list =
+              teamApi.endpoints.getTeamBacklog.select(idOrCode)(getState()).data
+            if (list && list.length !== count)
+              dispatch(
+                teamApi.util.invalidateTags([
+                  { type: QueryTags.TeamBacklog, id: `${idOrCode}-list` },
+                ]),
+              )
+          },
+          () => undefined,
+        ),
     }),
 
     getTeamWorkDistribution: builder.query<
@@ -1021,6 +1062,7 @@ export const {
   useDeactivateTeamOfTeamsMutation,
   useGetTeamOptionsQuery,
   useGetTeamBacklogQuery,
+  useGetTeamBacklogCountQuery,
   useGetTeamBacklogHealthQuery,
   useGetTeamWorkDistributionQuery,
   useGetTeamCycleTimeWorkItemsQuery,

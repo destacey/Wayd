@@ -17,13 +17,18 @@ vi.mock('next/navigation', () => ({
 }))
 
 vi.mock('@/src/store/features/user-management/me-api', () => ({
+  useGetMyDoneWorkItemCountQuery: vi.fn(),
   useGetMyWorkItemsQuery: vi.fn(),
 }))
 
-import { useGetMyWorkItemsQuery } from '@/src/store/features/user-management/me-api'
+import {
+  useGetMyDoneWorkItemCountQuery,
+  useGetMyWorkItemsQuery,
+} from '@/src/store/features/user-management/me-api'
 import { asInstant } from '@/src/utils/instant'
 
 const mockWorkItems = useGetMyWorkItemsQuery as Mock
+const mockDoneCount = useGetMyDoneWorkItemCountQuery as Mock
 
 const categoryNames: Record<StatusCategoryId, string> = {
   [StatusCategoryId.Proposed]: 'Proposed',
@@ -51,18 +56,20 @@ const workItem = (
     ...overrides,
   }) as WorkItemListDto
 
-const loaded = (data: WorkItemListDto[] | undefined) => ({
+const loaded = <T,>(data: T | undefined) => ({
   data,
   isLoading: false,
   isError: false,
 })
 
-/** Answers the open request with `open` and the done request with `done`. */
+/** Answers the open request with `open` and the done count with `done`. */
 const respond = (
-  open: ReturnType<typeof loaded>,
-  done: ReturnType<typeof loaded> = loaded([]),
-) =>
-  mockWorkItems.mockImplementation(({ doneFrom }) => (doneFrom ? done : open))
+  open: ReturnType<typeof loaded<WorkItemListDto[]>>,
+  done: ReturnType<typeof loaded<number>> = loaded(0),
+) => {
+  mockWorkItems.mockReturnValue(open)
+  mockDoneCount.mockReturnValue(done)
+}
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -127,15 +134,12 @@ describe('MyWorkItemsWidget', () => {
     expect(mockWorkItems).toHaveBeenCalledWith({
       statusCategories: [StatusCategory.Active, StatusCategory.Proposed],
     })
-    expect(mockWorkItems).toHaveBeenCalledWith({
-      statusCategories: [StatusCategory.Done],
-      doneFrom: recentlyDoneSince(),
-    })
+    expect(mockDoneCount).toHaveBeenCalledWith(recentlyDoneSince())
   })
 
   it('leaves proposed work out, and counts over the chosen window, when set to', () => {
     // Arrange
-    respond(loaded([]), loaded([workItem('CORE-8', StatusCategoryId.Done)]))
+    respond(loaded([]), loaded(1))
 
     // Act
     render(
@@ -149,10 +153,7 @@ describe('MyWorkItemsWidget', () => {
     expect(mockWorkItems).toHaveBeenCalledWith({
       statusCategories: [StatusCategory.Active],
     })
-    expect(mockWorkItems).toHaveBeenCalledWith({
-      statusCategories: [StatusCategory.Done],
-      doneFrom: recentlyDoneSince(30),
-    })
+    expect(mockDoneCount).toHaveBeenCalledWith(recentlyDoneSince(30))
     expect(
       screen.getByText(/Nothing is assigned to you in progress\./),
     ).toBeInTheDocument()
@@ -253,13 +254,7 @@ describe('MyWorkItemsWidget', () => {
 
   it('counts the work items done in the last seven days', () => {
     // Arrange
-    respond(
-      loaded([workItem('CORE-1', StatusCategoryId.Active)]),
-      loaded([
-        workItem('CORE-8', StatusCategoryId.Done),
-        workItem('CORE-9', StatusCategoryId.Done),
-      ]),
-    )
+    respond(loaded([workItem('CORE-1', StatusCategoryId.Active)]), loaded(2))
 
     // Act
     render(<MyWorkItemsWidget title="My work items" />)
@@ -272,7 +267,7 @@ describe('MyWorkItemsWidget', () => {
 
   it('says how it fills, and still counts what was done, when nothing is open', () => {
     // Arrange
-    respond(loaded([]), loaded([workItem('CORE-8', StatusCategoryId.Done)]))
+    respond(loaded([]), loaded(1))
 
     // Act
     render(<MyWorkItemsWidget title="My work items" />)
@@ -288,7 +283,7 @@ describe('MyWorkItemsWidget', () => {
 
   it('leaves the done count out when nothing was done', () => {
     // Arrange
-    respond(loaded([workItem('CORE-1', StatusCategoryId.Active)]), loaded([]))
+    respond(loaded([workItem('CORE-1', StatusCategoryId.Active)]), loaded(0))
 
     // Act
     render(<MyWorkItemsWidget title="My work items" />)
@@ -356,7 +351,7 @@ describe('MyWorkItemsWidget', () => {
 
     it('reports empty when nothing is open, even though work was done', () => {
       // Arrange
-      respond(loaded([]), loaded([workItem('CORE-8', StatusCategoryId.Done)]))
+      respond(loaded([]), loaded(1))
 
       // Act
       const { reportedState } = renderReportingWidget(

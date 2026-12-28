@@ -12,6 +12,15 @@ describe('CycleTimeMetric', () => {
     expect(screen.getByText('days')).toBeInTheDocument()
   })
 
+  it('draws a skeleton rather than a figure while loading', () => {
+    // Arrange / Act
+    const { container } = render(<CycleTimeMetric value={0} loading />)
+
+    // Assert
+    expect(container.querySelector('.ant-skeleton')).toBeInTheDocument()
+    expect(screen.queryByText('days')).not.toBeInTheDocument()
+  })
+
   it('renders custom title', () => {
     render(<CycleTimeMetric value={10} title="My Cycle Time" />)
     expect(screen.getByText('My Cycle Time')).toBeInTheDocument()

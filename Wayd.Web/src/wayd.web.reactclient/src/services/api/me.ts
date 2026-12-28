@@ -7,6 +7,7 @@
 import type {
   EmployeeAllocationDto,
   HomeContextResponse,
+  MeGetDoneWorkItemCountParams,
   MeGetTeamsSummaryParams,
   MeGetUpcomingReleasesParams,
   MeGetWorkItemsParams,
@@ -15,6 +16,7 @@ import type {
   TeamMemberDto,
   TeamProductIncidentDto,
   TeamProductReleasesDto,
+  WorkItemCountDto,
   WorkItemListDto
 } from './wayd.schemas';
 
@@ -124,12 +126,50 @@ if (encodedParams.doneTo != null) {
 }
 
 /**
- * Your tickets: the backlog-level (Requirement tier) work items assigned to your employee across every workspace; epics, features and tasks are left out. `statusCategories` narrows them to any of the codes `Proposed`, `Active`, `Done` and `Removed` — pass `Proposed` and `Active` for open work. `doneFrom` and `doneTo` keep only work items finished in that window, so either one leaves out work not yet done; a time without a zone is read as UTC. Needs the Work Items view permission. Returns 404 when your account is not linked to an employee.
+ * Your tickets: the backlog-level (Requirement tier) work items assigned to your employee across every workspace; epics, features and tasks are left out. `statusCategories` narrows them to any of the codes `Proposed`, `Active`, `Done` and `Removed` — pass `Proposed` and `Active` for open work. `doneFrom` and `doneTo` keep only work items finished in that window, so either one leaves out work not yet done; a time without a zone is read as UTC. When only the number done is needed, use Me_GetDoneWorkItemCount. Needs the Work Items view permission. Returns 404 when your account is not linked to an employee.
  * @summary Get the work items assigned to you.
  */
 export const meGetWorkItems = async (params?: MeGetWorkItemsParams, options?: Parameters<typeof apiFetch>[1]): Promise<WorkItemListDto[]> => {
 
   return apiFetch<WorkItemListDto[]>(getMeGetWorkItemsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+export const getMeGetDoneWorkItemCountUrl = (params?: MeGetDoneWorkItemCountParams,) => {
+const encodedParams = { ...params };
+if (encodedParams.doneFrom != null) {
+  encodedParams.doneFrom = typeof encodedParams.doneFrom === 'string' ? encodedParams.doneFrom : (String(encodedParams.doneFrom) as unknown as typeof encodedParams.doneFrom);
+}
+if (encodedParams.doneTo != null) {
+  encodedParams.doneTo = typeof encodedParams.doneTo === 'string' ? encodedParams.doneTo : (String(encodedParams.doneTo) as unknown as typeof encodedParams.doneTo);
+}
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(encodedParams).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/me/work-items/done-count?${stringifiedParams}` : `/api/me/work-items/done-count`
+}
+
+/**
+ * Returns `count`, the number of backlog-level (Requirement tier) work items assigned to your employee in a Done status category. `doneFrom` and `doneTo` count only those finished in that window; a time without a zone is read as UTC. Needs the Work Items view permission. Me_GetWorkItems lists the items. Returns 404 when your account is not linked to an employee.
+ * @summary Count the work items assigned to you that are done.
+ */
+export const meGetDoneWorkItemCount = async (params?: MeGetDoneWorkItemCountParams, options?: Parameters<typeof apiFetch>[1]): Promise<WorkItemCountDto> => {
+
+  return apiFetch<WorkItemCountDto>(getMeGetDoneWorkItemCountUrl(params),
   {
     ...options,
     method: 'GET'

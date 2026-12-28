@@ -9,7 +9,10 @@ import {
   StatusCategory,
   WorkItemListDto,
 } from '@/src/services/api/wayd.schemas'
-import { useGetMyWorkItemsQuery } from '@/src/store/features/user-management/me-api'
+import {
+  useGetMyDoneWorkItemCountQuery,
+  useGetMyWorkItemsQuery,
+} from '@/src/store/features/user-management/me-api'
 import { Typography } from 'antd'
 import { FC } from 'react'
 import WidgetCard, { WidgetEmpty, WidgetError } from '../widget-card'
@@ -52,8 +55,6 @@ export const myWorkItemsSettings: WidgetSetting[] = [
     RECENTLY_DONE_DAYS,
   ),
 ]
-
-const DONE_CATEGORIES = [StatusCategory.Done]
 
 /**
  * The start of the first of the last `days` days, today included, as an ISO
@@ -136,18 +137,17 @@ const MyWorkItemsWidget: FC<HomeWidgetProps> = ({ title, settings }) => {
   })
   // The done count is extra: without it the open work still shows. Like the
   // other widgets' counts, it shows only above zero.
-  const { data: done } = useGetMyWorkItemsQuery({
-    statusCategories: DONE_CATEGORIES,
-    doneFrom: recentlyDoneSince(doneDays),
-  })
+  const { data: doneCount = 0 } = useGetMyDoneWorkItemCountQuery(
+    recentlyDoneSince(doneDays),
+  )
   const openWording = includeProposed
     ? 'in progress or proposed'
     : 'in progress'
 
   const doneLine =
-    done && done.length > 0 ? (
+    doneCount > 0 ? (
       <Text type="secondary" className={styles.widgetEmpty}>
-        {plural(done.length, 'work item', 'work items')} done in the last{' '}
+        {plural(doneCount, 'work item', 'work items')} done in the last{' '}
         {doneDays} days.
       </Text>
     ) : null

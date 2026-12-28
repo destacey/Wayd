@@ -252,6 +252,47 @@ public sealed class MeControllerTests
         VerifyNothingDispatched();
     }
 
+    [Fact]
+    public async Task GetDoneWorkItemCount_CountsForTheCallersEmployeeInTheWindow()
+    {
+        // Arrange
+        var employeeId = Guid.NewGuid();
+        LinkedTo(employeeId);
+        var expected = new WorkItemCountDto(4);
+        _mocker
+            .GetMock<IDispatcher>()
+            .Setup(d => d.Send(
+                new GetEmployeeDoneWorkItemCountQuery(employeeId, Instant.FromUtc(2026, 9, 1, 0, 0), Instant.FromUtc(2026, 9, 8, 0, 0)),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(expected);
+
+        var controller = CreateController();
+
+        // Act
+        var result = await controller.GetDoneWorkItemCount(
+            new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc),
+            new DateTime(2026, 9, 8, 0, 0, 0, DateTimeKind.Utc),
+            TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Result.Should().BeOfType<OkObjectResult>().Which.Value.Should().Be(expected);
+    }
+
+    [Fact]
+    public async Task GetDoneWorkItemCount_WhenNotLinkedToAnEmployee_ReturnsNotFound()
+    {
+        // Arrange
+        LinkedTo(null);
+        var controller = CreateController();
+
+        // Act
+        var result = await controller.GetDoneWorkItemCount(null, null, TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Result.Should().BeOfType<NotFoundObjectResult>();
+        VerifyNothingDispatched();
+    }
+
     private void FlagsOn(params string[] flags) =>
         _mocker
             .GetMock<IFeatureFlags>()

@@ -16,6 +16,7 @@ import type {
   EmployeeListDto,
   EmployeeTimeAwayDto,
   EmployeeTimeAwayRequest,
+  EmployeeWorkSummaryDto,
   EmployeesGetActivitiesParams,
   EmployeesGetEmployeeCycleTimeWorkItemsParams,
   EmployeesGetEmployeeWorkItemsParams,
@@ -676,13 +677,37 @@ if (encodedParams.doneTo != null) {
 }
 
 /**
- * Takes the employee's UUID `id` and returns the backlog-level (Requirement tier) work items assigned to them across every workspace; epics, features and tasks are left out. `statusCategories` narrows them to any of the codes `Proposed`, `Active`, `Done` and `Removed`. `doneFrom` and `doneTo` keep only work items finished in that window, so either one leaves out work not yet done; a time without a zone is read as UTC. Needs the Work Items view permission.
+ * Takes the employee's UUID `id` and returns the backlog-level (Requirement tier) work items assigned to them across every workspace; epics, features and tasks are left out. `statusCategories` narrows them to any of the codes `Proposed`, `Active`, `Done` and `Removed`. `doneFrom` and `doneTo` keep only work items finished in that window, so either one leaves out work not yet done; a time without a zone is read as UTC. When only the open count or the recent average cycle time is needed, use Employees_GetWorkItemsSummary. Needs the Work Items view permission.
  * @summary Get the work items assigned to an employee.
  */
 export const employeesGetEmployeeWorkItems = async (id: string,
     params?: EmployeesGetEmployeeWorkItemsParams, options?: Parameters<typeof apiFetch>[1]): Promise<WorkItemListDto[]> => {
 
   return apiFetch<WorkItemListDto[]>(getEmployeesGetEmployeeWorkItemsUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+export const getEmployeesGetEmployeeWorkSummaryUrl = (id: string,) => {
+
+
+
+
+  return `/api/organization/employees/${encodeURIComponent(String(id))}/work-items/summary`
+}
+
+/**
+ * Takes the employee's UUID `id`. Returns figures for the Requirement-tier work items assigned to them, without the items: `openWorkItemsCount`, those in a Proposed or Active status category, and `cycleTime`, over those done in the 90 days before today, through today, in the system time zone — the range the employee's cycle time report uses when given no dates. Items never activated, or done no later than they were activated, have no cycle time and are not counted in it. An unknown employee gets a count of zero and no average. Employees_GetWorkItems lists the items, and Employees_GetCycleTimeWorkItems those behind the cycle time. Needs the Work Items view permission.
+ * @summary Get an employee's open work item count and recent cycle time.
+ */
+export const employeesGetEmployeeWorkSummary = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<EmployeeWorkSummaryDto> => {
+
+  return apiFetch<EmployeeWorkSummaryDto>(getEmployeesGetEmployeeWorkSummaryUrl(id),
   {
     ...options,
     method: 'GET'

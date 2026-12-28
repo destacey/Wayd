@@ -381,7 +381,7 @@ public class TeamsController(
     [MustHavePermission(ApplicationAction.View, ApplicationResource.WorkItems)]
     [EndpointSummary("Get a team's open backlog in rank order.")]
     [EndpointDescription(
-        "Takes the team's UUID or `code`. Returns the team's Requirement-tier work items (such as user stories and bugs) in a Proposed or Active status category, sorted by stack rank, each with its 1-based `rank`, `parentRank`, workspace, type, status, parent, sprint, assignee, project and its Story Points, Effort and Size estimates. Portfolio-tier items (epics, features) are not listed. An unknown team returns an empty list. To grade the backlog, use Teams_GetBacklogHealth.")]
+        "Takes the team's UUID or `code`. Returns the team's Requirement-tier work items (such as user stories and bugs) in a Proposed or Active status category, sorted by stack rank, each with its 1-based `rank`, `parentRank`, workspace, type, status, parent, sprint, assignee, project and its Story Points, Effort and Size estimates. Portfolio-tier items (epics, features) are not listed. An unknown team returns an empty list. When only the number of items is needed, use Teams_GetBacklogCount; to grade the backlog, use Teams_GetBacklogHealth.")]
     [McpTool("Teams_GetBacklog", "Get team backlog")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -392,6 +392,19 @@ public class TeamsController(
         return result.IsSuccess
             ? Ok(result.Value)
             : BadRequest(result.ToBadRequestObject(HttpContext));
+    }
+
+    [HttpGet("{idOrCode}/backlog/count")]
+    [MustHavePermission(ApplicationAction.View, ApplicationResource.WorkItems)]
+    [EndpointSummary("Count a team's open backlog.")]
+    [EndpointDescription(
+        "Takes the team's UUID or `code`. Returns `count`, the number of work items the team's backlog lists: its Requirement-tier work items in a Proposed or Active status category. An unknown team counts zero; returns 404 when the value is neither a UUID nor a valid team code. Teams_GetBacklog lists the items.")]
+    [McpTool("Teams_GetBacklogCount", "Count team backlog")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<WorkItemCountDto>> GetTeamBacklogCount(string idOrCode, CancellationToken cancellationToken)
+    {
+        return Ok(await _dispatcher.Send(new GetTeamBacklogCountQuery(idOrCode), cancellationToken));
     }
 
     [HttpGet("{idOrCode}/backlog-health")]

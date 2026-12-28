@@ -1,4 +1,3 @@
-import { toInstant } from '@/src/utils/instant'
 import type { BaseOptionType } from 'antd/es/select'
 import { apiSlice } from '../apiSlice'
 import { QueryTags } from '../query-tags'
@@ -11,6 +10,7 @@ import {
   employeesGetEmployee,
   employeesGetEmployeeCycleTimeWorkItems,
   employeesGetEmployeeWorkItems,
+  employeesGetEmployeeWorkSummary,
   employeesGetList,
   employeesRelease,
 } from '@/src/services/api/employees'
@@ -18,6 +18,7 @@ import {
   CycleTimeWorkItemsDto,
   EmployeeDetailsDto,
   EmployeeListDto,
+  EmployeeWorkSummaryDto,
   PagedResponseOfActivityLogDto,
   WorkItemListDto,
   StatusCategory,
@@ -65,32 +66,63 @@ export const employeeApi = apiSlice.injectEndpoints({
         { type: QueryTags.Employee, id: `${arg}-direct-reports` },
       ],
     }),
-    getEmployeeWorkItems: builder.query<
-      WorkItemListDto[],
-      {
-        employeeId: string
-        statusCategories?: StatusCategory[] | null
-        /** ISO 8601 instant; the start of the window a work item must have finished in. */
-        doneFrom?: string | null
-        /** ISO 8601 instant; the end of the window a work item must have finished in. */
-        doneTo?: string | null
-      }
-    >({
-      queryFn: ({ employeeId, statusCategories, doneFrom, doneTo }) =>
+    /** The employee's assigned work items that are Proposed or Active. */
+    getEmployeeOpenWorkItems: builder.query<WorkItemListDto[], string>({
+      queryFn: (employeeId) =>
         fromApi(() =>
           employeesGetEmployeeWorkItems(employeeId, {
-            statusCategories: statusCategories ?? undefined,
-            doneFrom: doneFrom ? toInstant(new Date(doneFrom)) : undefined,
-            doneTo: doneTo ? toInstant(new Date(doneTo)) : undefined,
+            statusCategories: [StatusCategory.Proposed, StatusCategory.Active],
           }),
         ),
-      providesTags: (result, error, arg) => [
+      providesTags: (result, error, employeeId) => [
         QueryTags.EmployeeWorkItems,
-        {
-          type: QueryTags.EmployeeWorkItems,
-          id: `${arg.employeeId}-${arg.statusCategories?.join(',') ?? ''}-${arg.doneFrom ?? ''}-${arg.doneTo ?? ''}`,
-        },
+        { type: QueryTags.EmployeeWorkItems, id: `${employeeId}-open` },
       ],
+      // The summary loads at another time; the list's length is the newer figure.
+      onQueryStarted: (employeeId, { dispatch, queryFulfilled }) =>
+        queryFulfilled.then(
+          ({ data }) =>
+            void dispatch(
+              employeeApi.util.updateQueryData(
+                'getEmployeeWorkSummary',
+                employeeId,
+                (summary) => {
+                  summary.openWorkItemsCount = data.length
+                },
+              ),
+            ),
+          () => undefined,
+        ),
+    }),
+    /** An employee's open work item count and recent cycle time, without loading the work items. */
+    getEmployeeWorkSummary: builder.query<EmployeeWorkSummaryDto, string>({
+      queryFn: (employeeId) =>
+        fromApi(() => employeesGetEmployeeWorkSummary(employeeId)),
+      providesTags: (result, error, employeeId) => [
+        QueryTags.EmployeeWorkItems,
+        { type: QueryTags.EmployeeWorkItems, id: `${employeeId}-summary` },
+      ],
+      // A cached list of another length is out of date, so it is dropped, or
+      // read again if it is on screen.
+      onQueryStarted: (employeeId, { dispatch, getState, queryFulfilled }) =>
+        queryFulfilled.then(
+          ({ data: summary }) => {
+            const list =
+              employeeApi.endpoints.getEmployeeOpenWorkItems.select(employeeId)(
+                getState(),
+              ).data
+            if (list && list.length !== summary.openWorkItemsCount)
+              dispatch(
+                employeeApi.util.invalidateTags([
+                  {
+                    type: QueryTags.EmployeeWorkItems,
+                    id: `${employeeId}-open`,
+                  },
+                ]),
+              )
+          },
+          () => undefined,
+        ),
     }),
     getEmployeeCycleTimeWorkItems: builder.query<
       CycleTimeWorkItemsDto,
@@ -113,6 +145,26 @@ export const employeeApi = apiSlice.injectEndpoints({
           id: `${arg.employeeId}-cycle-time-${arg.from ?? ''}-${arg.to ?? ''}`,
         },
       ],
+      // The default range is the summary's, so the summary's average is read
+      // again rather than left older than the report it links to.
+      onQueryStarted: (
+        { employeeId, from, to },
+        { dispatch, queryFulfilled },
+      ) =>
+        queryFulfilled.then(
+          () => {
+            if (!from && !to)
+              dispatch(
+                employeeApi.util.invalidateTags([
+                  {
+                    type: QueryTags.EmployeeWorkItems,
+                    id: `${employeeId}-summary`,
+                  },
+                ]),
+              )
+          },
+          () => undefined,
+        ),
     }),
     getEmployeeOptions: builder.query<BaseOptionType[], boolean | undefined>({
       queryFn: (includeInactive) =>
@@ -177,7 +229,8 @@ export const {
   useGetEmployeeQuery,
   useGetEmployeeByIdQuery,
   useGetDirectReportsQuery,
-  useGetEmployeeWorkItemsQuery,
+  useGetEmployeeOpenWorkItemsQuery,
+  useGetEmployeeWorkSummaryQuery,
   useGetEmployeeCycleTimeWorkItemsQuery,
   useGetEmployeeOptionsQuery,
   useDeleteEmployeeMutation,

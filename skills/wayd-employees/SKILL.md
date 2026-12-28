@@ -73,6 +73,7 @@ Time away lowers an employee's availability to every team they are allocated to,
 | Who changed an employee, and from what to what        | `Employees_GetActivities` (UUID or key; newest first, paged)            |
 | Teams an employee belongs to                          | `Employees_GetTeamMemberships`                                          |
 | Work items assigned to an employee                    | `Employees_GetWorkItems` (backlog-level items; filter by status category or done window) |
+| How many open work items an employee has, or their recent average cycle time | `Employees_GetWorkItemsSummary` (figures only; the cycle time covers the last 90 days and cannot be changed) |
 | An employee's cycle time over a date range            | `Employees_GetCycleTimeWorkItems` (done items with `cycleTime` in days; `from`/`to` are whole days in the system time zone, both or neither; `timeZone` says which) |
 | Create, update, delete an employee                    | `Employees_Create`, `Employees_Update`, `Employees_Delete`               |
 | Remove a synced record that is not a person           | `Employees_RemoveInvalid`                                               |

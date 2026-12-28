@@ -1,16 +1,16 @@
 'use client'
 
 import { CycleTimeMetric, MetricCard } from '@/src/components/common/metrics'
-import { getCycleTimeWorkItems } from '@/src/components/common/work/cycle-time-report.filtering'
 import { caseInsensitiveCompare } from '@/src/components/common/wayd-grid'
-import {
-  EmployeeDetailsDto,
-  StatusCategory,
-} from '@/src/services/api/wayd.schemas'
+import LoadFailedAlert, {
+  loadFailed,
+} from '@/src/components/common/load-failed-alert'
+import { EmployeeDetailsDto } from '@/src/services/api/wayd.schemas'
 import { teamUrl } from '@/src/utils'
+import { toApiResponseError } from '@/src/utils/problem-details'
 import {
   useGetDirectReportsQuery,
-  useGetEmployeeWorkItemsQuery,
+  useGetEmployeeWorkSummaryQuery,
 } from '@/src/store/features/organizations/employee-api'
 import { useGetEmployeeTeamMembershipsQuery } from '@/src/store/features/organization/team-members-api'
 import { Card, Col, Flex, Row, Skeleton, Tag, Typography } from 'antd'
@@ -19,7 +19,7 @@ import { useMemo } from 'react'
 
 const { Text } = Typography
 
-/** Matches the cycle time report's own default window. */
+/** The window the API's work summary covers, which is the cycle time report's default. */
 const CYCLE_TIME_DAYS = 90
 
 export interface EmployeeOverviewProps {
@@ -63,8 +63,8 @@ const SectionCard = ({
 /**
  * What this person is working on, at a glance.
  *
- * Counts come from the same queries the sections use, so the numbers cannot
- * disagree with the lists they summarise.
+ * The work figures come from a summary the API counts by the same rules as the
+ * sections' lists, so they agree with the lists without loading them.
  */
 const EmployeeOverview = ({
   employee,
@@ -79,49 +79,19 @@ const EmployeeOverview = ({
   const { data: directReports, isLoading: reportsLoading } =
     useGetDirectReportsQuery(employee.id, { skip: !employee.id })
 
-  const { data: openWorkItems, isLoading: workLoading } =
-    useGetEmployeeWorkItemsQuery(
-      {
-        employeeId: employee.id,
-        statusCategories: [
-          StatusCategory.Proposed,
-          StatusCategory.Active,
-        ],
-      },
-      { skip: !employee.id },
-    )
+  const workQuery = useGetEmployeeWorkSummaryQuery(employee.id, {
+    skip: !employee.id,
+  })
+  const workSummary = workQuery.data
+  // Someone who may not see work items gets no work tiles, not an error.
+  const workFailed =
+    !workSummary &&
+    loadFailed(workQuery) &&
+    toApiResponseError(workQuery.error)?.status !== 403
+  const workLoading = workQuery.isLoading && !workFailed
 
-  // The same window as the cycle time report, so the headline figure here
-  // agrees with the report the rail links to.
-  const doneFrom = useMemo(() => {
-    const from = new Date()
-    from.setUTCDate(from.getUTCDate() - CYCLE_TIME_DAYS)
-    from.setUTCHours(0, 0, 0, 0)
-    return from.toISOString()
-  }, [])
-
-  const { data: completedWorkItems, isLoading: cycleTimeLoading } =
-    useGetEmployeeWorkItemsQuery(
-      {
-        employeeId: employee.id,
-        statusCategories: [StatusCategory.Done],
-        doneFrom,
-      },
-      { skip: !employee.id },
-    )
-
-  const averageCycleTime = useMemo(() => {
-    const withCycleTime = getCycleTimeWorkItems(completedWorkItems)
-    if (withCycleTime.length === 0) return null
-
-    const total = withCycleTime.reduce(
-      (sum, item) => sum + (item.cycleTime ?? 0),
-      0,
-    )
-    return total / withCycleTime.length
-  }, [completedWorkItems])
-
-  const openWorkItemCount = openWorkItems?.length ?? 0
+  const openWorkItemCount = workSummary?.openWorkItemsCount ?? 0
+  const averageCycleTime = workSummary?.cycleTime.averageCycleTimeDays ?? null
 
   const sortedTeams = useMemo(
     () =>
@@ -141,6 +111,12 @@ const EmployeeOverview = ({
 
   return (
     <Flex vertical gap="large">
+      {workFailed && (
+        <LoadFailedAlert
+          query={workQuery}
+          title="Failed to load the assigned work figures."
+        />
+      )}
       {/* Tiles that would only ever read zero are omitted rather than shown
           empty — an overview should carry facts, not absences.
 
@@ -165,10 +141,11 @@ const EmployeeOverview = ({
             />
           </Col>
         )}
-        {(cycleTimeLoading || averageCycleTime !== null) && (
+        {(workLoading || averageCycleTime !== null) && (
           <Col xs={12} sm={12} md={6}>
             <CycleTimeMetric
               value={averageCycleTime ?? 0}
+              loading={workLoading}
               secondaryValue={
                 <Text type="secondary">Last {CYCLE_TIME_DAYS} days</Text>
               }

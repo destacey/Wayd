@@ -42,6 +42,7 @@ The `Me_*` tools act for the caller and take no id:
 | How is my time split across teams? | `Me_GetAllocations` (team-capacity-management flag) |
 | What ships next on my teams' products? What has slipped? | `Me_GetUpcomingReleases` — releases and versions not yet released, targeted within `days` (default 14) or past target (`isPastTarget`); a release counts through its product line or what it carries, listed in `teamProducts`. `releases` is null without View Releases, `versions` null without View Delivery. For anything else about a release or version, see the `wayd-delivery` skill |
 | What are my tickets? | `Me_GetWorkItems` — pass `statusCategories` `Proposed` and `Active` for open work |
+| How many tickets did I finish? | `Me_GetDoneWorkItemCount` — pass `doneFrom`, and `doneTo` for a closed period |
 | Where am I the project manager (or sponsor, owner, member)? | `Projects_GetProjects` with `role` and no `employeeId`: a role filter defaults to the caller |
 | My projects at a glance, how many of my tasks are late | `Projects_GetMyProjectsSummary`, `Projects_GetMyProjectsTaskMetrics` |
 | What are my project tasks? Which are overdue? | `Projects_GetMyTasks` — open tasks and milestones assigned to you on Approved and Active projects, soonest due first |

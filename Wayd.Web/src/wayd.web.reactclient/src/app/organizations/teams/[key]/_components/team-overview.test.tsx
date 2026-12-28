@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import TeamOverview from './team-overview'
 import { TeamDetailsDto } from '@/src/services/api/wayd.schemas'
 import {
-  useGetTeamBacklogQuery,
+  useGetTeamBacklogCountQuery,
   useGetTeamDependenciesQuery,
   useGetTeamRisksQuery,
 } from '@/src/store/features/organizations/team-api'
@@ -17,7 +17,7 @@ import {
 } from '@/src/store/features/common/metrics-api'
 
 vi.mock('@/src/store/features/organizations/team-api', () => ({
-  useGetTeamBacklogQuery: vi.fn(),
+  useGetTeamBacklogCountQuery: vi.fn(),
   useGetTeamDependenciesQuery: vi.fn(),
   useGetTeamRisksQuery: vi.fn(),
 }))
@@ -38,7 +38,7 @@ vi.mock('@/src/store/features/common/metrics-api', () => ({
   useResetMetricSetMutation: () => [vi.fn(), { isLoading: false }],
 }))
 
-const mockBacklog = useGetTeamBacklogQuery as unknown as Mock
+const mockBacklogCount = useGetTeamBacklogCountQuery as unknown as Mock
 const mockDependencies = useGetTeamDependenciesQuery as unknown as Mock
 const mockRisks = useGetTeamRisksQuery as unknown as Mock
 const mockMembers = useGetTeamMembersQuery as unknown as Mock
@@ -66,7 +66,7 @@ const person = (...percents: number[]) => ({
 describe('TeamOverview', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    mockBacklog.mockReturnValue({ data: [], isLoading: false })
+    mockBacklogCount.mockReturnValue({ data: 0, isLoading: false })
     mockDependencies.mockReturnValue({ data: [], isLoading: false })
     mockRisks.mockReturnValue({ data: [], isLoading: false })
     mockMembers.mockReturnValue({ data: [], isLoading: false })
@@ -77,6 +77,78 @@ describe('TeamOverview', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+  })
+
+  it('shows the backlog count without loading the backlog', () => {
+    // Arrange
+    mockBacklogCount.mockReturnValue({ data: 37, isLoading: false })
+
+    // Act
+    renderOverview()
+
+    // Assert
+    expect(
+      screen.getByRole('button', { name: 'Backlog' }).textContent,
+    ).toContain('37')
+    expect(mockBacklogCount).toHaveBeenCalledWith(team.id, { skip: false })
+  })
+
+  it('draws the backlog tile without a figure while the count loads', () => {
+    // Arrange
+    mockBacklogCount.mockReturnValue({ data: undefined, isLoading: true })
+
+    // Act
+    renderOverview()
+
+    // Assert
+    const tile = screen.getByRole('button', { name: 'Backlog' })
+    expect(tile.querySelector('.ant-skeleton')).toBeInTheDocument()
+  })
+
+  it('offers a retry when the backlog count fails to load', async () => {
+    // Arrange
+    const refetch = vi.fn()
+    mockBacklogCount.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isFetching: false,
+      error: { kind: 'api-response', status: 500, url: '', headers: {} },
+      refetch,
+    })
+
+    // Act
+    renderOverview()
+    await userEvent.click(screen.getByRole('button', { name: /Retry/ }))
+
+    // Assert
+    expect(
+      screen.getByText('Failed to load the backlog count.'),
+    ).toBeInTheDocument()
+    expect(refetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows neither tile nor error to someone who may not see work items', () => {
+    // Arrange
+    mockBacklogCount.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      error: { kind: 'api-response', status: 403, url: '', headers: {} },
+    })
+
+    // Act
+    renderOverview()
+
+    // Assert
+    expect(screen.queryByText('Backlog')).toBeNull()
+    expect(screen.queryByText('Failed to load the backlog count.')).toBeNull()
+  })
+
+  it('leaves the backlog tile out when the backlog is empty', () => {
+    // Arrange / Act
+    renderOverview()
+
+    // Assert
+    expect(screen.queryByText('Backlog')).toBeNull()
   })
 
   it("shows today's allocations as full-time equivalents", () => {

@@ -30,7 +30,14 @@ const deferredFetcher = () => {
     })
     await Promise.resolve()
   }
-  return { fetchPage, pending, answer }
+  /** Fails the oldest request for `page`. */
+  const fail = async (page: number) => {
+    const index = pending.findIndex((p) => p.request.page === page)
+    if (index < 0) throw new Error(`no request for page ${page}`)
+    pending.splice(index, 1)[0].reject(new Error('boom'))
+    await Promise.resolve()
+  }
+  return { fetchPage, pending, answer, fail }
 }
 
 const PAGE_SIZE = 10
@@ -273,6 +280,89 @@ describe('ServerPageCache', () => {
     expect(cache.getSnapshot().isFetching).toBe(false)
     void cache.refresh()
     expect(fetcher.pending.map((p) => p.request.page)).toEqual([1])
+  })
+
+  describe('hasFailedPages', () => {
+    /** A cache that holds pages 1 and 2 of 200 rows, both in the window. */
+    const loaded = async () => {
+      const fetcher = deferredFetcher()
+      const cache = new ServerPageCache(fetcher.fetchPage, PAGE_SIZE)
+      cache.setQuery({})
+      await fetcher.answer(1, 200)
+      cache.requestRange(0, 9)
+      await fetcher.answer(2, 200)
+      return { cache, fetcher }
+    }
+
+    it('stays set when another page of the same refresh succeeds', async () => {
+      const { cache, fetcher } = await loaded()
+
+      void cache.refresh()
+      await fetcher.fail(1)
+      await fetcher.answer(2, 200)
+
+      expect(cache.getSnapshot().hasFailedPages).toBe(true)
+      expect(cache.getSnapshot().pages.get(1)?.[0]).toBe(0)
+    })
+
+    it('stays set while the page is fetched again, until that succeeds', async () => {
+      const { cache, fetcher } = await loaded()
+      void cache.refresh()
+      await fetcher.fail(1)
+      await fetcher.answer(2, 200)
+
+      void cache.refresh()
+      expect(cache.getSnapshot().hasFailedPages).toBe(true)
+      expect(cache.getSnapshot().isFetching).toBe(true)
+      await fetcher.answer(2, 200)
+      expect(cache.getSnapshot().hasFailedPages).toBe(true)
+      await fetcher.answer(1, 200)
+
+      expect(cache.getSnapshot().hasFailedPages).toBe(false)
+    })
+
+    it('is not set by a list that never loaded, nor kept by a new query', async () => {
+      const fetcher = deferredFetcher()
+      const cache = new ServerPageCache(fetcher.fetchPage, PAGE_SIZE)
+      cache.setQuery({})
+      await fetcher.fail(1)
+      expect(cache.getSnapshot().hasFailedPages).toBe(false)
+
+      const { cache: other, fetcher: its } = await loaded()
+      void other.refresh()
+      await its.fail(1)
+      other.setQuery({ sort: 'a desc' })
+
+      expect(other.getSnapshot().hasFailedPages).toBe(false)
+    })
+
+    it('clears once the page leaves the window, whose old rows are let go and fetched afresh', async () => {
+      const { cache, fetcher } = await loaded()
+      void cache.refresh()
+      await fetcher.fail(1)
+      await fetcher.answer(2, 200)
+
+      cache.requestRange(30, 39)
+
+      expect(cache.getSnapshot().hasFailedPages).toBe(false)
+      expect(cache.getSnapshot().pages.has(1)).toBe(false)
+      cache.requestRange(0, 9)
+      expect(fetcher.pending.map((p) => p.request.page)).toContain(1)
+    })
+
+    it.each(['before', 'after'])(
+      'is not set by a page that fails %s the list shrinks past it',
+      async (order) => {
+        const { cache, fetcher } = await loaded()
+
+        void cache.refresh()
+        if (order === 'before') await fetcher.fail(2)
+        await fetcher.answer(1, 5)
+        if (order === 'after') await fetcher.fail(2)
+
+        expect(cache.getSnapshot().hasFailedPages).toBe(false)
+      },
+    )
   })
 
   it('keeps a fetch in flight when the same query is set again, as an effect reconnecting does', async () => {

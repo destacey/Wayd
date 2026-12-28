@@ -577,6 +577,123 @@ describe('WaydGrid — server mode', () => {
     ).toBeInTheDocument()
   })
 
+  describe('when part of a loaded list fails', () => {
+    const warning = () => screen.queryByText(/^Some rows could not be loaded/)
+
+    /** A grid whose pages in `down` fail, showing its first rows. */
+    const renderFailing = async () => {
+      const down = new Set<number>()
+      const answer = serverOf(() => true)
+      const fetchPage = vi.fn((request: ServerPageRequest) =>
+        down.has(request.page)
+          ? Promise.reject(new Error('down'))
+          : answer(request),
+      )
+      const onRefresh = vi.fn()
+      render(
+        <MessageProvider>
+          <WaydGrid<Item>
+            aria-label="Items"
+            columns={columns}
+            server={{ fields: ['name'], pageSize: 5, fetchPage }}
+            onRefresh={onRefresh}
+          />
+        </MessageProvider>,
+      )
+      await settle()
+      return { down, fetchPage, onRefresh }
+    }
+
+    const refresh = async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'reload' }))
+      await settle()
+    }
+
+    it('keeps the rows and says so, though the other pages arrive', async () => {
+      // Arrange
+      const { down } = await renderFailing()
+      expect(warning()).toBeNull()
+
+      // Act
+      down.add(1)
+      await refresh()
+
+      // Assert
+      expect(warning()).toBeInTheDocument()
+      expect(bodyCells('name')[0]).toHaveTextContent('Item 1')
+    })
+
+    it('retries the list and what its host loads beside it, until it loads', async () => {
+      // Arrange
+      const { down, onRefresh } = await renderFailing()
+      down.add(1)
+      await refresh()
+      onRefresh.mockClear()
+
+      // Act
+      down.clear()
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+      await settle()
+
+      // Assert
+      expect(onRefresh).toHaveBeenCalledTimes(1)
+      expect(warning()).toBeNull()
+    })
+
+    it('shows a retry under way', async () => {
+      // Arrange
+      const { down, fetchPage } = await renderFailing()
+      down.add(1)
+      await refresh()
+
+      // Act
+      fetchPage.mockImplementation(() => new Promise(() => {}))
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+      await settle()
+
+      // Assert
+      expect(warning()).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /Retry/ })).toHaveClass(
+        'ant-btn-loading',
+      )
+    })
+
+    it.each([
+      ['a failed export does not raise it', false],
+      ['an export that works does not clear it', true],
+    ])('is about what is shown: %s', async (_, stale) => {
+      // Arrange
+      const { down, fetchPage } = await renderFailing()
+      if (stale) {
+        down.add(1)
+        await refresh()
+        down.clear()
+      } else {
+        down.add(1)
+      }
+      fetchPage.mockClear()
+
+      // Act
+      fireEvent.click(screen.getByRole('button', { name: 'Export to CSV' }))
+      await waitFor(() => expect(fetchPage).toHaveBeenCalled())
+      await screen.findByRole('button', { name: 'Export to CSV' })
+
+      // Assert
+      expect(warning() !== null).toBe(stale)
+    })
+
+    it('leaves a list that never loaded to its own message', async () => {
+      // Arrange
+      renderServerGrid({ fetchPage: () => Promise.reject(new Error('down')) })
+
+      // Act
+      await settle()
+
+      // Assert
+      expect(warning()).toBeNull()
+    })
+  })
+
   it('says so when the list could not be loaded', async () => {
     // Arrange / Act
     renderServerGrid({

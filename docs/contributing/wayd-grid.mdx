@@ -300,6 +300,9 @@ const fetchRows = async ({ page, pageSize, filter, sort }: ServerPageRequest) =>
   while it is open. The toolbar's refresh does the same. A refresh lets go of every page outside the view, so
   scrolling back fetches it afresh rather than showing it as it was. A page whose fetch failed is not asked for
   again until a refresh, or until the user scrolls away from it and back.
+- **The grid reports its own failures.** A list that never loads says so in place of its rows. When it has loaded
+  and a page then fails, on a scroll or a refresh, the grid keeps what it has and shows a warning with a Retry
+  above the rows. Do not add another alert, or track failures in `fetchPage`: a CSV export calls it too.
 - **Column types decide what a date filter sends**: `columnType: 'dateOnly'` sends calendar dates, for a
   `LocalDate` field; `'dateTime'` sends instants to the minute in the viewer's zone, for an `Instant` field. Give a
   date column one of the two. Server mode infers no type from the rows — they are a window that empties on every

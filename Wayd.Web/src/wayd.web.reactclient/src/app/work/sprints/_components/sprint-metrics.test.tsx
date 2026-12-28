@@ -11,7 +11,7 @@ import SprintMetrics from './sprint-metrics'
 import { IterationState } from '@/src/components/types'
 import {
   SprintDetailsDto,
-  SprintScopeDto,
+  SprintScopeSummaryDto,
   SprintWorkItemMetricsDto,
   SizingMethod,
   SprintType,
@@ -19,7 +19,7 @@ import {
 } from '@/src/services/api/wayd.schemas'
 import {
   useGetSprintMetricsQuery,
-  useGetSprintScopeQuery,
+  useGetSprintScopeSummaryQuery,
 } from '@/src/store/features/work-management/sprints-api'
 import { useGetTeamSprintMetricsQuery } from '@/src/store/features/organizations/team-api'
 import type { MetricCardProps } from '@/src/components/common/metrics/metric-card'
@@ -42,7 +42,7 @@ vi.mock('dayjs', () => {
 // Mock the API hooks
 vi.mock('@/src/store/features/work-management/sprints-api', () => ({
   useGetSprintMetricsQuery: vi.fn(),
-  useGetSprintScopeQuery: vi.fn(),
+  useGetSprintScopeSummaryQuery: vi.fn(),
 }))
 
 vi.mock('@/src/store/features/organizations/team-api', () => ({
@@ -178,7 +178,7 @@ describe('SprintMetrics', () => {
   }
 
   // Everything that was in the sprint, from history; its commitment point has passed.
-  const scope: SprintScopeDto = {
+  const scope: SprintScopeSummaryDto = {
     sprintId: 'sprint-1',
     sizingMethod: SizingMethod.Effort,
     effectiveStart: asInstant('2025-01-02T00:00:00Z'),
@@ -206,19 +206,18 @@ describe('SprintMetrics', () => {
       predictabilityEstimate: 60 / 90,
       unestimated: 0,
     },
-    items: [],
   }
 
   const mockQueries = (
     metricsData: SprintWorkItemMetricsDto | undefined,
-    scopeData: SprintScopeDto | undefined,
+    scopeData: SprintScopeSummaryDto | undefined,
     isLoading = false,
   ) => {
     ;(useGetSprintMetricsQuery as Mock).mockReturnValue({
       data: metricsData,
       isLoading,
     })
-    ;(useGetSprintScopeQuery as Mock).mockReturnValue({
+    ;(useGetSprintScopeSummaryQuery as Mock).mockReturnValue({
       data: scopeData,
       isLoading,
     })

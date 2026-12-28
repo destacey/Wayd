@@ -9,7 +9,7 @@ vi.mock('../../../store/features/organizations/team-api', () => ({
 
 vi.mock('../../../store/features/work-management/sprints-api', () => ({
   useGetSprintMetricsQuery: vi.fn(),
-  useGetSprintScopeQuery: vi.fn(),
+  useGetSprintScopeSummaryQuery: vi.fn(),
 }))
 
 vi.mock('./sprint-say-do-metric', () => ({
@@ -81,7 +81,7 @@ vi.mock('./sprint-pi-predictability', () => ({
 import { useGetActiveSprintQuery } from '../../../store/features/organizations/team-api'
 import {
   useGetSprintMetricsQuery,
-  useGetSprintScopeQuery,
+  useGetSprintScopeSummaryQuery,
 } from '../../../store/features/work-management/sprints-api'
 import type { MetricCardProps } from '@/src/components/common/metrics/metric-card'
 import { asCalendarDate } from '@/src/utils/calendar-date'
@@ -123,7 +123,7 @@ describe('ActiveTeamSprint', () => {
       data: mockMetrics,
       isLoading: false,
     })
-    ;(useGetSprintScopeQuery as Mock).mockReturnValue({
+    ;(useGetSprintScopeSummaryQuery as Mock).mockReturnValue({
       data: undefined,
       isLoading: false,
     })
@@ -189,7 +189,7 @@ describe('ActiveTeamSprint', () => {
   it('shows predictability and say/do once the sprint has a commitment', () => {
     // Arrange
     const measure = (count: number, estimate: number) => ({ count, estimate })
-    ;(useGetSprintScopeQuery as Mock).mockReturnValue({
+    ;(useGetSprintScopeSummaryQuery as Mock).mockReturnValue({
       data: {
         effectiveStart: asInstant('2023-01-02T00:00:00Z'),
         historyIncomplete: false,

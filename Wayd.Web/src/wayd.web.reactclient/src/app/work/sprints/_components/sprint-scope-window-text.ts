@@ -1,4 +1,4 @@
-import { SprintScopeDto } from '@/src/services/api/wayd.schemas'
+import { SprintScopeSummaryDto } from '@/src/services/api/wayd.schemas'
 import { calendarDateInZone, formatInstantInZone } from '@/src/utils'
 import { type Instant } from '@/src/utils/instant'
 
@@ -32,7 +32,7 @@ const dayEndedBy = (
  * default one is the end of a day in the team's zone, so it is shown as that day.
  */
 export const sprintScopeWindowText = (
-  scope: SprintScopeDto,
+  scope: SprintScopeSummaryDto,
   viewerZone: string = Intl.DateTimeFormat().resolvedOptions().timeZone,
   now: Date = new Date(),
 ): string[] => {

@@ -1,3 +1,4 @@
+import type { ThunkDispatch, UnknownAction } from '@reduxjs/toolkit'
 import { toInstant } from '@/src/utils/instant'
 import {
   sprintsComplete,
@@ -10,6 +11,7 @@ import {
   sprintsGetSprintCapacity,
   sprintsGetSprintMetrics,
   sprintsGetSprintScope,
+  sprintsGetSprintScopeSummary,
   sprintsGetSprintTypes,
   sprintsGetSprints,
   sprintsReopen,
@@ -28,12 +30,30 @@ import {
   SprintBurnDto,
   SprintCapacityDto,
   SprintScopeDto,
+  SprintScopeSummaryDto,
   SprintTeamDayOffRequest,
   SprintWorkItemMetricsDto,
   SprintType,
   SprintTypeDto,
   PagedResponseOfActivityLogDto,
 } from '@/src/services/api/wayd.schemas'
+
+/**
+ * Replaces the cached summary with the figures of a scope that has just loaded.
+ * The two load at different times, and the sprint page shows both.
+ */
+const syncScopeSummary = (
+  dispatch: ThunkDispatch<any, any, UnknownAction>,
+  sprintKey: number,
+  { items: _items, ...summary }: SprintScopeDto,
+) =>
+  dispatch(
+    sprintsApi.util.upsertQueryData(
+      'getSprintScopeSummary',
+      sprintKey,
+      summary,
+    ),
+  )
 
 export const sprintsApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
@@ -66,6 +86,20 @@ export const sprintsApi = apiSlice.injectEndpoints({
     getSprintScope: builder.query<SprintScopeDto, number>({
       queryFn: (sprintKey: number) =>
         fromApi(() => sprintsGetSprintScope(sprintKey.toString())),
+      providesTags: (result, error, sprintKey) => [
+        { type: QueryTags.SprintScope, id: sprintKey },
+      ],
+      onQueryStarted: (sprintKey, { dispatch, queryFulfilled }) =>
+        queryFulfilled.then(
+          ({ data }) => void syncScopeSummary(dispatch, sprintKey, data),
+          () => undefined,
+        ),
+    }),
+
+    /** The sprint's scope figures without its work items, for views that list none. */
+    getSprintScopeSummary: builder.query<SprintScopeSummaryDto, number>({
+      queryFn: (sprintKey: number) =>
+        fromApi(() => sprintsGetSprintScopeSummary(sprintKey.toString())),
       providesTags: (result, error, sprintKey) => [
         { type: QueryTags.SprintScope, id: sprintKey },
       ],
@@ -262,6 +296,7 @@ export const {
   useGetSprintBacklogQuery,
   useGetSprintMetricsQuery,
   useGetSprintScopeQuery,
+  useGetSprintScopeSummaryQuery,
   useGetSprintBurnQuery,
   useGetSprintCapacityQuery,
   useGetSprintPlanningIntervalsQuery,

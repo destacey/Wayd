@@ -1,4 +1,7 @@
-import { SizingMethod, SprintScopeDto } from '@/src/services/api/wayd.schemas'
+import {
+  SizingMethod,
+  SprintScopeSummaryDto,
+} from '@/src/services/api/wayd.schemas'
 import { SprintMetricFigures } from './sprint-metric-values'
 import {
   scopeIsReadable,
@@ -19,7 +22,7 @@ const metrics: SprintMetricFigures = {
   notStartedEstimate: 3,
 }
 
-const scope: SprintScopeDto = {
+const scope: SprintScopeSummaryDto = {
   sprintId: 's1',
   sizingMethod: SizingMethod.StoryPoints,
   effectiveStart: asInstant('2026-09-15T05:00:00Z'),
@@ -47,7 +50,6 @@ const scope: SprintScopeDto = {
     predictabilityEstimate: 11 / 18,
     unestimated: 0,
   },
-  items: [],
 }
 
 const afterCommitment = new Date('2026-09-20T12:00:00Z')

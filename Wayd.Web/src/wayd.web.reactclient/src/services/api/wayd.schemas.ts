@@ -19091,6 +19091,53 @@ export interface SprintScopeDto {
 }
 
 /**
+ * What a sprint committed to and what became of it, in totals only: the figures of its scope report
+ * (SprintScopeDto) without the work items behind them. A sprint that has not ended is measured up
+ * to now, and one that has not reached its commitment point has no scope yet.
+ */
+export interface SprintScopeSummaryDto {
+  /** The sprint the scope is of. */
+  sprintId: string;
+  /**
+     * The estimate the totals are measured in: its team's sizing method on the sprint's planned start, or
+     * Count for a sprint with no team. Under Count every estimate equals its item count.
+     */
+  sizingMethod: SizingMethod;
+  /** The commitment point: what was in the sprint here is committed. */
+  effectiveStart: string & { readonly __brand: 'Instant' };
+  /** Whether the effective start is the team's recorded start rather than the default. */
+  startIsActual: boolean;
+  /** The effective end: what is in the sprint here is completed or carried over. */
+  effectiveEnd: string & { readonly __brand: 'Instant' };
+  /** Whether the effective end is the team's recorded completion rather than the default. */
+  endIsActual: boolean;
+  /**
+     * The start of the sprint's last day. Unfinished work moved to the team's next sprint from here on is
+     * carried over; before it, descoped.
+     */
+  lastDay: string & { readonly __brand: 'Instant' };
+  /** The IANA zone the sprint's days are counted in. */
+  timeZone: string;
+  /**
+     * Whether the sprint has a team. A sprint with none is counted in the system time zone and default grace
+     * period, by item count.
+     */
+  hasTeam: boolean;
+  /**
+     * Whether the history of a workspace holding the sprint's work has not yet been read through to the end.
+     * The figures are then unreliable, and a full sync completes them.
+     */
+  historyIncomplete: boolean;
+  /** The sprint's requirement-tier work items summed by category. */
+  totals: SprintScopeTotalsDto;
+  /**
+     * The ideal burn-down from the commitment point to the effective end, which the sprint's health measures
+     * progress against: falling only on the days the team works. The same line as the sprint burn's.
+     */
+  ideal: SprintIdealPointDto[];
+}
+
+/**
  * A sprint type, with the code a sprint carries and the request to set one accepts.
  */
 export type SprintTypeDto = CommonEnumDtoOfSprintType;

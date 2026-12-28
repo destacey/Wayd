@@ -20,12 +20,6 @@ const createStore = () =>
 /** Lets what a finished load dispatched settle before the test looks. */
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
 
-/** Gives each request a later start than the one before, as real clicks have. */
-const stepClock = () => {
-  let now = 1_000
-  vi.spyOn(Date, 'now').mockImplementation(() => (now += 1))
-}
-
 /** A response the test releases when it chooses. */
 const held = <T>() => {
   let release: (value: T) => void = () => undefined
@@ -42,10 +36,7 @@ describe('team backlog count', () => {
   beforeEach(() => {
     getBacklog.mockReset()
     getBacklogCount.mockReset()
-    stepClock()
   })
-
-  afterEach(() => vi.restoreAllMocks())
 
   it('is the number the API counted', async () => {
     // Arrange
@@ -175,5 +166,81 @@ describe('team backlog count', () => {
     const cached = getTeamBacklogCount.select('t1')(store.getState())
     expect(cached.data).toBe(3)
     expect(cached.isError).toBe(false)
+  })
+
+  it('takes the length of a newer backlog when a later count fails', async () => {
+    // Arrange
+    const slow = held<unknown[]>()
+    const failing = held<undefined>()
+    getBacklogCount
+      .mockResolvedValueOnce({ count: 1 })
+      .mockReturnValue(
+        failing.response.then(() => Promise.reject(new Error('offline'))),
+      )
+    getBacklog.mockReturnValue(slow.response)
+    const store = createStore()
+    await store.dispatch(getTeamBacklogCount.initiate('t1'))
+    const backlog = store.dispatch(getTeamBacklog.initiate('t1'))
+    const count = store.dispatch(
+      getTeamBacklogCount.initiate('t1', { forceRefetch: true }),
+    )
+
+    // Act
+    slow.release(items(3))
+    await backlog
+    failing.release(undefined)
+    await count
+    await flush()
+
+    // Assert
+    expect(getTeamBacklogCount.select('t1')(store.getState()).data).toBe(3)
+  })
+
+  it('reads the backlog again on the next count after a reload of it failed', async () => {
+    // Arrange
+    getBacklog
+      .mockResolvedValueOnce(items(1))
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue(items(5))
+    getBacklogCount.mockResolvedValue({ count: 5 })
+    const store = createStore()
+    await store.dispatch(getTeamBacklog.initiate('t1'))
+    await flush()
+    const recount = () =>
+      store.dispatch(getTeamBacklogCount.initiate('t1', { forceRefetch: true }))
+    // The count of 5 is newer, so it reloads the backlog, which fails.
+    await recount()
+    await flush()
+    expect(getBacklog).toHaveBeenCalledTimes(2)
+
+    // Act
+    await recount()
+    await flush()
+
+    // Assert
+    expect(getBacklog).toHaveBeenCalledTimes(3)
+    expect(getTeamBacklog.select('t1')(store.getState()).data).toHaveLength(5)
+  })
+
+  it('reads the backlog again only once when the system clock goes back', async () => {
+    // Arrange
+    let now = 2_000_000
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => (now -= 1_000))
+    getBacklog.mockResolvedValueOnce(items(1)).mockResolvedValue(items(3))
+    getBacklogCount.mockResolvedValue({ count: 5 })
+    const store = createStore()
+    await store.dispatch(getTeamBacklog.initiate('t1'))
+    await flush()
+
+    // Act
+    await store.dispatch(
+      getTeamBacklogCount.initiate('t1', { forceRefetch: true }),
+    )
+    await flush()
+    clock.mockRestore()
+
+    // Assert
+    expect(getBacklog).toHaveBeenCalledTimes(2)
+    expect(getTeamBacklogCount.select('t1')(store.getState()).data).toBe(3)
   })
 })

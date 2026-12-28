@@ -32,7 +32,7 @@ import {
   TeamTypeName,
 } from '@/src/app/organizations/types'
 import { apiSlice } from '../apiSlice'
-import { reconcileCount } from './reconcile-count'
+import { type CountedList, createCountSync } from './reconcile-count'
 import { QueryTags } from '../query-tags'
 import { fromApi, nullWhenNotFound, unlessRefused } from '../from-api'
 import { ownerDependentTags } from './record-owners-api'
@@ -169,6 +169,9 @@ const operatingModelDependentTags = [
  */
 const hierarchyDependentTags = ownerDependentTags
 
+/** Keeps each team's cached backlog and backlog count in step. */
+const backlogCounts = createCountSync()
+
 export const teamApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getTeams: builder.query<TeamListItem[], boolean>({
@@ -282,9 +285,8 @@ export const teamApi = apiSlice.injectEndpoints({
         { type: QueryTags.TeamBacklog, id: `${arg}-list` },
       ],
       onQueryStarted: (idOrCode, { dispatch, getState, queryFulfilled }) =>
-        queryFulfilled.then(
-          () => reconcileBacklogCount(idOrCode, dispatch, getState),
-          () => undefined,
+        backlogCounts.listRequested(idOrCode, queryFulfilled, () =>
+          backlogAndCount(idOrCode, dispatch, getState),
         ),
     }),
 
@@ -297,10 +299,8 @@ export const teamApi = apiSlice.injectEndpoints({
         { type: QueryTags.TeamBacklog, id: arg },
       ],
       onQueryStarted: (idOrCode, { dispatch, getState, queryFulfilled }) =>
-        queryFulfilled.then(
-          () => reconcileBacklogCount(idOrCode, dispatch, getState),
-          // A count that failed can still come from a newer list.
-          () => reconcileBacklogCount(idOrCode, dispatch, getState),
+        backlogCounts.countRequested(idOrCode, queryFulfilled, () =>
+          backlogAndCount(idOrCode, dispatch, getState),
         ),
     }),
 
@@ -1095,28 +1095,26 @@ type ApiState = Parameters<
   ReturnType<typeof teamApi.endpoints.getTeamBacklog.select>
 >[0]
 
-/** Keeps a team's cached backlog and backlog count in step. */
-function reconcileBacklogCount(
+/** A team's cached backlog and backlog count, and how to correct either. */
+function backlogAndCount(
   idOrCode: string,
   // `any`, as RTK Query types it: naming the state would make the API's type circular.
   dispatch: ThunkDispatch<any, any, UnknownAction>,
   getState: () => unknown,
-): void {
+): CountedList {
   const state = getState() as ApiState
-  reconcileCount(
-    teamApi.endpoints.getTeamBacklog.select(idOrCode)(state),
-    teamApi.endpoints.getTeamBacklogCount.select(idOrCode)(state),
-    {
-      setCount: (count) =>
-        void dispatch(
-          teamApi.util.upsertQueryData('getTeamBacklogCount', idOrCode, count),
-        ),
-      reloadList: () =>
-        void dispatch(
-          teamApi.util.invalidateTags([
-            { type: QueryTags.TeamBacklog, id: `${idOrCode}-list` },
-          ]),
-        ),
-    },
-  )
+  return {
+    list: teamApi.endpoints.getTeamBacklog.select(idOrCode)(state),
+    count: teamApi.endpoints.getTeamBacklogCount.select(idOrCode)(state),
+    setCount: (count) =>
+      void dispatch(
+        teamApi.util.upsertQueryData('getTeamBacklogCount', idOrCode, count),
+      ),
+    reloadList: () =>
+      void dispatch(
+        teamApi.util.invalidateTags([
+          { type: QueryTags.TeamBacklog, id: `${idOrCode}-list` },
+        ]),
+      ),
+  }
 }

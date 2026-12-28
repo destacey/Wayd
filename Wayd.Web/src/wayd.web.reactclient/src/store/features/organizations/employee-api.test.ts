@@ -25,12 +25,6 @@ const createStore = () =>
 /** Lets what a finished load dispatched settle before the test looks. */
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
 
-/** Gives each request a later start than the one before, as real clicks have. */
-const stepClock = () => {
-  let now = 1_000
-  vi.spyOn(Date, 'now').mockImplementation(() => (now += 1))
-}
-
 /** A response the test releases when it chooses. */
 const held = <T>() => {
   let release: (value: T) => void = () => undefined
@@ -61,10 +55,7 @@ describe('employeeApi work figures', () => {
     getWorkItems.mockReset()
     getSummary.mockReset()
     getCycleTime.mockReset()
-    stepClock()
   })
-
-  afterEach(() => vi.restoreAllMocks())
 
   it('asks for open work only', async () => {
     // Arrange
@@ -206,5 +197,32 @@ describe('employeeApi work figures', () => {
 
     // Assert
     expect(getSummary).toHaveBeenCalledTimes(summaryReads)
+  })
+
+  it('takes the length of a newer list when a refetch of the summary fails', async () => {
+    // Arrange
+    const failing = held<undefined>()
+    getSummary
+      .mockResolvedValueOnce(summary(1))
+      .mockReturnValue(
+        failing.response.then(() => Promise.reject(new Error('offline'))),
+      )
+    getWorkItems.mockResolvedValue(items(3))
+    const store = createStore()
+    await store.dispatch(getEmployeeWorkSummary.initiate('e1'))
+    const refetch = store.dispatch(
+      getEmployeeWorkSummary.initiate('e1', { forceRefetch: true }),
+    )
+    await store.dispatch(getEmployeeOpenWorkItems.initiate('e1'))
+
+    // Act
+    failing.release(undefined)
+    await refetch
+    await flush()
+
+    // Assert
+    expect(getEmployeeWorkSummary.select('e1')(store.getState()).data).toEqual(
+      summary(3),
+    )
   })
 })

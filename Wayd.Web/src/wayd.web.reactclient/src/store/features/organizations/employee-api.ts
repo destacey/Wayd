@@ -1,5 +1,7 @@
+import type { ThunkDispatch, UnknownAction } from '@reduxjs/toolkit'
 import type { BaseOptionType } from 'antd/es/select'
 import { apiSlice } from '../apiSlice'
+import { reconcileCount } from './reconcile-count'
 import { QueryTags } from '../query-tags'
 import { fromApi, unlessRefused } from '../from-api'
 import {
@@ -78,19 +80,9 @@ export const employeeApi = apiSlice.injectEndpoints({
         QueryTags.EmployeeWorkItems,
         { type: QueryTags.EmployeeWorkItems, id: `${employeeId}-open` },
       ],
-      // The summary loads at another time; the list's length is the newer figure.
-      onQueryStarted: (employeeId, { dispatch, queryFulfilled }) =>
+      onQueryStarted: (employeeId, { dispatch, getState, queryFulfilled }) =>
         queryFulfilled.then(
-          ({ data }) =>
-            void dispatch(
-              employeeApi.util.updateQueryData(
-                'getEmployeeWorkSummary',
-                employeeId,
-                (summary) => {
-                  summary.openWorkItemsCount = data.length
-                },
-              ),
-            ),
+          () => reconcileOpenWorkCount(employeeId, dispatch, getState),
           () => undefined,
         ),
     }),
@@ -102,25 +94,9 @@ export const employeeApi = apiSlice.injectEndpoints({
         QueryTags.EmployeeWorkItems,
         { type: QueryTags.EmployeeWorkItems, id: `${employeeId}-summary` },
       ],
-      // A cached list of another length is out of date, so it is dropped, or
-      // read again if it is on screen.
       onQueryStarted: (employeeId, { dispatch, getState, queryFulfilled }) =>
         queryFulfilled.then(
-          ({ data: summary }) => {
-            const list =
-              employeeApi.endpoints.getEmployeeOpenWorkItems.select(employeeId)(
-                getState(),
-              ).data
-            if (list && list.length !== summary.openWorkItemsCount)
-              dispatch(
-                employeeApi.util.invalidateTags([
-                  {
-                    type: QueryTags.EmployeeWorkItems,
-                    id: `${employeeId}-open`,
-                  },
-                ]),
-              )
-          },
+          () => reconcileOpenWorkCount(employeeId, dispatch, getState),
           () => undefined,
         ),
     }),
@@ -237,3 +213,41 @@ export const {
   useGetEmployeeActivitiesQuery,
   useLazyGetEmployeeActivitiesQuery,
 } = employeeApi
+
+type ApiState = Parameters<
+  ReturnType<typeof employeeApi.endpoints.getEmployeeWorkSummary.select>
+>[0]
+
+/** Keeps an employee's cached open work and the summary's count of it in step. */
+function reconcileOpenWorkCount(
+  employeeId: string,
+  // `any`, as RTK Query types it: naming the state would make the API's type circular.
+  dispatch: ThunkDispatch<any, any, UnknownAction>,
+  getState: () => unknown,
+): void {
+  const state = getState() as ApiState
+  const summary =
+    employeeApi.endpoints.getEmployeeWorkSummary.select(employeeId)(state)
+  reconcileCount(
+    employeeApi.endpoints.getEmployeeOpenWorkItems.select(employeeId)(state),
+    { ...summary, data: summary.data?.openWorkItemsCount },
+    {
+      setCount: (count) =>
+        void dispatch(
+          employeeApi.util.updateQueryData(
+            'getEmployeeWorkSummary',
+            employeeId,
+            (cached) => {
+              cached.openWorkItemsCount = count
+            },
+          ),
+        ),
+      reloadList: () =>
+        void dispatch(
+          employeeApi.util.invalidateTags([
+            { type: QueryTags.EmployeeWorkItems, id: `${employeeId}-open` },
+          ]),
+        ),
+    },
+  )
+}

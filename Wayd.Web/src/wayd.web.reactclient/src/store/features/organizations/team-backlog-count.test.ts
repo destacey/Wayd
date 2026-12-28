@@ -20,6 +20,19 @@ const createStore = () =>
 /** Lets what a finished load dispatched settle before the test looks. */
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
 
+/** Gives each request a later start than the one before, as real clicks have. */
+const stepClock = () => {
+  let now = 1_000
+  vi.spyOn(Date, 'now').mockImplementation(() => (now += 1))
+}
+
+/** A response the test releases when it chooses. */
+const held = <T>() => {
+  let release: (value: T) => void = () => undefined
+  const response = new Promise<T>((resolve) => (release = resolve))
+  return { response, release }
+}
+
 const items = (count: number) =>
   Array.from({ length: count }, (_, i) => ({ id: `w${i}` }))
 
@@ -29,7 +42,10 @@ describe('team backlog count', () => {
   beforeEach(() => {
     getBacklog.mockReset()
     getBacklogCount.mockReset()
+    stepClock()
   })
+
+  afterEach(() => vi.restoreAllMocks())
 
   it('is the number the API counted', async () => {
     // Arrange
@@ -99,5 +115,65 @@ describe('team backlog count', () => {
     expect(getTeamBacklog.select('t1')(store.getState()).data).toHaveLength(
       count,
     )
+  })
+
+  it('keeps a newer count when an older backlog arrives after it', async () => {
+    // Arrange
+    const slow = held<unknown[]>()
+    getBacklog.mockReturnValueOnce(slow.response).mockResolvedValue(items(5))
+    getBacklogCount.mockResolvedValue({ count: 5 })
+    const store = createStore()
+    const backlog = store.dispatch(getTeamBacklog.initiate('t1'))
+    await store.dispatch(getTeamBacklogCount.initiate('t1'))
+
+    // Act
+    slow.release(items(3))
+    await backlog
+    await flush()
+
+    // Assert
+    expect(getTeamBacklogCount.select('t1')(store.getState()).data).toBe(5)
+    expect(getTeamBacklog.select('t1')(store.getState()).data).toHaveLength(5)
+  })
+
+  it('keeps a newer backlog when an older count arrives after it', async () => {
+    // Arrange
+    const slow = held<{ count: number }>()
+    getBacklogCount.mockReturnValue(slow.response)
+    getBacklog.mockResolvedValue(items(3))
+    const store = createStore()
+    void store.dispatch(getTeamBacklogCount.initiate('t1'))
+    await store.dispatch(getTeamBacklog.initiate('t1'))
+
+    // Act
+    slow.release({ count: 2 })
+    await flush()
+
+    // Assert
+    expect(getTeamBacklogCount.select('t1')(store.getState()).data).toBe(3)
+    expect(getBacklog).toHaveBeenCalledTimes(1)
+    expect(getBacklogCount).toHaveBeenCalledTimes(1)
+  })
+
+  it('comes from a newer backlog when the count itself fails', async () => {
+    // Arrange
+    const slow = held<never>()
+    getBacklogCount.mockReturnValue(
+      slow.response.then(() => Promise.reject(new Error('offline'))),
+    )
+    getBacklog.mockResolvedValue(items(3))
+    const store = createStore()
+    const count = store.dispatch(getTeamBacklogCount.initiate('t1'))
+    await store.dispatch(getTeamBacklog.initiate('t1'))
+
+    // Act
+    slow.release(undefined as never)
+    await count
+    await flush()
+
+    // Assert
+    const cached = getTeamBacklogCount.select('t1')(store.getState())
+    expect(cached.data).toBe(3)
+    expect(cached.isError).toBe(false)
   })
 })

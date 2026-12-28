@@ -17,6 +17,7 @@ using Wayd.Work.Application.Iterations.Queries;
 using Wayd.Work.Application.WorkItems.Dtos;
 using Wayd.Work.Application.WorkItems.Queries;
 using Wayd.Work.Application.WorkTeams.Dtos;
+using Wayd.Work.Domain.Models;
 
 namespace Wayd.Web.Api.Tests.Sut.Controllers.Organizations;
 
@@ -37,7 +38,6 @@ public sealed class TeamsControllerTests
         // Arrange
         var teamId = Guid.NewGuid();
         var expected = new WorkItemCountDto(37);
-        var expectedFilter = new GetTeamBacklogCountQuery(teamId).TeamFilter.ToString();
         GetTeamBacklogCountQuery? sent = null;
         _mocker
             .GetMock<IDispatcher>()
@@ -52,7 +52,17 @@ public sealed class TeamsControllerTests
 
         // Assert
         result.Result.Should().BeOfType<OkObjectResult>().Which.Value.Should().Be(expected);
-        sent!.TeamFilter.ToString().Should().Be(expectedFilter);
+        var filter = sent!.TeamFilter.Compile();
+        filter(WorkItemOf(teamId)).Should().BeTrue();
+        filter(WorkItemOf(Guid.NewGuid())).Should().BeFalse();
+    }
+
+    /// <summary>A work item with only its team set, which is all a team filter by id reads.</summary>
+    private static WorkItem WorkItemOf(Guid teamId)
+    {
+        var item = (WorkItem)Activator.CreateInstance(typeof(WorkItem), nonPublic: true)!;
+        typeof(WorkItem).GetProperty(nameof(WorkItem.TeamId))!.SetValue(item, teamId);
+        return item;
     }
 
     [Fact]

@@ -127,6 +127,25 @@ describe('TeamOverview', () => {
     expect(refetch).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps the error up, without a loading tile, while a retry runs', () => {
+    // Arrange
+    mockBacklogCount.mockReturnValue({
+      data: undefined,
+      isLoading: true,
+      isFetching: true,
+      error: { kind: 'api-response', status: 500, url: '', headers: {} },
+    })
+
+    // Act
+    renderOverview()
+
+    // Assert
+    expect(
+      screen.getByText('Failed to load the backlog count.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Backlog')).toBeNull()
+  })
+
   it('shows neither tile nor error to someone who may not see work items', () => {
     // Arrange
     mockBacklogCount.mockReturnValue({

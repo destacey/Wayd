@@ -142,6 +142,14 @@ public sealed class WorkItemCountQueriesTests(SqlServerDbContextFixture fixture)
         await seeder.AddItem(teamId, ct);
         await AddAssigned(seeder, employeeId, ct, StatusCategory.Active);
         await AddAssigned(seeder, employeeId, ct, StatusCategory.Done, Now, Now - Duration.FromDays(6));
+        await using (var before = new WaydDbContextAccessor(_fixture))
+        {
+            (await new GetTeamBacklogCountQueryHandler(before.Context).Handle(new GetTeamBacklogCountQuery(teamId), ct)).Count.Should().Be(1);
+            (await new GetEmployeeDoneWorkItemCountQueryHandler(before.Context).Handle(new GetEmployeeDoneWorkItemCountQuery(employeeId), ct)).Count.Should().Be(1);
+            var seeded = await new GetEmployeeWorkSummaryQueryHandler(before.Context, _calendar).Handle(new GetEmployeeWorkSummaryQuery(employeeId), ct);
+            seeded.OpenWorkItemsCount.Should().Be(1);
+            seeded.CycleTime.WorkItemsCount.Should().Be(1);
+        }
         await using (var context = _fixture.CreateContext())
         {
             await context.Database.ExecuteSqlAsync($"UPDATE [Work].[Workspaces] SET [IsDeleted] = 1 WHERE [Key] = {ForecastSeeder.WorkspaceKey};", ct);

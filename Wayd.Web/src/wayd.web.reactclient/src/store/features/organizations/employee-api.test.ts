@@ -25,6 +25,19 @@ const createStore = () =>
 /** Lets what a finished load dispatched settle before the test looks. */
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
 
+/** Gives each request a later start than the one before, as real clicks have. */
+const stepClock = () => {
+  let now = 1_000
+  vi.spyOn(Date, 'now').mockImplementation(() => (now += 1))
+}
+
+/** A response the test releases when it chooses. */
+const held = <T>() => {
+  let release: (value: T) => void = () => undefined
+  const response = new Promise<T>((resolve) => (release = resolve))
+  return { response, release }
+}
+
 const items = (count: number) =>
   Array.from({ length: count }, (_, i) => ({ id: `w${i}` }))
 
@@ -48,7 +61,10 @@ describe('employeeApi work figures', () => {
     getWorkItems.mockReset()
     getSummary.mockReset()
     getCycleTime.mockReset()
+    stepClock()
   })
+
+  afterEach(() => vi.restoreAllMocks())
 
   it('asks for open work only', async () => {
     // Arrange
@@ -102,6 +118,67 @@ describe('employeeApi work figures', () => {
     expect(
       getEmployeeOpenWorkItems.select('e1')(store.getState()).data,
     ).toHaveLength(count)
+  })
+
+  it('leaves the summary alone when the list fails to load', async () => {
+    // Arrange
+    getSummary.mockResolvedValue(summary(1))
+    getWorkItems.mockRejectedValue(new Error('offline'))
+    const store = createStore()
+    await store.dispatch(getEmployeeWorkSummary.initiate('e1'))
+
+    // Act
+    await store.dispatch(getEmployeeOpenWorkItems.initiate('e1'))
+    await flush()
+
+    // Assert
+    expect(getEmployeeWorkSummary.select('e1')(store.getState()).data).toEqual(
+      summary(1),
+    )
+  })
+
+  it('keeps a newer summary when an older list arrives after it', async () => {
+    // Arrange
+    const slow = held<unknown[]>()
+    getWorkItems.mockReturnValueOnce(slow.response).mockResolvedValue(items(5))
+    getSummary.mockResolvedValue(summary(5))
+    const store = createStore()
+    const list = store.dispatch(getEmployeeOpenWorkItems.initiate('e1'))
+    await store.dispatch(getEmployeeWorkSummary.initiate('e1'))
+
+    // Act
+    slow.release(items(3))
+    await list
+    await flush()
+
+    // Assert
+    expect(getEmployeeWorkSummary.select('e1')(store.getState()).data).toEqual(
+      summary(5),
+    )
+    expect(
+      getEmployeeOpenWorkItems.select('e1')(store.getState()).data,
+    ).toHaveLength(5)
+  })
+
+  it('keeps a newer list when an older summary arrives after it', async () => {
+    // Arrange
+    const slow = held<ReturnType<typeof summary>>()
+    getSummary.mockReturnValue(slow.response)
+    getWorkItems.mockResolvedValue(items(3))
+    const store = createStore()
+    void store.dispatch(getEmployeeWorkSummary.initiate('e1'))
+    await store.dispatch(getEmployeeOpenWorkItems.initiate('e1'))
+
+    // Act
+    slow.release(summary(2))
+    await flush()
+
+    // Assert
+    expect(getEmployeeWorkSummary.select('e1')(store.getState()).data).toEqual(
+      summary(3),
+    )
+    expect(getWorkItems).toHaveBeenCalledTimes(1)
+    expect(getSummary).toHaveBeenCalledTimes(1)
   })
 
   it.each([

@@ -165,7 +165,7 @@ public class MeController(IDispatcher dispatcher, IUserService userService, ICur
     [MustHavePermission(ApplicationAction.View, ApplicationResource.WorkItems)]
     [EndpointSummary("Count the work items assigned to you that are done.")]
     [EndpointDescription(
-        "Returns `count`, the number of backlog-level (Requirement tier) work items assigned to your employee in a Done status category. `doneFrom` and `doneTo` count only those finished in that window; a time without a zone is read as UTC. Needs the Work Items view permission. Me_GetWorkItems lists the items. Returns 404 when your account is not linked to an employee.")]
+        "Returns `count`, the number of backlog-level (Requirement tier) work items assigned to your employee in a Done status category. `doneFrom` and `doneTo` count only those finished in that window, both ends included; leave either out for no limit on that side, or both to count all time. A time without a zone is read as UTC. Needs the Work Items view permission. Me_GetWorkItems lists the items. Returns 404 when your account is not linked to an employee.")]
     [McpTool("Me_GetDoneWorkItemCount", "Count my done work items")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]

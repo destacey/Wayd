@@ -267,6 +267,26 @@ describe('EmployeeOverview', () => {
     expect(refetch).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps the error up, without loading tiles, while a retry runs', () => {
+    // Arrange
+    mockSummary.mockReturnValue({
+      data: undefined,
+      isLoading: true,
+      isFetching: true,
+      error: { kind: 'api-response', status: 500, url: '', headers: {} },
+    })
+
+    // Act
+    renderOverview()
+
+    // Assert
+    expect(
+      screen.getByText('Failed to load the assigned work figures.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Assigned Work Items')).toBeNull()
+    expect(screen.queryByText('Avg Cycle Time')).toBeNull()
+  })
+
   it('shows neither tiles nor error to someone who may not see work items', () => {
     // Arrange
     mockSummary.mockReturnValue({

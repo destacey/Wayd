@@ -6,7 +6,8 @@ namespace Wayd.Work.Application.WorkItems.Queries;
 /// <summary>What counts as open backlog work, shared by the lists of it and the counts beside them so the two agree.</summary>
 internal static class OpenWorkItems
 {
-    private static readonly StatusCategory[] _openCategories = [StatusCategory.Proposed, StatusCategory.Active];
+    /// <summary>The status categories open work is in.</summary>
+    public static readonly StatusCategory[] Categories = [StatusCategory.Proposed, StatusCategory.Active];
 
     /// <summary>
     /// Requirement-tier items of <paramref name="scope"/> in a Proposed or Active status category. Items in a deleted
@@ -16,5 +17,5 @@ internal static class OpenWorkItems
         scope
             .Where(w => !w.Workspace.IsDeleted)
             .Where(w => w.Type.Level!.Tier == WorkTypeTier.Requirement)
-            .Where(w => _openCategories.Contains(w.StatusCategory));
+            .Where(w => Categories.Contains(w.StatusCategory));
 }

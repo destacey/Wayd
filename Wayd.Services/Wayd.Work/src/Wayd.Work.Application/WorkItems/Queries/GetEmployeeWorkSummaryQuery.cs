@@ -21,16 +21,16 @@ public sealed class GetEmployeeWorkSummaryQueryHandler(
 
     public async Task<EmployeeWorkSummaryDto> Handle(GetEmployeeWorkSummaryQuery request, CancellationToken cancellationToken)
     {
-        var assigned = _workDbContext.WorkItems.Where(w => w.AssignedToId == request.EmployeeId);
-
-        var openCount = await OpenWorkItems.In(assigned).CountAsync(cancellationToken);
+        var openCount = await EmployeeWorkItems
+            .Matching(_workDbContext.WorkItems, request.EmployeeId, OpenWorkItems.Categories, null, null)
+            .CountAsync(cancellationToken);
 
         var (from, to) = CycleTimeWorkItems.DefaultRange(await _systemCalendar.Today(cancellationToken));
         var zone = await _systemCalendar.Zone(cancellationToken);
         // The report's list reads the workspace, whose query filter drops items in a deleted one; this does not.
         var completed = await CycleTimeWorkItems
             .Completed(
-                assigned.Where(w => !w.Workspace.IsDeleted),
+                _workDbContext.WorkItems.Where(w => w.AssignedToId == request.EmployeeId && !w.Workspace.IsDeleted),
                 from.AtStartOfDayInZone(zone).ToInstant(),
                 to.PlusDays(1).AtStartOfDayInZone(zone).ToInstant())
             .Select(w => new { w.ActivatedTimestamp, w.DoneTimestamp })

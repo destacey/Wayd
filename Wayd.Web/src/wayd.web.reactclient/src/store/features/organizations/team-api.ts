@@ -1,3 +1,4 @@
+import type { ThunkDispatch, UnknownAction } from '@reduxjs/toolkit'
 import { type Instant, toInstant } from '@/src/utils/instant'
 import {
   DeactivateTeamOfTeamsRequest,
@@ -31,6 +32,7 @@ import {
   TeamTypeName,
 } from '@/src/app/organizations/types'
 import { apiSlice } from '../apiSlice'
+import { reconcileCount } from './reconcile-count'
 import { QueryTags } from '../query-tags'
 import { fromApi, nullWhenNotFound, unlessRefused } from '../from-api'
 import { ownerDependentTags } from './record-owners-api'
@@ -279,17 +281,9 @@ export const teamApi = apiSlice.injectEndpoints({
         { type: QueryTags.TeamBacklog, id: arg },
         { type: QueryTags.TeamBacklog, id: `${arg}-list` },
       ],
-      // The count loads at another time; the list's length is the newer figure.
-      onQueryStarted: (idOrCode, { dispatch, queryFulfilled }) =>
+      onQueryStarted: (idOrCode, { dispatch, getState, queryFulfilled }) =>
         queryFulfilled.then(
-          ({ data }) =>
-            void dispatch(
-              teamApi.util.upsertQueryData(
-                'getTeamBacklogCount',
-                idOrCode,
-                data.length,
-              ),
-            ),
+          () => reconcileBacklogCount(idOrCode, dispatch, getState),
           () => undefined,
         ),
     }),
@@ -302,21 +296,11 @@ export const teamApi = apiSlice.injectEndpoints({
         QueryTags.TeamBacklog,
         { type: QueryTags.TeamBacklog, id: arg },
       ],
-      // A cached list of another length is out of date, so it is dropped, or
-      // read again if it is on screen.
       onQueryStarted: (idOrCode, { dispatch, getState, queryFulfilled }) =>
         queryFulfilled.then(
-          ({ data: count }) => {
-            const list =
-              teamApi.endpoints.getTeamBacklog.select(idOrCode)(getState()).data
-            if (list && list.length !== count)
-              dispatch(
-                teamApi.util.invalidateTags([
-                  { type: QueryTags.TeamBacklog, id: `${idOrCode}-list` },
-                ]),
-              )
-          },
-          () => undefined,
+          () => reconcileBacklogCount(idOrCode, dispatch, getState),
+          // A count that failed can still come from a newer list.
+          () => reconcileBacklogCount(idOrCode, dispatch, getState),
         ),
     }),
 
@@ -1106,3 +1090,33 @@ export const {
   useGetTeamOfTeamsActivitiesQuery,
   useLazyGetTeamOfTeamsActivitiesQuery,
 } = teamApi
+
+type ApiState = Parameters<
+  ReturnType<typeof teamApi.endpoints.getTeamBacklog.select>
+>[0]
+
+/** Keeps a team's cached backlog and backlog count in step. */
+function reconcileBacklogCount(
+  idOrCode: string,
+  // `any`, as RTK Query types it: naming the state would make the API's type circular.
+  dispatch: ThunkDispatch<any, any, UnknownAction>,
+  getState: () => unknown,
+): void {
+  const state = getState() as ApiState
+  reconcileCount(
+    teamApi.endpoints.getTeamBacklog.select(idOrCode)(state),
+    teamApi.endpoints.getTeamBacklogCount.select(idOrCode)(state),
+    {
+      setCount: (count) =>
+        void dispatch(
+          teamApi.util.upsertQueryData('getTeamBacklogCount', idOrCode, count),
+        ),
+      reloadList: () =>
+        void dispatch(
+          teamApi.util.invalidateTags([
+            { type: QueryTags.TeamBacklog, id: `${idOrCode}-list` },
+          ]),
+        ),
+    },
+  )
+}

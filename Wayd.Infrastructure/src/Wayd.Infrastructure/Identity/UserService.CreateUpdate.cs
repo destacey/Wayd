@@ -1461,7 +1461,9 @@ internal partial class UserService
                     if (result.Succeeded)
                     {
                         await _refreshTokenStore.RevokeAll(user.Id, UserRefreshTokenRevokeReasons.Deactivated, ct);
-                        await _userIdentityStore.EndElevation(user, actor, now, ct);
+                        // Read again: waiting for the lock may have let the user turn one on after the time read above,
+                        // and it cannot end before it started.
+                        await _userIdentityStore.EndElevation(user, actor, _dateTimeProvider.Now, ct);
                     }
                 }, cancellationToken);
             }

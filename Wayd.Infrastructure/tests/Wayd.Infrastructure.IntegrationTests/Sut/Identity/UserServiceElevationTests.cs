@@ -179,7 +179,7 @@ public sealed class UserServiceElevationTests(SqlServerDbContextFixture fixture)
             "role's members" => sut.ManageRoleUsersAsync(new ManageRoleUsersCommand(role.Id, [], [user.Id]), ct),
             _ => CreateRoleService().UpdatePermissions(new UpdateRolePermissionsCommand(role.Id, []), ct),
         };
-        var waited = await WaitsForTheLock(running, ct);
+        var waited = await _fixture.WaitsForElevationLock(running, ct);
         await held.DisposeAsync();
         await running;
 
@@ -209,7 +209,7 @@ public sealed class UserServiceElevationTests(SqlServerDbContextFixture fixture)
         var running = adding
             ? sut.AddElevationAreas(user.Id, [ElevationArea.StoryMaps], ct)
             : sut.StartElevation(user.Id, Start(ElevationArea.StoryMaps), ct);
-        await WaitsForTheLock(running, ct);
+        await _fixture.WaitsForElevationLock(running, ct);
         if (taken == "grant")
             await revoking.RoleClaims.Where(c => c.RoleId == role.Id).ExecuteDeleteAsync(ct);
         else
@@ -236,30 +236,6 @@ public sealed class UserServiceElevationTests(SqlServerDbContextFixture fixture)
 
         // Assert
         await act.Should().ThrowAsync<DbUpdateException>();
-    }
-
-    /// <summary>Whether the change queues for the elevation lock, rather than finishing while another holds it.</summary>
-    private async Task<bool> WaitsForTheLock(Task change, CancellationToken cancellationToken)
-    {
-        await using var context = _fixture.CreateContext();
-        var deadline = DateTime.UtcNow.AddSeconds(20);
-        while (!change.IsCompleted && DateTime.UtcNow < deadline)
-        {
-            var waiting = await context.Database
-                .SqlQueryRaw<int>(
-                    """
-                    SELECT COUNT(*) AS [Value] FROM sys.dm_tran_locks
-                    WHERE resource_type = N'APPLICATION' AND request_status = N'WAIT'
-                      AND resource_description LIKE N'%Wayd.AccessElevations%'
-                    """)
-                .SingleAsync(cancellationToken);
-            if (waiting > 0)
-                return true;
-
-            await Task.Delay(TimeSpan.FromMilliseconds(50), cancellationToken);
-        }
-
-        return false;
     }
 
     private static StartElevationCommand Start(params ElevationArea[] areas) => new(areas, "Clean up", ElevationDuration.OneHour);

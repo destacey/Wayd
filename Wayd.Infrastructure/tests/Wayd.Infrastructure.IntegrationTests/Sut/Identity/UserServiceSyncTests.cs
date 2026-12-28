@@ -99,12 +99,12 @@ public sealed class UserServiceSyncTests(SqlServerDbContextFixture fixture)
     /// A service over the scope's context, with the real identity and session stores, so a deactivation and the
     /// sessions it ends are written in one transaction as they are in the API.
     /// </summary>
-    private static UserService CreateSut(IServiceProvider provider)
+    private static UserService CreateSut(IServiceProvider provider, Func<Instant>? clock = null)
     {
         var currentUser = new Mock<ICurrentUser>();
         currentUser.Setup(u => u.GetUserId()).Returns(SystemIdentity.UserId);
         var dateTimeProvider = new Mock<IDateTimeProvider>();
-        dateTimeProvider.SetupGet(d => d.Now).Returns(Now);
+        dateTimeProvider.SetupGet(d => d.Now).Returns(clock ?? (() => Now));
         var db = provider.GetRequiredService<WaydDbContext>();
 
         return new UserService(
@@ -190,6 +190,52 @@ public sealed class UserServiceSyncTests(SqlServerDbContextFixture fixture)
         var ends = await check.AccessElevations.AsNoTracking().ToDictionaryAsync(e => e.UserId, e => e.EndsAt, ct);
         ends[LeaverUserId].Should().Be(Now);
         ends[StayerUserId].Should().Be(Now + Duration.FromHours(1));
+    }
+
+    [Fact]
+    public async Task SyncUsersFromEmployeeRecords_EndsAnElevationTurnedOnWhileItWaited_AfterItStarted()
+    {
+        // Arrange — the leaver's own request holds the lock when the sync reaches it
+        var ct = TestContext.Current.CancellationToken;
+        await _fixture.ResetIdentityData(ct);
+        var leaver = await SeedEmployee("Lee", ct, isActive: false);
+        await using (var context = _fixture.CreateContext())
+        {
+            context.Users.Add(NewUser(LeaverUserId, "leaver@acme.example", "Lee", leaver));
+            await context.SaveChangesAsync(ct);
+        }
+        var now = Now;
+        var started = Now + Duration.FromSeconds(5);
+        await using var provider = BuildProvider();
+        await using var scope = provider.CreateAsyncScope();
+        var sut = CreateSut(scope.ServiceProvider, () => now);
+        await using var starting = _fixture.CreateContext();
+        await using var unitOfWork = await starting.BeginUnitOfWork(ct);
+        await starting.AcquireElevationLock(ct);
+
+        // Act
+        var running = sut.SyncUsersFromEmployeeRecords(ct);
+        var waited = await _fixture.WaitsForElevationLock(running, ct);
+        now = started + Duration.FromSeconds(1);
+        starting.AccessElevations.Add(new AccessElevation
+        {
+            UserId = LeaverUserId,
+            Areas = [ElevationArea.Roadmaps],
+            Reason = "Clean up",
+            StartedAt = started,
+            EndsAt = started + Duration.FromHours(4),
+        });
+        await starting.SaveChangesAsync(ct);
+        await unitOfWork.CommitAsync(ct);
+        await running;
+
+        // Assert
+        waited.Should().BeTrue();
+        await using var check = _fixture.CreateContext();
+        (await check.AccessElevations.AsNoTracking().SingleAsync(ct)).EndsAt.Should().Be(now);
+        var ended = await check.ActivityLogs.AsNoTracking().SingleAsync(
+            a => a.AggregateId == Guid.Parse(LeaverUserId) && a.EventType == nameof(ApplicationUserElevationEndedEvent) && a.Timestamp > Now, ct);
+        ended.Timestamp.Should().Be(now);
     }
 
     [Fact]

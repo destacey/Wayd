@@ -31,7 +31,8 @@ const TAGS_BY_AREA: Record<ElevationArea, QueryTags[]> = {
     QueryTags.PokerSessionRound,
     QueryTags.DeadLetterMessage,
   ],
-  TimeAway: [QueryTags.EmployeeTimeAway],
+  // Only in the history of admin access: it opens nothing.
+  TimeAway: [],
 }
 
 /**

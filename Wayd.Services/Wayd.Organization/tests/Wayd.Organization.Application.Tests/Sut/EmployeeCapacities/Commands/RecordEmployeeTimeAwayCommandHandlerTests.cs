@@ -35,7 +35,7 @@ public class RecordEmployeeTimeAwayCommandHandlerTests : IDisposable
         _dbContext.AddEmployees([_manager, _employee, _peer]);
     }
 
-    private RecordEmployeeTimeAwayCommandHandler CreateHandler(Guid? callerEmployeeId, bool timeAwayAdministrator = false)
+    private RecordEmployeeTimeAwayCommandHandler CreateHandler(Guid? callerEmployeeId, bool managesAllTimeAway = false)
     {
         var currentUser = new Mock<ICurrentUser>();
         currentUser.Setup(u => u.GetUserId()).Returns(SystemUser.Id);
@@ -43,7 +43,7 @@ public class RecordEmployeeTimeAwayCommandHandlerTests : IDisposable
         return new RecordEmployeeTimeAwayCommandHandler(
             _dbContext,
             currentUser.Object,
-            TestPrincipal.LinkedTo(callerEmployeeId, timeAwayAdministrator),
+            TestPrincipal.LinkedTo(callerEmployeeId, managesAllTimeAway),
             _dateTimeProvider);
     }
 
@@ -107,10 +107,10 @@ public class RecordEmployeeTimeAwayCommandHandlerTests : IDisposable
     }
 
     [Fact]
-    public async Task Handle_ByAPeerWithTheAdministerPermission_RecordsTheTimeAway()
+    public async Task Handle_ByAPeerWithTheManagePermission_RecordsTheTimeAway()
     {
         // Arrange
-        var handler = CreateHandler(_peer.Id, timeAwayAdministrator: true);
+        var handler = CreateHandler(_peer.Id, managesAllTimeAway: true);
 
         // Act
         var result = await handler.Handle(Command(), TestContext.Current.CancellationToken);
@@ -199,7 +199,7 @@ public class RecordEmployeeTimeAwayCommandHandlerTests : IDisposable
     {
         // Arrange
         var unknown = Guid.NewGuid();
-        var handler = CreateHandler(_manager.Id, timeAwayAdministrator: true);
+        var handler = CreateHandler(_manager.Id, managesAllTimeAway: true);
 
         // Act
         var result = await handler.Handle(Command(unknown), TestContext.Current.CancellationToken);

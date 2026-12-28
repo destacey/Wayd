@@ -725,7 +725,7 @@ export interface AssignProjectLifecycleRequest {
 }
 
 /**
- * Replaces the roles a user holds. You cannot change your own roles, and the change is refused if it would leave no active user holding every permission.
+ * Replaces the roles a user holds. You cannot change your own roles, and the change is refused if it would leave no active user holding every permission the Admin role has.
  */
 export interface AssignUserRolesRequest {
   /** The user's id; must match the id in the route. */
@@ -3377,7 +3377,7 @@ export interface CreateOidcProviderRequest {
      */
   requireEmployeeRecord?: boolean | null;
   /**
-     * Id of the role given to accounts created by auto-registration; it cannot be a built-in role or one that grants a privileged permission. Required when `allowAutoRegistration` is true; must be omitted when it is false.
+     * Id of the role given to accounts created by auto-registration; it cannot be a built-in role or one that grants a privileged permission or one the Admin role does not include. Required when `allowAutoRegistration` is true; must be omitted when it is false.
      * @nullable
      */
   defaultRoleId?: string | null;
@@ -6222,8 +6222,8 @@ export interface EmployeeTimeAwayEntryDto {
   /** The share of each day the employee is away, from 1 to 100. */
   percentAway: number;
   /**
-     * Why the employee is away. Null unless the caller is the employee, someone they report up to, or a time
-     * away administrator.
+     * Why the employee is away. Null unless the caller is the employee, someone they report up to, or a holder
+     * of the Manage Employee Time Away permission.
      */
   reason?: TimeAwayReason | null;
 }
@@ -6235,7 +6235,7 @@ export interface EmployeeTimeAwayEntryDto {
 export interface EmployeeTimeAwayDto {
   /**
      * Whether the caller may record, change and remove this employee's time away: the employee, anyone they
-     * report up to, and a time away administrator. False through a read-only token, which still receives each
+     * report up to, and a holder of the Manage Employee Time Away permission. False through a read-only token, which still receives each
      * stretch's reason when the caller could otherwise manage it; for everyone else the reason is left out.
      */
   canManage: boolean;
@@ -6275,8 +6275,8 @@ export interface EmployeeTimeAwayRequest {
      */
   percentAway: number;
   /**
-     * Why the employee is away. Shown only to the employee, the people they report up to and time away
-     * administrators.
+     * Why the employee is away. Shown only to the employee, the people they report up to and holders of
+     * the Manage Employee Time Away permission.
      */
   reason: TimeAwayReason;
 }
@@ -20526,7 +20526,7 @@ export interface TeamCapacityPlanPersonDto {
   employeeId: string;
   /**
      * Whether the caller may record, change and remove this person's time away: the person, anyone they report up
-     * to, and a time away administrator.
+     * to, and a holder of the Manage Employee Time Away permission.
      */
   canManageTimeAway: boolean;
   /**
@@ -22595,7 +22595,7 @@ export interface UpdateOidcProviderRequest {
      */
   requireEmployeeRecord?: boolean | null;
   /**
-     * Id of the role given to accounts created by auto-registration; it cannot be a built-in role or one that grants a privileged permission. Required when `allowAutoRegistration` is true; must be omitted when it is false.
+     * Id of the role given to accounts created by auto-registration; it cannot be a built-in role or one that grants a privileged permission or one the Admin role does not include. Required when `allowAutoRegistration` is true; must be omitted when it is false.
      * @nullable
      */
   defaultRoleId?: string | null;
@@ -23593,7 +23593,7 @@ export type UpdateRoadmapTimeboxRequest = Omit<UpdateRoadmapItemRequest & {
 };
 
 /**
- * Replaces the set of permissions a role grants. The Admin role's permissions cannot be changed, and the change is refused if no active user would then hold every permission.
+ * Replaces the set of permissions a role grants. The Admin role's permissions cannot be changed, and the change is refused if no active user would then hold every permission the Admin role has.
  */
 export interface UpdateRolePermissionsRequest {
   /**

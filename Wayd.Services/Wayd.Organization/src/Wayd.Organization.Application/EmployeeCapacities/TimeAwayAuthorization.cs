@@ -4,20 +4,21 @@ namespace Wayd.Organization.Application.EmployeeCapacities;
 
 /// <summary>
 /// Who may record an employee's time away, and so who is shown why they are away: the employee, anyone they
-/// report up to at any depth, and a holder of the Administer Employee Time Away permission.
+/// report up to at any depth, and a holder of the Manage Employee Time Away permission.
 /// </summary>
 /// <remarks>
 /// The first two come from who the caller is, and need no permission. The time away read answers the same
 /// question for the UI and decides with it whether to show the reason, so it and the commands both ask here. The
-/// Administer permission is read whatever the request's token scope, since it also decides who sees the reason; a
+/// permission is read whatever the request's token scope, since it also decides who sees the reason; a
 /// read-only token is told it cannot manage (<see cref="ICurrentPrincipal.IsReadOnly"/>).
 /// </remarks>
 public static class TimeAwayAuthorization
 {
-    public static readonly string AdministratorPermission =
-        ApplicationPermission.NameFor(ApplicationAction.Administer, ApplicationResource.EmployeeTimeAway);
+    /// <summary>Lets its holder manage anyone's time away and see its reason. The Admin role does not have it.</summary>
+    public static readonly string ManagePermission =
+        ApplicationPermission.NameFor(ApplicationAction.Manage, ApplicationResource.EmployeeTimeAway);
 
-    public const string NotAllowedError = "Only the employee, the people they report to, or a time away administrator can record, change or remove their time away.";
+    public const string NotAllowedError = "Only the employee, the people they report to, or someone with the Manage Employee Time Away permission can record, change or remove their time away.";
 
     /// <summary>
     /// Which of <paramref name="employeeIds"/> the caller may record time away for, as
@@ -33,7 +34,7 @@ public static class TimeAwayAuthorization
         if (employeeIds.Count == 0 || currentPrincipal.IsReadOnly)
             return new HashSet<Guid>();
 
-        if (await currentPrincipal.HoldsPermission(AdministratorPermission, cancellationToken))
+        if (await currentPrincipal.HoldsPermission(ManagePermission, cancellationToken))
             return employeeIds.ToHashSet();
 
         if (await currentPrincipal.GetEmployeeId(cancellationToken) is not { } callerId)
@@ -67,7 +68,7 @@ public static class TimeAwayAuthorization
         Guid employeeId,
         CancellationToken cancellationToken)
     {
-        if (await currentPrincipal.HoldsPermission(AdministratorPermission, cancellationToken))
+        if (await currentPrincipal.HoldsPermission(ManagePermission, cancellationToken))
             return true;
 
         var callerId = await currentPrincipal.GetEmployeeId(cancellationToken);

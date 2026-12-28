@@ -13,7 +13,7 @@ public sealed record EmployeeTimeAwayDto
 {
     /// <summary>
     /// Whether the caller may record, change and remove this employee's time away: the employee, anyone they
-    /// report up to, and a time away administrator. False through a read-only token, which still receives each
+    /// report up to, and a holder of the Manage Employee Time Away permission. False through a read-only token, which still receives each
     /// stretch's reason when the caller could otherwise manage it; for everyone else the reason is left out.
     /// </summary>
     public required bool CanManage { get; set; }
@@ -56,8 +56,8 @@ public sealed record EmployeeTimeAwayEntryDto
     public required int PercentAway { get; set; }
 
     /// <summary>
-    /// Why the employee is away. Null unless the caller is the employee, someone they report up to, or a time
-    /// away administrator.
+    /// Why the employee is away. Null unless the caller is the employee, someone they report up to, or a holder
+    /// of the Manage Employee Time Away permission.
     /// </summary>
     public TimeAwayReason? Reason { get; set; }
 }

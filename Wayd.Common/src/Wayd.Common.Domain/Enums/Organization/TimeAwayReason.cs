@@ -4,7 +4,7 @@ namespace Wayd.Common.Domain.Enums.Organization;
 
 /// <summary>
 /// Why an employee is away from all their teams for a stretch of days. Shown only to the employee, the people
-/// they report up to, and whoever administers time away; everyone else sees that they are away, not why.
+/// they report up to, and whoever may manage anyone's time away; everyone else sees that they are away, not why.
 /// </summary>
 /// <remarks>
 /// Stored by name, so a member may be added or reordered but never renamed. Max length of 32 characters.

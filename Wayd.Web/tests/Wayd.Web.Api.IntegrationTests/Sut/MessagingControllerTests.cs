@@ -109,8 +109,8 @@ public sealed class MessagingControllerTests(WaydSqlServerApiFactory factory)
         var other = await SeedDeadLetter(ct);
         var admin = await _factory.CreateAuthenticatedClient(
             ApplicationPermission.NameFor(ApplicationAction.View, ApplicationResource.Messaging),
-            ApplicationPermissions.PermissionFor(ElevationArea.DemandManagement),
-            ApplicationPermissions.PermissionFor(ElevationArea.Roadmaps));
+            ApplicationPermissions.PermissionFor(ElevationArea.DemandManagement)!,
+            ApplicationPermissions.PermissionFor(ElevationArea.Roadmaps)!);
         var readToken = await TokenOf(admin, "Read");
         var writeToken = await TokenOf(admin, "Write");
 

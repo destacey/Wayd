@@ -105,7 +105,7 @@ public class MessagingController(IMessageStore messageStore, ICurrentPrincipal c
     /// <summary>The area whose private records the message can name and the caller may not read, or null.</summary>
     private async Task<ElevationArea?> HiddenArea(DeadLetterEnvelope envelope, CancellationToken cancellationToken) =>
         StoredMessageContent.AreaOf(envelope.MessageType, envelope.Envelope.Data) is { } area
-        && !await _currentPrincipal.HoldsPermission(ApplicationPermissions.PermissionFor(area), cancellationToken)
+        && !(ApplicationPermissions.PermissionFor(area) is { } permission && await _currentPrincipal.HoldsPermission(permission, cancellationToken))
             ? area
             : null;
 

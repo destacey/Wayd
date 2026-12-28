@@ -26,7 +26,7 @@ Permissions are named `Permissions.{Resource}.{Action}` and follow a consistent 
 | `Delete` | Remove entities |
 | `Import` | Bulk-load entities from a file |
 | `Run` | Trigger an operation — for example running or requeuing a [background job](./index.mdx#background-jobs) |
-| `Manage` | Create, update and delete in one permission — used for roles, privileged users and planning interval objectives |
+| `Manage` | Create, update and delete in one permission — used for roles, privileged users and planning interval objectives, for example. On `EmployeeTimeAway` it also shows [why people are away](#time-away-the-person-and-their-managers) |
 | `Administer` | Domain-wide administrative standing (see [PPM Administrator](#ppm-administrator), [Planning Poker](#planning-poker-facilitators-and-invites), [Story Maps](#story-maps-owners-and-editors) and [Roadmaps](#roadmaps-owners)) |
 
 Some resources add specific actions — `Permissions.Projects.ManageProjectWorkItems`, `Permissions.Teams.ManageTeamMemberships` and `Permissions.RateLimits.Elevated`.
@@ -45,7 +45,6 @@ Some records are private to the people on them, and some permissions open them a
 | **Story Maps** | `Permissions.StoryMaps.Administer` | Every private story map, and managing any map |
 | **Planning Poker** | `Permissions.PokerSessions.Administer` | Every private session, and running any session |
 | **Demand Management** | `Permissions.IntakeRequests.Administer` | Requests on every desk, private desks and internal notes included, acting as Desk Admin on any desk, and the content of [failed messages](./index.mdx#messaging) about requests |
-| **Time Away** | `Permissions.EmployeeTimeAway.Administer` | Why anyone is away, and recording time away for anyone |
 
 This applies to every role that grants one of these permissions, the seeded **Admin** role included. Every other permission works all the time.
 
@@ -73,7 +72,7 @@ Admin access keeps private records out of an administrator's everyday view and r
 
 ## Permission catalogue
 
-Every permission Wayd defines, as **Settings → Access → Roles** groups them. The seeded **Admin** role holds all of them, though five apply only while [admin access](#admin-access) is on; for everyone else, see [a baseline role for everyone](./index.mdx#a-baseline-role-for-everyone).
+Every permission Wayd defines, as **Settings → Access → Roles** groups them. The seeded **Admin** role holds all of them but one, `Permissions.EmployeeTimeAway.Manage`, which has to be [granted through another role](#time-away-the-person-and-their-managers). Four of those it holds apply only while [admin access](#admin-access) is on; for everyone else, see [a baseline role for everyone](./index.mdx#a-baseline-role-for-everyone).
 
 | Category | Resource | Permissions |
 |---|---|---|
@@ -100,7 +99,7 @@ Every permission Wayd defines, as **Settings → Access → Roles** groups them.
 | Demand Management | `IntakeRequests` | `View`, `Administer` (see [Demand Management: desk roles](#demand-management-desk-roles)) |
 | Demand Management | `DemandManagement` | `Manage` — create desks, keep channels and request tags, and import requests |
 | KPIs | `Kpis` | `Administer` (see [KPIs: who may change them](#kpis-who-may-change-them)) |
-| Organization | `EmployeeTimeAway` | `Administer` (see [Time away](#time-away-the-person-and-their-managers)) |
+| Organization | `EmployeeTimeAway` | `Manage` — not held by the **Admin** role (see [Time away](#time-away-the-person-and-their-managers)) |
 | Organization | `Teams` | `View`, `Create`, `Update`, `Administer`, `ManageTeamMemberships`, `Delete`, `Import` |
 | Organization | `TeamMemberRoles` | `View`, `Create`, `Update`, `Delete` |
 | Organization | `HolidayCalendars` | `View`, `Create`, `Update`, `Delete` |
@@ -317,14 +316,16 @@ Recording, changing and removing a person's [time away](../organizations/index.m
 
 - The person, for their own time away
 - Anyone the person reports up to: their manager, their manager's manager, and so on to the top
-- Anyone holding `Permissions.EmployeeTimeAway.Administer`, while their [admin access](#admin-access) is on
+- Anyone holding `Permissions.EmployeeTimeAway.Manage`
 
-The first two come from who you are, so your user account must be linked to an employee. The `Administer` permission covers everyone else: people with no manager in Wayd, and time away recorded on someone's behalf. The seeded **Admin** role includes it.
+The first two come from who you are, so your user account must be linked to an employee. The permission covers everyone else: people with no manager in Wayd, and time away recorded on someone's behalf.
+
+**The seeded Admin role does not include the permission.** Running Wayd does not call for knowing why people are away, so an administrator sees reasons only for themselves and the people below them. Grant it to the people whose job it is, such as HR, through a role of your own in **Settings → Access → Roles**, where it is tagged **Not in Admin**. **Select All** leaves it out, so switch it on by itself, and a role with it cannot be an identity provider's default role. It works all the time, with no admin access to turn on, and through [personal access tokens and connected applications](../../getting-started/mcp-server.mdx) too.
 
 The same people are the only ones shown the **reason** for a stretch of time away. Everyone who can view the employee (`Permissions.Employees.View`) sees the days and how much of each, and so does everyone who can see a team's capacity.
 
 :::warning[Setting a manager grants this access]
-Whoever can set an employee's manager can place themselves, or anyone else, above that employee, and with it gain their time away and its reasons. `Permissions.Employees.Create`, `Permissions.Employees.Update` and `Permissions.Employees.Import` can all set a manager, so grant them only to administrators. Every manager change is recorded in the activity log.
+Whoever can set an employee's manager can place themselves, or anyone else, above that employee, and with it gain their time away and its reasons. `Permissions.Employees.Create`, `Permissions.Employees.Update` and `Permissions.Employees.Import` can all set a manager, so grant them only to administrators. The same goes for `Permissions.EmployeeTimeAway.Manage`: whoever holds `Permissions.Roles.Manage` can add it to a role, whoever holds `Permissions.UserRoles.Update` or `Permissions.Users.Create` can give someone a role that has it, and whoever can reset passwords can sign in as someone who holds it. Every change to a manager, a role's permissions or a user's roles, and every password reset, is recorded in the activity log.
 :::
 
 Setting the holiday calendar a person takes, or their [working day](../organizations/index.mdx#working-day), is not time away: each needs `Permissions.Employees.Update`. The person and their managers cannot set either without it.
@@ -351,13 +352,13 @@ User administration can be delegated. Someone who manages users can onboard, sup
 
 The **Roles** page tags these permissions **Privileged**.
 
-**Privileged accounts are out of a user administrator's reach.** Without `Permissions.PrivilegedUsers.Manage`, you cannot make any change to a privileged account: its details, email or linked employee, its password, how it signs in, whether it is active or locked out, or its roles. The account's roles count even while it is inactive. The **Admin** role holds every permission, so every Admin is a privileged account.
+**Privileged accounts are out of a user administrator's reach.** Without `Permissions.PrivilegedUsers.Manage`, you cannot make any change to a privileged account: its details, email or linked employee, its password, how it signs in, whether it is active or locked out, or its roles. The account's roles count even while it is inactive. The **Admin** role holds every privileged permission, so every Admin is a privileged account.
 
 **Privileged roles are granted only with `Permissions.PrivilegedUsers.Manage`.** Assigning a role that carries a privileged permission, whether when creating a user or afterwards, is refused without it. Every other role can be assigned by anyone with `Permissions.Users.Create` (at creation) or `Permissions.UserRoles.Update`, including roles granting permissions you do not hold yourself.
 
 **Nobody changes their own roles or linked employee.** Another administrator makes those changes, so taking on access always involves a second person. A linked employee carries its PPM leadership, manager chain and team memberships.
 
-**Wayd keeps at least one administrator.** An administrator here is an active user whose roles grant every permission, whether through **Admin** or a role of your own. A change that would leave none is refused: deactivating them, removing their roles (from the user or from the role's members), or removing a permission from the role that makes them one. People sync leaves that account active, and sign-in never locks it out while no other administrator could unlock it.
+**Wayd keeps at least one administrator.** An administrator here is an active user whose roles grant every permission the **Admin** role holds, whether through **Admin** or a role of your own. A change that would leave none is refused: deactivating them, removing their roles (from the user or from the role's members), or removing a permission from the role that makes them one. People sync leaves that account active, and sign-in never locks it out while no other administrator could unlock it.
 
 A role's permissions must be ones Wayd defines; saving a role with a permission name Wayd does not recognise is refused.
 
@@ -370,7 +371,7 @@ When a PPM or sprint action is missing from a menu or rejected on submit, it is 
 | Missing the permission claim | Ask an administrator to grant it via **Settings → Access → Roles** |
 | Not leading the record | Ask an Owner or Manager of the record — or of its program or portfolio — to assign you a role, or to perform the action |
 | Not on the sprint's team | Ask to be added to the team or its team of teams, or ask a member to perform the action |
-| Not the person or one of their managers | A person's time away is recorded by them or by someone they report up to. Ask one of them, or a time away administrator |
+| Not the person or one of their managers | A person's time away is recorded by them or by someone they report up to. Ask one of them, or someone with `Permissions.EmployeeTimeAway.Manage` |
 | Admin access is off | A record or action your role covers as an administrator is hidden until you turn on [admin access](#admin-access) for its area |
 | No linked employee record | PPM and sprint changes are attributed to an employee. Ask an administrator to link your user account to one. |
 | The user is privileged | Changing a user who holds a privileged permission, or assigning a role that grants one, needs `Permissions.PrivilegedUsers.Manage`. See [User administration](#user-administration-and-privileged-permissions) |
@@ -379,11 +380,13 @@ When a PPM or sprint action is missing from a menu or rejected on submit, it is 
 
 ## Upgrading to this version
 
-**Administrators turn on admin access to see private records.** Holders of `Permissions.Roadmaps.Administer`, `Permissions.StoryMaps.Administer`, `Permissions.PokerSessions.Administer`, `Permissions.IntakeRequests.Administer` or `Permissions.EmployeeTimeAway.Administer`, members of the seeded **Admin** role included, no longer see private records or manage records they are not on until they [turn on admin access](#admin-access). It applies to every organization on upgrade and cannot be switched off. No role changes. A script, service account or connected application that relied on one of these permissions loses what it gave, because a token never has admin access: name its account on the records it works with instead, as an owner, facilitator or desk member.
+**Administrators turn on admin access to see private records.** Holders of `Permissions.Roadmaps.Administer`, `Permissions.StoryMaps.Administer`, `Permissions.PokerSessions.Administer` or `Permissions.IntakeRequests.Administer`, members of the seeded **Admin** role included, no longer see private records or manage records they are not on until they [turn on admin access](#admin-access). It applies to every organization on upgrade and cannot be switched off. No role changes. A script, service account or connected application that relied on one of these permissions loses what it gave, because a token never has admin access: name its account on the records it works with instead, as an owner, facilitator or desk member.
+
+**Managing everyone's time away has a new permission that the Admin role does not include.** `Permissions.EmployeeTimeAway.Administer` is deleted from every role, the seeded **Admin** role included, and `Permissions.EmployeeTimeAway.Manage` takes its place without being given to anyone. Administrators no longer see why people are away, or record time away for them, unless it is their own or that of someone who reports up to them. Until you grant the new permission through a role, nobody but the person can record time away for someone with no manager in Wayd. See [Time away](#time-away-the-person-and-their-managers).
 
 **Setting up Demand Management has its own permission.** Creating desks, managing channels and request tags, and importing requests now need `Permissions.DemandManagement.Manage` in place of `Permissions.IntakeRequests.Administer`. The upgrade gives it to every role that held `IntakeRequests.Administer`, and it needs no admin access.
 
-**Who sees when admin access was on has its own permission.** On another person's Activity, entries about admin access, with the reasons given, need `Permissions.AccessElevations.View`; `Permissions.Users.View` alone no longer shows them. The seeded **Admin** role holds it. Grant it, too, to any role of your own that is meant to hold every permission: a role missing one no longer counts as an administrator.
+**Who sees when admin access was on has its own permission.** On another person's Activity, entries about admin access, with the reasons given, need `Permissions.AccessElevations.View`; `Permissions.Users.View` alone no longer shows them. The seeded **Admin** role holds it. Grant it, too, to any role of your own that is meant to hold everything the **Admin** role does: a role missing one no longer counts as an administrator.
 
 **Some failed messages need admin access to read.** The content of a failed message about an intake request is shown on **Settings → System → Messaging** only while the reader has admin access on for Demand Management.
 

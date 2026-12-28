@@ -11,12 +11,12 @@ public class IsTimeAwayEmployeeMissingQueryHandlerTests
     [Theory]
     [InlineData(true, true)]
     [InlineData(false, false)]
-    public async Task Handle_UnknownEmployee_IsMissingOnlyForATimeAwayAdministrator(bool timeAwayAdministrator, bool expected)
+    public async Task Handle_UnknownEmployee_IsMissingOnlyForAHolderOfTheManagePermission(bool managesAllTimeAway, bool expected)
     {
         // Arrange
         var caller = new EmployeeFaker().Generate();
         _dbContext.AddEmployee(caller);
-        var handler = new IsTimeAwayEmployeeMissingQueryHandler(_dbContext, TestPrincipal.LinkedTo(caller.Id, timeAwayAdministrator));
+        var handler = new IsTimeAwayEmployeeMissingQueryHandler(_dbContext, TestPrincipal.LinkedTo(caller.Id, managesAllTimeAway));
 
         // Act
         var result = await handler.Handle(new IsTimeAwayEmployeeMissingQuery(Guid.NewGuid()), TestContext.Current.CancellationToken);
@@ -26,12 +26,12 @@ public class IsTimeAwayEmployeeMissingQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_KnownEmployee_IsNotMissingForATimeAwayAdministrator()
+    public async Task Handle_KnownEmployee_IsNotMissingForAHolderOfTheManagePermission()
     {
         // Arrange
         var employee = new EmployeeFaker().Generate();
         _dbContext.AddEmployee(employee);
-        var handler = new IsTimeAwayEmployeeMissingQueryHandler(_dbContext, TestPrincipal.LinkedTo(null, timeAwayAdministrator: true));
+        var handler = new IsTimeAwayEmployeeMissingQueryHandler(_dbContext, TestPrincipal.LinkedTo(null, managesAllTimeAway: true));
 
         // Act
         var result = await handler.Handle(new IsTimeAwayEmployeeMissingQuery(employee.Id), TestContext.Current.CancellationToken);

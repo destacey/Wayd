@@ -123,22 +123,23 @@ public class UpdateOidcProviderCommandValidatorTests
         var result = await _sut.TestValidateAsync(ValidCommand(), cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert
-        result.ShouldHaveValidationErrorFor(x => x.DefaultRoleId).WithErrorMessage(DefaultRoleRules.PrivilegedRole);
+        result.ShouldHaveValidationErrorFor(x => x.DefaultRoleId).WithErrorMessage(DefaultRoleRules.NotAllowed);
     }
 
-    [Fact]
-    public async Task Validate_RefusesADefaultRoleThatGrantsAPrivilegedPermission()
+    [Theory]
+    [InlineData("Permissions.PrivilegedUsers.Manage")]
+    [InlineData("Permissions.EmployeeTimeAway.Manage")]
+    public async Task Validate_RefusesADefaultRoleThatGrantsAPermissionNotForEveryone(string permission)
     {
         // Arrange
-        var privileged = ApplicationPermission.NameFor(ApplicationAction.Manage, ApplicationResource.PrivilegedUsers);
         _roleService.Setup(s => s.GetByIdWithPermissions(ExistingRoleId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new RoleDto { Id = ExistingRoleId, Name = "Helpdesk", Permissions = ["Permissions.Users.View", privileged] });
+            .ReturnsAsync(new RoleDto { Id = ExistingRoleId, Name = "Helpdesk", Permissions = ["Permissions.Users.View", permission] });
 
         // Act
         var result = await _sut.TestValidateAsync(ValidCommand(), cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert
-        result.ShouldHaveValidationErrorFor(x => x.DefaultRoleId).WithErrorMessage(DefaultRoleRules.PrivilegedRole);
+        result.ShouldHaveValidationErrorFor(x => x.DefaultRoleId).WithErrorMessage(DefaultRoleRules.NotAllowed);
     }
 
     [Fact]

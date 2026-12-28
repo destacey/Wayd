@@ -3,7 +3,7 @@ namespace Wayd.Organization.Application.EmployeeCapacities.Queries;
 /// <summary>
 /// Whether a time away request may be answered with "employee not found": true only when no employee has
 /// <paramref name="EmployeeId"/> and the caller is allowed to manage that id's time away, which for an id
-/// that matches no one means a time away administrator.
+/// that matches no one means a holder of the Manage Employee Time Away permission.
 /// </summary>
 /// <remarks>
 /// Any other caller is refused by the time away commands' authorization check whether or not the employee

@@ -39,11 +39,11 @@ public class GetEmployeeTimeAwayQueryHandlerTests : IDisposable
         _dbContext.AddEmployeeCapacity(_capacity);
     }
 
-    private GetEmployeeTimeAwayQueryHandler CreateHandler(Guid? callerEmployeeId, bool timeAwayAdministrator = false, bool readOnly = false)
+    private GetEmployeeTimeAwayQueryHandler CreateHandler(Guid? callerEmployeeId, bool managesAllTimeAway = false, bool readOnly = false)
     {
         var settings = new Mock<ISettings<SchedulingSettings>>();
         settings.Setup(s => s.Get(It.IsAny<CancellationToken>())).ReturnsAsync(new SchedulingSettings { WorkingDayHours = 7.5m });
-        return new(_dbContext, TestPrincipal.LinkedTo(callerEmployeeId, timeAwayAdministrator, readOnly), settings.Object);
+        return new(_dbContext, TestPrincipal.LinkedTo(callerEmployeeId, managesAllTimeAway, readOnly), settings.Object);
     }
 
     [Fact]
@@ -137,10 +137,10 @@ public class GetEmployeeTimeAwayQueryHandlerTests : IDisposable
     }
 
     [Fact]
-    public async Task Handle_ForATimeAwayAdministrator_ReturnsTheReasons()
+    public async Task Handle_ForAHolderOfTheManagePermission_ReturnsTheReasons()
     {
         // Arrange
-        var handler = CreateHandler(_teammate.Id, timeAwayAdministrator: true);
+        var handler = CreateHandler(_teammate.Id, managesAllTimeAway: true);
 
         // Act
         var timeAway = await handler.Handle(new GetEmployeeTimeAwayQuery(_employee.Id), TestContext.Current.CancellationToken);
@@ -153,10 +153,10 @@ public class GetEmployeeTimeAwayQueryHandlerTests : IDisposable
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Handle_WithAReadOnlyToken_ReturnsTheReasonsTheCallerCouldSee_WithoutOfferingToManage(bool administrator)
+    public async Task Handle_WithAReadOnlyToken_ReturnsTheReasonsTheCallerCouldSee_WithoutOfferingToManage(bool holdsManage)
     {
-        // Arrange — the employee themselves by who they are, an administrator by permission
-        var handler = CreateHandler(administrator ? _teammate.Id : _employee.Id, timeAwayAdministrator: administrator, readOnly: true);
+        // Arrange — the employee themselves by who they are, a holder of the Manage permission by that
+        var handler = CreateHandler(holdsManage ? _teammate.Id : _employee.Id, managesAllTimeAway: holdsManage, readOnly: true);
 
         // Act
         var timeAway = await handler.Handle(new GetEmployeeTimeAwayQuery(_employee.Id), TestContext.Current.CancellationToken);
@@ -206,7 +206,7 @@ public class GetEmployeeTimeAwayQueryHandlerTests : IDisposable
     public async Task Handle_ForAnEmployeeThatDoesNotExist_ReturnsNull()
     {
         // Arrange
-        var handler = CreateHandler(_manager.Id, timeAwayAdministrator: true);
+        var handler = CreateHandler(_manager.Id, managesAllTimeAway: true);
 
         // Act
         var timeAway = await handler.Handle(new GetEmployeeTimeAwayQuery(Guid.NewGuid()), TestContext.Current.CancellationToken);

@@ -160,7 +160,7 @@ Single sign-on providers are configured in **Settings → Access → Identity Pr
 
 - **Allow automatic user registration** — The master switch. **Off by default.** When off, a person who authenticates successfully but has no Wayd account yet is turned away, and an administrator must create their account first. When on, a matching account is created automatically on first sign-in (subject to the options below).
 - **Require matching employee record** — Shown only when auto-registration is on; defaults to on. While on, only people who match an existing employee's email can self-register. For Microsoft Entra ID that is their sign-in name (user principal name); the email address the token carries is not used, because a user can often set it to anyone's. For a Generic OIDC provider it is the email address the provider marks as verified. Turning it off is a deliberate loosening — **anyone** who can authenticate through this provider will be granted an account — so the form shows a warning when you do. With a public provider such as Google, that means anyone with a Google account.
-- **Default role for new users** — Shown only when auto-registration is on, where it is **required**. The role assigned to accounts created through this provider, once, when the account is created. It can't be the built-in Admin role or a role that grants a privileged permission (managing roles, privileged users or identity providers, for example), since everyone who can sign in would get it. There is no implicit fallback; you must choose one explicitly.
+- **Default role for new users** — Shown only when auto-registration is on, where it is **required**. The role assigned to accounts created through this provider, once, when the account is created. It can't be the built-in Admin role or a role that grants a privileged permission (managing roles, privileged users or identity providers, for example) or one tagged **Not in Admin**, since everyone who can sign in would get it. There is no implicit fallback; you must choose one explicitly.
 
 **What happens on first sign-in:**
 
@@ -195,12 +195,12 @@ Permissions are named `Permissions.{Resource}.{Action}` — for example `Permiss
 
 Managing roles, from **Settings → Access → Roles**:
 1. **Create Role** gives a role a **Name** and **Description**; **Copy Permissions From** starts it with another role's permissions
-2. A role's page has two sections. **Permissions** lists what the role holds, grouped by category and resource; **Manage Permissions** switches it to editing, with a switch per permission, **Toggle All** per resource and **Select All**, saved with **Save Permissions**. **Users** lists the role's members; **Manage Users** changes them
+2. A role's page has two sections. **Permissions** lists what the role holds, grouped by category and resource; **Manage Permissions** switches it to editing, with a switch per permission, **Toggle All** per resource and **Select All** (every permission but those tagged **Not in Admin**), saved with **Save Permissions**. **Users** lists the role's members; **Manage Users** changes them
 3. **Edit** changes the name and description; **Delete** removes the role
 
 **Things to know:**
 
-- **The seeded Admin role holds every permission and cannot be edited, deleted, or have its permissions changed.** A permission added to Wayd is granted to it automatically on startup. The permissions that open private records apply only while the person has [admin access](./permissions.mdx#admin-access) turned on.
+- **The seeded Admin role holds every permission but one and cannot be edited, deleted, or have its permissions changed.** A permission added to Wayd is granted to it automatically on startup. The exception is [managing everyone's time away](./permissions.mdx#time-away-the-person-and-their-managers), which is tagged **Not in Admin** and has to be granted through another role. The permissions that open private records apply only while the person has [admin access](./permissions.mdx#admin-access) turned on.
 - **A role in use can't be deleted** — not while users hold it, and not while it is an identity provider's default role.
 - **Copying permissions happens after the role is created.** If the copy fails, the role still exists without them and Wayd says so; set its permissions on the role's page. **Create** waits until the role to copy from has loaded.
 - **Manage Permissions** and **Save Permissions** wait while the role reloads, and **Manage Users** saves only once the role's users have reloaded. A failed **Save Permissions** keeps your changes on screen with the reason. If the role, its permissions or its users can't be loaded, Wayd says so and offers **Retry**.
@@ -208,7 +208,7 @@ Managing roles, from **Settings → Access → Roles**:
 
 #### A baseline role for everyone
 
-A new deployment has one role, **Admin**. Every permission is granted through roles you create, so until you do, every feature that needs one is admin-only. Most organizations want a baseline role that everyone holds — the features anyone may use, such as viewing work and joining a [planning poker](../planning/planning-poker.mdx) session or a [story map](../planning/story-maps.mdx) — and add narrower roles on top for the people who administer or change more.
+A new deployment has one role, **Admin**. Every permission is granted through roles you create, so until you do, every feature that needs one is admin-only — except managing everyone's [time away](./permissions.mdx#time-away-the-person-and-their-managers), which nobody can do until you grant it. Most organizations want a baseline role that everyone holds — the features anyone may use, such as viewing work and joining a [planning poker](../planning/planning-poker.mdx) session or a [story map](../planning/story-maps.mdx) — and add narrower roles on top for the people who administer or change more.
 
 1. **Create the role** in **Settings → Access → Roles**, for example *Member*, and give it the permissions everyone should have. A user can hold several roles; what they may do is everything their roles grant together.
 2. **Make it the default for new accounts.** On each identity provider with automatic registration, set **Default role for new users** to it. Accounts created at first sign-in then start with it.
@@ -234,7 +234,7 @@ An area added while the access was on shows when it was added. **How It Ended** 
 | Ended early by someone else, or by the system | Their account was deactivated, or a role the access rested on was changed or taken from them |
 | Replaced by a new one | Rare: they turned it on again before its time was up, and no earlier end was recorded |
 
-Choose an area above the history to see only the access that covered it, including areas added later. Sort and filter by **Person** and **Started** in their column headers; the other columns are only shown. The export button downloads the whole history (up to 10,000 entries) as a CSV file, under the area, filters and order you chose. Both lists update every minute while the window is in use, and when you return to it; the refresh button above the history updates both at once. If an update fails, the page says that what it shows may be out of date. Names link to the user's page if you can view users.
+Choose an area above the history to see only the access that covered it, including areas added later. **Time Away** can no longer be turned on and is listed only to find past access. Sort and filter by **Person** and **Started** in their column headers; the other columns are only shown. The export button downloads the whole history (up to 10,000 entries) as a CSV file, under the area, filters and order you chose. Both lists update every minute while the window is in use, and when you return to it; the refresh button above the history updates both at once. If an update fails, the page says that what it shows may be out of date. Names link to the user's page if you can view users.
 
 ### Personal Access Tokens
 

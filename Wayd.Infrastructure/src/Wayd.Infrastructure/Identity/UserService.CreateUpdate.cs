@@ -168,7 +168,7 @@ internal partial class UserService
         if (!DefaultRoleRules.MayBeDefault(role.Name, permissions))
         {
             _logger.LogError(
-                "Default role {RoleId} configured for auto-registration is built in or grants a privileged permission; cannot provision user.",
+                "Default role {RoleId} configured for auto-registration is built in, or grants a privileged permission or one the Admin role does not include; cannot provision user.",
                 roleId);
             throw new ForbiddenException("Registration is unavailable for this identity provider. Contact an administrator.");
         }
@@ -1426,7 +1426,7 @@ internal partial class UserService
                 var administrators = await LoadAdministrators(cancellationToken);
                 if (administrators.LosesTheLast(administrators.WithoutUser(user.Id)))
                 {
-                    _logger.LogWarning("User {UserId} was left active although their employee record is inactive: no other active user holds every permission.", user.Id);
+                    _logger.LogWarning("User {UserId} was left active although their employee record is inactive: no other active user holds every permission the Admin role has.", user.Id);
                     deactivating = false;
                 }
             }

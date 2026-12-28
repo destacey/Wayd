@@ -84,7 +84,7 @@ public sealed class CreateOidcProviderCommandValidator : CustomValidator<CreateO
                     .MustAsync(BeAnExistingRole)
                     .WithMessage("The selected default role does not exist.")
                     .MustAsync((roleId, ct) => DefaultRoleRules.MayBeDefault(_roleService, roleId, ct))
-                    .WithMessage(DefaultRoleRules.PrivilegedRole))
+                    .WithMessage(DefaultRoleRules.NotAllowed))
             .When(x => x.AllowAutoRegistration);
     }
 

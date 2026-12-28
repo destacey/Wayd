@@ -22,7 +22,7 @@ internal static class LastAdministrator
     /// Whether <paramref name="user"/> is an active administrator whom no other active administrator could unlock,
     /// because each other is locked out at <paramref name="now"/> or there is none.
     /// </summary>
-    /// <remarks>An administrator is an active user holding every permission; see <see cref="Administrators"/>.</remarks>
+    /// <remarks>An administrator is an active user holding every permission the Admin role has; see <see cref="Administrators"/>.</remarks>
     public static async Task<bool> IsProtected(
         UserManager<ApplicationUser> userManager, RoleManager<ApplicationRole> roleManager, ApplicationUser user, DateTimeOffset now)
     {

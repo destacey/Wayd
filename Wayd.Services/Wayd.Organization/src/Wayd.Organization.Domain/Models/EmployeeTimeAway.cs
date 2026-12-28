@@ -41,7 +41,7 @@ public sealed class EmployeeTimeAway : BaseAuditableEntity
 
     /// <summary>
     /// Why the employee is away. Read only by the employee, the people they report up to and whoever
-    /// administers time away.
+    /// may manage anyone's time away.
     /// </summary>
     public TimeAwayReason Reason { get; private set; }
 

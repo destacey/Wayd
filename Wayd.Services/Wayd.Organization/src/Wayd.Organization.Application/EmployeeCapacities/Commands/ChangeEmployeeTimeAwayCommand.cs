@@ -5,7 +5,7 @@ namespace Wayd.Organization.Application.EmployeeCapacities.Commands;
 
 /// <summary>
 /// Changes the days of a stretch of an employee's time away, how much of each day it takes, or its reason.
-/// Allowed for the employee, anyone they report up to, and a time away administrator.
+/// Allowed for the employee, anyone they report up to, and a holder of the Manage Employee Time Away permission.
 /// </summary>
 /// <param name="PercentAway">The share of each day the employee is away, from 1 to 100.</param>
 public sealed record ChangeEmployeeTimeAwayCommand(Guid EmployeeId, Guid TimeAwayId, LocalDate Start, LocalDate End, int PercentAway, TimeAwayReason Reason)

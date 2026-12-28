@@ -44,9 +44,9 @@ Each employee's `manager` is another employee. `Employees_GetDirectReports` retu
 
 ## Time away
 
-Time away lowers an employee's availability to every team they are allocated to, for `percentAway` (1–100) of each day from `start` to `end`. It needs the team-capacity-management feature flag; while the flag is off no time away, allocation, holiday calendar or working day tool is offered, so say the feature is turned off when one you need is missing. An unknown employee id is a 404 on the reads and on the allocation, holiday calendar and working day writes; the time away writes (record, change, remove) report it as 404 only to a time-away administrator, and anyone else gets the same refusal as for an employee they may not manage, so a refusal there does not prove the employee exists. Before reporting a 404 or a refusal, confirm the employee with `Employees_GetEmployee`.
+Time away lowers an employee's availability to every team they are allocated to, for `percentAway` (1–100) of each day from `start` to `end`. It needs the team-capacity-management feature flag; while the flag is off no time away, allocation, holiday calendar or working day tool is offered, so say the feature is turned off when one you need is missing. An unknown employee id is a 404 on the reads and on the allocation, holiday calendar and working day writes; the time away writes (record, change, remove) report it as 404 only to a holder of the Manage Employee Time Away permission, and anyone else gets the same refusal as for an employee they may not manage, so a refusal there does not prove the employee exists. Before reporting a 404 or a refusal, confirm the employee with `Employees_GetEmployee`.
 
-**The reason someone is away is private.** Only the employee, anyone above them in their manager chain (at any depth), and holders of the Administer Employee Time Away permission may see or set it. That permission works only in Wayd's web app with admin access turned on, never through these tools:
+**The reason someone is away is private.** Only the employee, anyone above them in their manager chain (at any depth), and holders of the Manage Employee Time Away permission may see or set it. The Admin role does not include that permission, so an administrator may be refused too:
 
 - `Employees_GetTimeAway` returns `canManage` for the caller. When it is false, every stretch's `reason` is null. Report the dates and share of each day only; never guess, infer or describe why the person is away, and never present a null reason as "no reason".
 - Never carry a reason you were shown into anything another person reads — a team summary, a capacity report, a message, another record. Say the person is away, not why.
@@ -86,5 +86,5 @@ Time away lowers an employee's availability to every team they are allocated to,
 
 - Role and assignee fields take the employee `id`, never a user id.
 - Read before every overwrite (`Employees_Update`, `Employees_ChangeTimeAway`) and send back what stays.
-- A time-away reason is shown only to the employee, their manager chain and time away administrators; never reveal, infer or pass it on.
-- A 404 from an employee tool means no employee has that id. With the team-capacity-management flag off, the capacity and time away tools are not offered at all. A time away write refuses a non-administrator the same way whether or not the employee exists.
+- A time-away reason is shown only to the employee, their manager chain and holders of the Manage Employee Time Away permission; never reveal, infer or pass it on.
+- A 404 from an employee tool means no employee has that id. With the team-capacity-management flag off, the capacity and time away tools are not offered at all. A time away write refuses anyone without that permission the same way whether or not the employee exists.

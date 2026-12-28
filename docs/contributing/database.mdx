@@ -300,7 +300,7 @@ On startup, `app.Services.InitializeDatabases()` runs `DatabaseInitializer`, whi
    `Persistence/Initialization/`) — feature flags, estimation scales, product types, scoring models, the
    Product Management, PPM and Demand Management status workflows, intake channels, intake request tag
    categories, incident severity sets, the workflow alias-name lookup, the work type level scheme, the
-   system time zone, and the root business organization
+   system time zone, and the root business organization — and takes permissions that no longer exist off every role
 4. Re-saves any connection whose secrets are still plaintext so they are encrypted (`ConnectionSecretBackfill`)
 
 `ExternalSystemBackfill` runs separately, from a hosted service once the host has started, because the events it

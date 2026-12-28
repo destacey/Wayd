@@ -6,7 +6,7 @@ describe('areaForPath', () => {
     ['/planning/story-maps/12', 'StoryMaps'],
     ['/planning/poker-sessions/4', 'PlanningPoker'],
     ['/demand-management/desks/2', 'DemandManagement'],
-    ['/organizations/employees/7', 'TimeAway'],
+    ['/organizations/employees/7', undefined],
     ['/planning/roadmaps-archive', undefined],
     ['/', undefined],
   ])('answers %s with %s', (pathname, expected) => {

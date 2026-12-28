@@ -12,7 +12,7 @@ import {
   SprintSayDoMetric,
 } from '@/src/components/common/planning'
 import useTheme from '@/src/components/contexts/theme'
-import { useGetSprintScopeQuery } from '@/src/store/features/work-management/sprints-api'
+import { useGetSprintScopeSummaryQuery } from '@/src/store/features/work-management/sprints-api'
 import { IterationState } from '@/src/components/types'
 import {
   SizingMethod,
@@ -53,7 +53,7 @@ const SprintCard: FC<SprintCardProps> = ({ sprint, byCount }) => {
   // A started sprint is measured on its scope, as on the sprint page and Home:
   // velocity and completion keep carried-over work, and health is measured
   // against the commitment.
-  const { data: scope } = useGetSprintScopeQuery(sprint.sprintKey, {
+  const { data: scope } = useGetSprintScopeSummaryQuery(sprint.sprintKey, {
     skip: isFuture,
   })
   const figures = sprintOverviewFigures(sprint, scope, byCount)

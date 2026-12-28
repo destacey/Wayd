@@ -17,6 +17,7 @@ import type {
   SprintDetailsDto,
   SprintListDto,
   SprintScopeDto,
+  SprintScopeSummaryDto,
   SprintTypeDto,
   SprintWorkItemMetricsDto,
   SprintsGetActivitiesParams,
@@ -198,7 +199,7 @@ export const getSprintsGetSprintMetricsUrl = (idOrKey: string,) => {
 }
 
 /**
- * `idOrKey` takes the sprint's UUID `id` or integer `key`. Counts and estimates of the work in the sprint now — total, completed, in progress, not started and unestimated — with a cycle-time rollup. Estimates are in `sizingMethod`, the team's on the sprint's planned start. Not history: for the commitment and what became of it use `Sprints_GetScope`, and for the trend `Sprints_GetBurn`.
+ * `idOrKey` takes the sprint's UUID `id` or integer `key`. Counts and estimates of the work in the sprint now — total, completed, in progress, not started and unestimated — with a cycle-time rollup. Estimates are in `sizingMethod`, the team's on the sprint's planned start. Not history: for the commitment and what became of it use `Sprints_GetScopeSummary`, and for the trend `Sprints_GetBurn`.
  * @summary Get sprint work item metrics.
  */
 export const sprintsGetSprintMetrics = async (idOrKey: string, options?: Parameters<typeof apiFetch>[1]): Promise<SprintWorkItemMetricsDto> => {
@@ -222,12 +223,36 @@ export const getSprintsGetSprintScopeUrl = (idOrKey: string,) => {
 }
 
 /**
- * `idOrKey` takes the sprint's UUID `id` or integer `key`. What the sprint committed to and what became of it, worked out from work item history between its effective start and end: each requirement-tier item that was in the sprint, whether it was committed or added, and whether it was completed, completed as Removed, carried over or descoped. Not found when the sprint has no planned dates.
+ * `idOrKey` takes the sprint's UUID `id` or integer `key`. What the sprint committed to and what became of it, worked out from work item history between its effective start and end: each requirement-tier item that was in the sprint, whether it was committed or added, and whether it was completed, completed as Removed, carried over or descoped. When only the totals are needed, `Sprints_GetScopeSummary` returns them without the items. Not found when the sprint has no planned dates.
  * @summary Get sprint scope.
  */
 export const sprintsGetSprintScope = async (idOrKey: string, options?: Parameters<typeof apiFetch>[1]): Promise<SprintScopeDto> => {
 
   return apiFetch<SprintScopeDto>(getSprintsGetSprintScopeUrl(idOrKey),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+export const getSprintsGetSprintScopeSummaryUrl = (idOrKey: string,) => {
+
+
+
+
+  return `/api/work/sprints/${encodeURIComponent(String(idOrKey))}/scope/summary`
+}
+
+/**
+ * `idOrKey` takes the sprint's UUID `id` or integer `key`. The totals of the sprint's scope without its work items: how much was committed, added, completed, completed as Removed, carried over, descoped and remaining, as counts and estimates, with say/do and predictability, and the ideal burn-down line. When `historyIncomplete` is true the figures are unreliable until a full sync has run. The figures are those of `Sprints_GetScope`, which lists the items behind them. Not found when the sprint has no planned dates.
+ * @summary Get sprint scope totals.
+ */
+export const sprintsGetSprintScopeSummary = async (idOrKey: string, options?: Parameters<typeof apiFetch>[1]): Promise<SprintScopeSummaryDto> => {
+
+  return apiFetch<SprintScopeSummaryDto>(getSprintsGetSprintScopeSummaryUrl(idOrKey),
   {
     ...options,
     method: 'GET'

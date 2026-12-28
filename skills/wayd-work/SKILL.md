@@ -82,7 +82,8 @@ A sprint is one team's time-box. Its name, team and **planned** dates sync from 
 | Dates, state, type, team days off, and what the caller may do now | `Sprints_GetSprint` |
 | The work items in the sprint **now** | `Sprints_GetBacklog` |
 | Counts and estimates of the work in the sprint **now** (done, in progress, not started) | `Sprints_GetMetrics` |
-| What the sprint **committed to** and what became of it — committed or added; completed, removed, carried over or descoped | `Sprints_GetScope` |
+| What the sprint **committed to** and what became of it — committed or added; completed, removed, carried over or descoped — item by item | `Sprints_GetScope` |
+| The same in totals only, with say/do and predictability | `Sprints_GetScopeSummary` |
 | Scope and completed work day by day | `Sprints_GetBurn` |
 | The team's capacity beside the sprint's scope | `Sprints_GetCapacity` (feature-gated) |
 | Its change history: syncs, starts, completions, corrections | `Sprints_GetActivities` |

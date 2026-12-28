@@ -267,7 +267,7 @@ A sprint is measured in its team's sizing method on its planned start (`SprintSc
 
 ### Sprint Scope
 
-What a sprint committed to and what became of it, worked out when read (never stored) from `WorkItemStateHistory` between the commitment point (effective start) and the effective end (`SprintScopeReport`, `GET /api/work/sprints/{idOrKey}/scope`). Only requirement-tier work types count; a type change out of the tier leaves scope, into it enters.
+What a sprint committed to and what became of it, worked out when read (never stored) from `WorkItemStateHistory` between the commitment point (effective start) and the effective end (`SprintScopeReport`, `GET /api/work/sprints/{idOrKey}/scope`; `/scope/summary` gives the same totals and ideal line without the items, for readers that show only figures). Only requirement-tier work types count; a type change out of the tier leaves scope, into it enters.
 
 - Entry: **Committed** (in the sprint at the commitment point; taken out and put back stays committed) or **Added** (entered after it, before the effective end)
 - Outcome, from the item's state when last in the sprint: **Completed** (Done), **Removed** (Removed-category, counts as completed), **CarriedOver** (unfinished and still in at the effective end, or moved to the team's next sprint on or after the last day), **Descoped** (unfinished and left before the last day, or on it for anywhere but the next sprint), **Remaining** (unfinished in a sprint not yet ended)

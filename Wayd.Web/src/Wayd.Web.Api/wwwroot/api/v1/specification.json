@@ -6441,7 +6441,7 @@
           "Sprints"
         ],
         "summary": "Get sprint work item metrics.",
-        "description": "`idOrKey` takes the sprint's UUID `id` or integer `key`. Counts and estimates of the work in the sprint now — total, completed, in progress, not started and unestimated — with a cycle-time rollup. Estimates are in `sizingMethod`, the team's on the sprint's planned start. Not history: for the commitment and what became of it use `Sprints_GetScope`, and for the trend `Sprints_GetBurn`.",
+        "description": "`idOrKey` takes the sprint's UUID `id` or integer `key`. Counts and estimates of the work in the sprint now — total, completed, in progress, not started and unestimated — with a cycle-time rollup. Estimates are in `sizingMethod`, the team's on the sprint's planned start. Not history: for the commitment and what became of it use `Sprints_GetScopeSummary`, and for the trend `Sprints_GetBurn`.",
         "operationId": "Sprints_GetSprintMetrics",
         "parameters": [
           {
@@ -6488,7 +6488,7 @@
           "Sprints"
         ],
         "summary": "Get sprint scope.",
-        "description": "`idOrKey` takes the sprint's UUID `id` or integer `key`. What the sprint committed to and what became of it, worked out from work item history between its effective start and end: each requirement-tier item that was in the sprint, whether it was committed or added, and whether it was completed, completed as Removed, carried over or descoped. Not found when the sprint has no planned dates.",
+        "description": "`idOrKey` takes the sprint's UUID `id` or integer `key`. What the sprint committed to and what became of it, worked out from work item history between its effective start and end: each requirement-tier item that was in the sprint, whether it was committed or added, and whether it was completed, completed as Removed, carried over or descoped. When only the totals are needed, `Sprints_GetScopeSummary` returns them without the items. Not found when the sprint has no planned dates.",
         "operationId": "Sprints_GetSprintScope",
         "parameters": [
           {
@@ -6507,6 +6507,53 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SprintScopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/work/sprints/{idOrKey}/scope/summary": {
+      "get": {
+        "tags": [
+          "Sprints"
+        ],
+        "summary": "Get sprint scope totals.",
+        "description": "`idOrKey` takes the sprint's UUID `id` or integer `key`. The totals of the sprint's scope without its work items: how much was committed, added, completed, completed as Removed, carried over, descoped and remaining, as counts and estimates, with say/do and predictability, and the ideal burn-down line. When `historyIncomplete` is true the figures are unreliable until a full sync has run. The figures are those of `Sprints_GetScope`, which lists the items behind them. Not found when the sprint has no planned dates.",
+        "operationId": "Sprints_GetSprintScopeSummary",
+        "parameters": [
+          {
+            "name": "idOrKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SprintScopeSummaryDto"
                 }
               }
             }
@@ -96495,6 +96542,90 @@
           "Remaining"
         ],
         "type": "string"
+      },
+      "SprintScopeSummaryDto": {
+        "required": [
+          "timeZone",
+          "totals",
+          "ideal",
+          "sprintId",
+          "sizingMethod",
+          "effectiveStart",
+          "startIsActual",
+          "effectiveEnd",
+          "endIsActual",
+          "lastDay",
+          "hasTeam",
+          "historyIncomplete"
+        ],
+        "type": "object",
+        "properties": {
+          "sprintId": {
+            "type": "string",
+            "description": "The sprint the scope is of.",
+            "format": "uuid"
+          },
+          "sizingMethod": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SizingMethod"
+              }
+            ],
+            "description": "The estimate the totals are measured in: its team's sizing method on the sprint's planned start, or\nCount for a sprint with no team. Under Count every estimate equals its item count."
+          },
+          "effectiveStart": {
+            "type": "string",
+            "description": "The commitment point: what was in the sprint here is committed.",
+            "format": "date-time"
+          },
+          "startIsActual": {
+            "type": "boolean",
+            "description": "Whether the effective start is the team's recorded start rather than the default."
+          },
+          "effectiveEnd": {
+            "type": "string",
+            "description": "The effective end: what is in the sprint here is completed or carried over.",
+            "format": "date-time"
+          },
+          "endIsActual": {
+            "type": "boolean",
+            "description": "Whether the effective end is the team's recorded completion rather than the default."
+          },
+          "lastDay": {
+            "type": "string",
+            "description": "The start of the sprint's last day. Unfinished work moved to the team's next sprint from here on is\ncarried over; before it, descoped.",
+            "format": "date-time"
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "The IANA zone the sprint's days are counted in."
+          },
+          "hasTeam": {
+            "type": "boolean",
+            "description": "Whether the sprint has a team. A sprint with none is counted in the system time zone and default grace\nperiod, by item count."
+          },
+          "historyIncomplete": {
+            "type": "boolean",
+            "description": "Whether the history of a workspace holding the sprint's work has not yet been read through to the end.\nThe figures are then unreliable, and a full sync completes them."
+          },
+          "totals": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SprintScopeTotalsDto"
+              }
+            ],
+            "description": "The sprint's requirement-tier work items summed by category."
+          },
+          "ideal": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SprintIdealPointDto"
+            },
+            "description": "The ideal burn-down from the commitment point to the effective end, which the sprint's health measures\nprogress against: falling only on the days the team works. The same line as the sprint burn's."
+          }
+        },
+        "additionalProperties": false,
+        "description": "What a sprint committed to and what became of it, in totals only: the figures of its scope report\n(SprintScopeDto) without the work items behind them. A sprint that has not ended is measured up\nto now, and one that has not reached its commitment point has no scope yet."
       },
       "SprintScopeTotalsDto": {
         "required": [

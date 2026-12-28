@@ -1,6 +1,12 @@
 'use client'
 
-import { IconMenu, PageActions, WaydTooltip } from '@/src/components/common'
+import {
+  IconMenu,
+  LoadFailedAlert,
+  PageActions,
+  WaydTooltip,
+  loadFailed,
+} from '@/src/components/common'
 import { scopeIsReadable } from '@/src/components/common/metrics'
 import useAuth from '@/src/components/contexts/auth'
 import { authorizePage } from '@/src/components/hoc'
@@ -12,6 +18,7 @@ import {
   useGetSprintMetricsQuery,
   useGetSprintQuery,
   useGetSprintScopeQuery,
+  useGetSprintScopeSummaryQuery,
   useLazyGetSprintActivitiesQuery,
 } from '@/src/store/features/work-management/sprints-api'
 import {
@@ -97,11 +104,7 @@ const SprintDetailsPage = (props: { params: Promise<{ key: string }> }) => {
 
   // Read whenever scope could show, so incomplete history is known before
   // choosing the view; the Overview's summary shares the cached result.
-  const {
-    data: scope,
-    isLoading: scopeLoading,
-    refetch: refetchScope,
-  } = useGetSprintScopeQuery(sprintKey, {
+  const { data: scopeSummary } = useGetSprintScopeSummaryQuery(sprintKey, {
     skip: !onBacklog || !scopeAvailable,
   })
 
@@ -109,9 +112,18 @@ const SprintDetailsPage = (props: { params: Promise<{ key: string }> }) => {
   // sprint still in its commitment grace period: it is Active from its planned
   // start, but has no scope until its commitment point. The current items stand
   // in for it until then.
-  const historyIncomplete = !!scope?.historyIncomplete
-  const offersScope = scopeAvailable && (!scope || scopeIsReadable(scope))
+  const historyIncomplete = !!scopeSummary?.historyIncomplete
+  const offersScope =
+    scopeAvailable && (!scopeSummary || scopeIsReadable(scopeSummary))
   const showsScope = offersScope && backlogView === BacklogView.Scope
+
+  // The items are read only for the view that lists them. `data` would keep the
+  // items from before the query was last skipped, which a change to the sprint
+  // may since have made wrong.
+  const scopeQuery = useGetSprintScopeQuery(sprintKey, {
+    skip: !onBacklog || !showsScope,
+  })
+  const scope = scopeQuery.currentData
 
   const {
     data: workItems,
@@ -280,11 +292,16 @@ const SprintDetailsPage = (props: { params: Promise<{ key: string }> }) => {
                 />
               </div>
             )}
-            {showsScope ? (
+            {showsScope && !scope && loadFailed(scopeQuery) ? (
+              <LoadFailedAlert
+                query={scopeQuery}
+                title="Failed to load the sprint scope."
+              />
+            ) : showsScope ? (
               <SprintScopeGrid
                 scope={scope}
-                isLoading={scopeLoading}
-                refetch={refetchScope}
+                isLoading={!scope && scopeQuery.isFetching}
+                refetch={scopeQuery.refetch}
                 persistStateKey="sprint-scope"
               />
             ) : (

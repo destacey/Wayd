@@ -3,7 +3,7 @@
 import { useGetActiveSprintQuery } from '@/src/store/features/organizations/team-api'
 import {
   useGetSprintMetricsQuery,
-  useGetSprintScopeQuery,
+  useGetSprintScopeSummaryQuery,
 } from '@/src/store/features/work-management/sprints-api'
 import { SizingMethod } from '@/src/services/api/wayd.schemas'
 import { Card, Flex, Skeleton, Typography } from 'antd'
@@ -59,10 +59,8 @@ const ActiveTeamSprint: FC<ActiveTeamSprintProps> = ({
       skip: !sprintKey,
     })
 
-  const { data: scope, isLoading: scopeIsLoading } = useGetSprintScopeQuery(
-    sprintKey!,
-    { skip: !sprintKey },
-  )
+  const { data: scope, isLoading: scopeIsLoading } =
+    useGetSprintScopeSummaryQuery(sprintKey!, { skip: !sprintKey })
 
   // Shown in the sizing method the sprint is measured in, which the metrics report.
   const sizingMethod = metrics?.sizingMethod ?? SizingMethod.Count

@@ -5,15 +5,15 @@ import { IterationState } from '@/src/components/types'
 import {
   SizingMethod,
   SprintMetricsSummary,
-  SprintScopeDto,
+  SprintScopeSummaryDto,
 } from '@/src/services/api/wayd.schemas'
-import { useGetSprintScopeQuery } from '@/src/store/features/work-management/sprints-api'
+import { useGetSprintScopeSummaryQuery } from '@/src/store/features/work-management/sprints-api'
 import type { MetricCardProps } from '@/src/components/common/metrics/metric-card'
 import { asCalendarDate } from '@/src/utils/calendar-date'
 import { asInstant } from '@/src/utils/instant'
 
 vi.mock('@/src/store/features/work-management/sprints-api', () => ({
-  useGetSprintScopeQuery: vi.fn(),
+  useGetSprintScopeSummaryQuery: vi.fn(),
 }))
 
 vi.mock('@/src/components/contexts/theme', () => ({
@@ -89,7 +89,9 @@ vi.mock('@/src/components/common/planning', () => ({
 describe('SprintCard', () => {
   beforeEach(() => {
     // No scope unless a test gives one: the card falls back to the sprint's current items.
-    ;(useGetSprintScopeQuery as Mock).mockReturnValue({ data: undefined })
+    ;(useGetSprintScopeSummaryQuery as Mock).mockReturnValue({
+      data: undefined,
+    })
   })
 
   const mockSprint: SprintMetricsSummary = {
@@ -317,10 +319,10 @@ describe('SprintCard', () => {
         predictabilityEstimate: 60 / 90,
         unestimated: 0,
       },
-    } as unknown as SprintScopeDto
+    } as unknown as SprintScopeSummaryDto
 
     beforeEach(() =>
-      (useGetSprintScopeQuery as Mock).mockReturnValue({ data: scope }),
+      (useGetSprintScopeSummaryQuery as Mock).mockReturnValue({ data: scope }),
     )
 
     it('shows predictability, velocity and say/do from the scope', () => {
@@ -378,7 +380,9 @@ describe('SprintCard', () => {
       )
 
       // Assert
-      expect(useGetSprintScopeQuery).toHaveBeenCalledWith(101, { skip: true })
+      expect(useGetSprintScopeSummaryQuery).toHaveBeenCalledWith(101, {
+        skip: true,
+      })
     })
   })
 

@@ -2,10 +2,10 @@
 
 import { CSSProperties, FC } from 'react'
 import { MetricCard } from '../metrics'
-import { SprintScopeDto } from '@/src/services/api/wayd.schemas'
+import { SprintScopeSummaryDto } from '@/src/services/api/wayd.schemas'
 
 export interface SprintSayDoMetricProps {
-  scope: SprintScopeDto
+  scope: SprintScopeSummaryDto
   /** Measures by item count rather than the sprint's estimate. */
   byCount?: boolean
   cardStyle?: CSSProperties

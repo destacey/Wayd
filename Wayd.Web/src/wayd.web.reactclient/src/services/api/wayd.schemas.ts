@@ -5970,6 +5970,28 @@ export interface EditDiscussionMessageRequest {
   body: string;
 }
 
+export type ElevationEnding = typeof ElevationEnding[keyof typeof ElevationEnding];
+
+
+export const ElevationEnding = {
+  RanOut: 'RanOut',
+  EndedEarly: 'EndedEarly',
+  Replaced: 'Replaced',
+} as const;
+
+/**
+ * A person named by an elevation.
+ */
+export interface ElevationPersonDto {
+  /** The user's id. */
+  id: string;
+  /**
+     * The user's display name. Empty when the account has none, null when the account no longer exists.
+     * @nullable
+     */
+  name?: string | null;
+}
+
 /**
  * A reference to a team or team of teams: its id, key and name, with its code and type.
  */
@@ -13729,6 +13751,59 @@ export interface PagedResponseOfJobSummaryResponse {
  */
 export interface PagedResponseOfMutedRecordDto {
   items: MutedRecordDto[];
+  pageNumber: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+  hasPreviousPage: boolean;
+  hasNextPage: boolean;
+}
+
+/**
+ * An area an elevation covered.
+ */
+export interface RecordedElevationAreaDto {
+  /** The area. */
+  code: ElevationArea;
+  /** The area's display name. */
+  name: string;
+  /**
+     * When it was added to an elevation already on. Null for an area it started with.
+     * @nullable
+     */
+  addedAt?: string & { readonly __brand: 'Instant' } | null;
+}
+
+/**
+ * One time a person had admin access on, from when they turned it on until it ended.
+ */
+export interface RecordedElevationDto {
+  /** Tells one elevation from another. */
+  id: number;
+  /** Who had the access. */
+  person: ElevationPersonDto;
+  /** The areas it covered: those it started with, then those added later, in the order they were added. */
+  areas: RecordedElevationAreaDto[];
+  /** Why the person needed the access, in their words. */
+  reason: string;
+  /** When it was turned on. */
+  startedAt: string & { readonly __brand: 'Instant' };
+  /** When it ends, or ended. Earlier than the time asked for when it did not run out. */
+  endsAt: string & { readonly __brand: 'Instant' };
+  /** How it ended. Null while it is on. */
+  ending?: ElevationEnding | null;
+  /**
+     * Who ended it early: the person themselves, or whoever deactivated their account or changed the role behind
+     * it. Null when it did not end early, or when no person made that change.
+     */
+  endedBy?: ElevationPersonDto | null;
+}
+
+/**
+ * One page of results, with the paging position and the total across all pages.
+ */
+export interface PagedResponseOfRecordedElevationDto {
+  items: RecordedElevationDto[];
   pageNumber: number;
   pageSize: number;
   totalCount: number;
@@ -25333,6 +25408,20 @@ export type WorkspacesSearchWorkItemsParams = {
 
 export type WorkTypesGetListParams = {
   includeInactive?: boolean;
+};
+
+export type AccessElevationsGetHistoryParams = {
+  area?: ElevationArea;
+  page?: number;
+  pageSize?: number;
+  filter?: string;
+  sort?: string;
+};
+
+export type AccessElevationsGetHistoryFilterOptionsParams = {
+  field?: string;
+  search?: string;
+  limit?: number;
 };
 
 export type OidcProvidersGetActivitiesParams = {

@@ -51,6 +51,12 @@ export interface ServerPageSnapshot<T> {
   isFetching: boolean
   /** The last fetch's failure for the current query, cleared by the next success. */
   error: unknown
+  /**
+   * Whether the list has loaded but part of what is in view has not since: a
+   * page is missing, or its rows are from before a refresh that failed. Stays
+   * true while such a page is fetched again.
+   */
+  hasFailedPages: boolean
   /** Increases each time the list starts over, so the grid can scroll to the top. */
   generation: number
 }
@@ -66,7 +72,7 @@ export class ServerPageCache<T> {
   private controller = new AbortController()
   private pages = new Map<number, T[]>()
   private inFlight = new Set<number>()
-  /** Pages whose last fetch failed: not fetched again until a refresh or until they leave the window. */
+  /** Pages in the window whose last fetch failed: not fetched again until a refresh or until they leave it. */
   private failed = new Set<number>()
   private totalCount: number | undefined
   private error: unknown
@@ -129,7 +135,8 @@ export class ServerPageCache<T> {
    * Fetches the pages under rows `firstIndex`..`lastIndex` (0-based, inclusive)
    * and one page either side, and lets go of pages far from them. A page whose
    * fetch failed is not asked for again while it stays in the window, so a
-   * caller may call this on every render without retrying in a loop.
+   * caller may call this on every render without retrying in a loop. Once it
+   * leaves, any rows it still shows are let go, so scrolling back fetches it.
    *
    * An arrow property, as is {@link refresh}, so a component can hand it on
    * without a new function each render.
@@ -141,8 +148,13 @@ export class ServerPageCache<T> {
     const last = Math.min(lastPage, this.pageOf(lastIndex) + 1)
     this.window = { first, last }
 
+    let changed = false
     for (const page of this.failed) {
-      if (page < first || page > last) this.failed.delete(page)
+      if (page < first || page > last) {
+        this.failed.delete(page)
+        this.pages.delete(page)
+        changed = true
+      }
     }
     for (let page = first; page <= last; page++) {
       if (
@@ -153,14 +165,13 @@ export class ServerPageCache<T> {
         this.load(page)
     }
 
-    let evicted = false
     for (const page of this.pages.keys()) {
       if (page < first - KEEP_PAGES_AROUND || page > last + KEEP_PAGES_AROUND) {
         this.pages.delete(page)
-        evicted = true
+        changed = true
       }
     }
-    if (evicted) this.publish()
+    if (changed) this.publish()
   }
 
   /**
@@ -171,7 +182,6 @@ export class ServerPageCache<T> {
   refresh = (): Promise<void> => {
     if (this.queryKey === null) return Promise.resolve()
     const { first, last } = this.window
-    this.failed.clear()
     for (const page of this.pages.keys()) {
       if (page < first || page > last) this.pages.delete(page)
     }
@@ -219,12 +229,16 @@ export class ServerPageCache<T> {
         for (const held of this.pages.keys()) {
           if (held > lastPage) this.pages.delete(held)
         }
+        for (const failed of this.failed) {
+          if (failed > lastPage) this.failed.delete(failed)
+        }
         this.publish()
       },
       (error: unknown) => {
         if (generation !== this.generation) return
         this.inFlight.delete(page)
-        this.failed.add(page)
+        // The list may have shrunk past this page while it was being fetched.
+        if (page <= this.lastPage()) this.failed.add(page)
         this.error = error
         this.publish()
       },
@@ -237,6 +251,7 @@ export class ServerPageCache<T> {
       pages: new Map(this.pages),
       isFetching: this.inFlight.size > 0,
       error: this.error,
+      hasFailedPages: this.totalCount !== undefined && this.failed.size > 0,
       generation: this.generation,
     }
   }

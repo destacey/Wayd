@@ -94,6 +94,8 @@ export const usersApi = apiSlice.injectEndpoints({
         { type: QueryTags.RoleUsers },
         { type: QueryTags.RoleUsersCount },
         { type: QueryTags.ActivityLog, id: arg.userId },
+        // Taking a role away ends the admin access that rested on it.
+        QueryTags.RecordedElevation,
       ]),
     }),
 
@@ -111,6 +113,8 @@ export const usersApi = apiSlice.injectEndpoints({
           { type: QueryTags.UserRole, id },
           { type: QueryTags.ActivityLog, id },
         ]),
+        // Taking a role away ends the admin access that rested on it.
+        QueryTags.RecordedElevation,
       ],
     }),
 
@@ -180,6 +184,8 @@ export const usersApi = apiSlice.injectEndpoints({
     deactivateUser: builder.mutation<void, string>({
       queryFn: (userId) => fromApi(() => usersDeactivateUser(userId)),
       invalidatesTags: unlessRefused((result, userId) => [
+        // Deactivating someone ends their admin access.
+        QueryTags.RecordedElevation,
         { type: QueryTags.User, id: userId },
         { type: QueryTags.User, id: 'LIST' },
         { type: QueryTags.UserOption, id: 'LIST' },

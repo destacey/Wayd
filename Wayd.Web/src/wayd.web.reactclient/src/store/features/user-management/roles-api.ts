@@ -59,10 +59,11 @@ export const rolesApi = apiSlice.injectEndpoints({
             permissions: request.permissions,
           }),
         ),
-      // Members' permissions come from their tokens, not from a cached query,
-      // so only the role itself refetches.
+      // Members' permissions come from their tokens, not from a cached query.
+      // Taking one away ends the admin access that rested on it.
       invalidatesTags: unlessRefused((result, { roleId }) => [
         { type: QueryTags.Role, id: roleId },
+        QueryTags.RecordedElevation,
       ]),
     }),
 

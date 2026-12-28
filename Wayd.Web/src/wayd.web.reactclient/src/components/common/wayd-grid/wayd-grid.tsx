@@ -44,6 +44,7 @@ import {
 } from '@dnd-kit/sortable'
 
 import { WaydEmpty } from '@/src/components/common'
+import LoadFailedAlert from '../load-failed-alert'
 import { useRemainingHeight } from '@/src/hooks'
 import {
   CombinedFilterPanel,
@@ -1339,6 +1340,11 @@ function WaydGridInner<T extends RowData>(
       bodyViewportRef.current.scrollTop = 0
     }
   }, [serverGeneration])
+
+  /** Refetches a server-mode list, and whatever its host loads beside it. */
+  const refreshServerRows = async () => {
+    await Promise.all([serverRows?.refresh(), onRefresh?.()])
+  }
 
   const resizeGuard = useResizeClickGuard()
   /** Enter or Space on a filter trigger opens its popover — the popover
@@ -2840,13 +2846,7 @@ function WaydGridInner<T extends RowData>(
           totalRowCount={totalRowCount}
           searchValue={searchValue}
           onSearchChange={onSearchChange}
-          onRefresh={
-            serverRows
-              ? async () => {
-                  await Promise.all([serverRows.refresh(), onRefresh?.()])
-                }
-              : onRefresh
-          }
+          onRefresh={serverRows ? refreshServerRows : onRefresh}
           onClearFilters={onClearFilters}
           hasActiveFilters={hasActiveFilters}
           onExportCsv={
@@ -2883,6 +2883,16 @@ function WaydGridInner<T extends RowData>(
           }
           actionsSlot={actionsSlot}
           rightSlot={rightSlot}
+        />
+      )}
+
+      {serverSnapshot?.hasFailedPages && (
+        <LoadFailedAlert
+          query={{
+            isFetching: serverSnapshot.isFetching,
+            refetch: refreshServerRows,
+          }}
+          title="Some rows could not be loaded, so the list may be incomplete or out of date."
         />
       )}
 

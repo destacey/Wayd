@@ -20,6 +20,7 @@ const EMPTY_SNAPSHOT: ServerPageSnapshot<never> = {
   pages: new Map(),
   isFetching: false,
   error: undefined,
+  hasFailedPages: false,
   generation: 0,
 }
 

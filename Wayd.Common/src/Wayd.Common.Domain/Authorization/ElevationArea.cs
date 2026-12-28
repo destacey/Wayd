@@ -5,6 +5,9 @@ namespace Wayd.Common.Domain.Authorization;
 /// <summary>
 /// A part of Wayd whose hidden records an administrator sees only while they have elevated their access to it.
 /// </summary>
+/// <remarks>
+/// The activity log keeps the names, and the history of admin access is read back from them: never rename or remove one.
+/// </remarks>
 public enum ElevationArea
 {
     [Display(Name = "Roadmaps", Description = "Every private roadmap.", Order = 1)]

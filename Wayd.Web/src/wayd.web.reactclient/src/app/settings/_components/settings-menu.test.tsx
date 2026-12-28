@@ -117,6 +117,20 @@ describe('SettingsMenu', () => {
     })
 
     it.each([
+      ['Permissions.AccessElevations.View', 'Admin Access'],
+      ['Permissions.Users.View', 'Users'],
+    ])('offers a holder of %s alone only %s under Access', (permission, item) => {
+      // Arrange
+      allowOnly(permission)
+
+      // Act
+      renderMenu()
+
+      // Assert
+      expect(itemsIn('Access')).toEqual([item])
+    })
+
+    it.each([
       ['a manager', ['View', 'Manage'], true, true],
       ['someone who may only view the tree', ['View'], true, false],
       ['a manager who may not view the tree', ['Manage'], true, false],

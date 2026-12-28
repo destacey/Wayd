@@ -13,7 +13,7 @@ The Administration area provides tools for configuring Wayd, managing users, con
 
 | Group | Pages |
 |---|---|
-| **Access** | Users, Roles, Identity Providers |
+| **Access** | Users, Roles, Admin Access, Identity Providers |
 | **Organization** | Holiday Calendars, Team Member Roles, Team Metrics |
 | **Planning** | Estimation Scales (with the `planning-poker` flag) |
 | **Product Management** | Product Tags (with the Product Management module on); Incident Severity Sets (with the module and the `incident-management` flag on) |
@@ -70,6 +70,8 @@ Local users created by an administrator have a **Must Change Password** flag tha
 **Activate**, **Deactivate**, **Unlock** and the two **Cancel Pending … Migration** actions ask you to confirm first, and a refused action leaves the dialog open with the reason. **Manage Roles** holds its dialog while the user's roles reload, and closes it if they can't be loaded, so it never saves over roles you didn't see. If a user's page or its identity history can't be loaded, the page says so and offers **Retry**.
 
 A user's detail page carries an **Activity** section: the changes made to the account — its details, roles, lockouts, password changes and identity-provider moves — together with the history of every personal access token the user owns: each token created, renamed, given a new expiration, revoked or deleted, and by whom. A token entry names the token it was raised on. The section also records each sign-in to the web app, with the login provider used, and each application the user approved to [connect as them](../../getting-started/mcp-server.mdx#connecting-with-sign-in), with its address and the access granted. Using a personal access token or a connected application is not a sign-in, so it adds no entry. When the user turned on [admin access](./permissions.mdx#admin-access), and why, shows only to them and to holders of `Permissions.AccessElevations.View`. See [Activity Log](../activity-log.mdx).
+
+To see everyone's admin access in one place, use [Admin Access](#admin-access).
 
 #### Creating users
 
@@ -215,6 +217,24 @@ A new deployment has one role, **Admin**. Every permission is granted through ro
 :::note[PPM requires more than a permission]
 In [Project Portfolio Management](../ppm/index.mdx), a permission claim alone is not enough to change a project, program, or portfolio — you must also lead the record as an Owner or Manager. See [Permissions](./permissions.mdx) for the full rule.
 :::
+
+### Admin Access
+
+**Settings → Access → Admin Access** shows everyone's timed [admin access](./permissions.mdx#admin-access) in one place. Opening it needs `Permissions.AccessElevations.View`, not admin access of your own, and nothing on it can be changed.
+
+- **On now** lists who has admin access on, for which areas, why, when it started and when it ends. The first to end is at the top.
+- **History** lists admin access that has ended, the last started first, 50 to a page. It goes back to when admin access was introduced.
+
+An area added while the access was on shows when it was added. **How It Ended** is one of:
+
+| How It Ended | Meaning |
+|---|---|
+| Ran out | Its time was up |
+| Ended early by the person | They turned it off, or changed a role of their own that it rested on |
+| Ended early by someone else, or by the system | Their account was deactivated, or a role the access rested on was changed or taken from them |
+| Replaced by a new one | Rare: they turned it on again before its time was up, and no earlier end was recorded |
+
+Filter the history by person, by area (including areas added later) and by the days it **started** on, in your own time zone. Both lists update every minute while the window is in use, and when you return to it; the refresh button above the history updates both at once. If an update fails, the page says that what it shows may be out of date. Names link to the user's page if you can view users.
 
 ### Personal Access Tokens
 

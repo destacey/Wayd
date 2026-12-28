@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Wayd.Common.Domain.Activities;
+using Wayd.Common.Domain.Events.Identity;
 using Wayd.Infrastructure.Persistence.Converters;
 
 namespace Wayd.Infrastructure.Persistence.Configuration;
@@ -76,6 +77,11 @@ public class ActivityLogConfiguration : IEntityTypeConfiguration<ActivityLogEntr
         builder.HasIndex(x => new { x.Timestamp, x.Ordinal });
         builder.HasIndex(x => new { x.UserId, x.Timestamp, x.Ordinal });
         builder.HasIndex(x => x.CorrelationId);
+
+        // The history of admin access lists one rare event type across every user, and finds the areas added later by
+        // another; no index above can find either. ElevationLog must name the types as constants to use it.
+        builder.HasIndex(x => new { x.EventType, x.Timestamp, x.Ordinal }, "IX_ActivityLogs_Elevations")
+            .HasFilter($"[EventType] IN ('{nameof(ApplicationUserElevationStartedEvent)}', '{nameof(ApplicationUserElevationAreasAddedEvent)}')");
     }
 }
 

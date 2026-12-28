@@ -64,7 +64,7 @@ While it is on, every page shows **Admin access** in the header with the time le
 - **Adding an area does not extend it.** To have longer, end it and turn it on again.
 - **It never applies to a token.** A [personal access token](../../getting-started/mcp-server.mdx) or an application you connected, such as an AI agent, reads and changes only what you could without admin access, even while yours is on.
 - **An account change ends it.** Deactivating the user, or taking away the permission behind any area that is on, ends all of it. Undoing the change does not bring it back; it has to be turned on again.
-- **It is recorded.** Turning it on (with the areas, reason and duration), adding an area and its ending early appear in your user's **Activity**. Only you and holders of `Permissions.AccessElevations.View` see those entries. Opening a user's page to read them, your own included, also needs `Permissions.Users.View`.
+- **It is recorded.** Turning it on (with the areas, reason and duration), adding an area and its ending early appear in your user's **Activity**. Only you and holders of `Permissions.AccessElevations.View` see those entries, and those holders see everyone's on one page, [Admin Access](./index.mdx#admin-access). Opening a user's page to read them, your own included, also needs `Permissions.Users.View`.
 - **An administrator still counts as one.** The rule that [Wayd keeps at least one administrator](#user-administration-and-privileged-permissions) looks at what roles grant, whether or not admin access is on.
 
 :::note[What this does and does not do]
@@ -89,7 +89,7 @@ Every permission Wayd defines, as **Settings → Access → Roles** groups them.
 | Identity | `Roles` | `View`, `Manage` (privileged) |
 | Identity | `PrivilegedUsers` | `Manage` (privileged; see [User administration](#user-administration-and-privileged-permissions)) |
 | Identity | `Permissions` | `View` |
-| Identity | `AccessElevations` | `View`: who turned on [admin access](#admin-access), when, for which areas and why |
+| Identity | `AccessElevations` | `View`: the [Admin Access](./index.mdx#admin-access) page, and who turned on [admin access](#admin-access), when, for which areas and why, on a user's Activity |
 | Identity | `OidcProviders` | `View`, `Create`, `Update`, `Delete` (all but `View` privileged) |
 | Identity | `RateLimits` | `Elevated` (see [Elevated rate limits](#elevated-rate-limits)) |
 | Employees | `Employees` | `View`, `Create`, `Update`, `Delete`, `Import` |

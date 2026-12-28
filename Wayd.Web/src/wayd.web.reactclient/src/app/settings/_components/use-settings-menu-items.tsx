@@ -57,6 +57,12 @@ const buildSettingsMenuItems = (
       '/settings/user-management/roles',
     ),
     restrictedPermissionMenuItem(
+      'Permissions.AccessElevations.View',
+      'Admin Access',
+      'access.admin-access',
+      '/settings/user-management/admin-access',
+    ),
+    restrictedPermissionMenuItem(
       'Permissions.OidcProviders.View',
       'Identity Providers',
       'access.identity-providers',

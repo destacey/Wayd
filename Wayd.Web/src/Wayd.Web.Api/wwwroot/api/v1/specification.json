@@ -8598,6 +8598,175 @@
         ]
       }
     },
+    "/api/user-management/access-elevations/active": {
+      "get": {
+        "tags": [
+          "AccessElevations"
+        ],
+        "summary": "Get everyone's admin access that is on now, the first to end first.",
+        "operationId": "AccessElevations_GetActive",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecordedElevationDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/user-management/access-elevations/history": {
+      "get": {
+        "tags": [
+          "AccessElevations"
+        ],
+        "summary": "Get a page of everyone's admin access that has ended, the last started first.",
+        "description": "`from` keeps what started at or after it, and `to` what started before it.",
+        "operationId": "AccessElevations_GetHistory",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "query",
+            "schema": {
+              "type": [
+                "null",
+                "string"
+              ],
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "area",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ElevationArea"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": [
+                "null",
+                "string"
+              ],
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": [
+                "null",
+                "string"
+              ],
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResponseOfRecordedElevationDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/user-management/access-elevations/filters": {
+      "get": {
+        "tags": [
+          "AccessElevations"
+        ],
+        "summary": "Get the people and areas the history can be narrowed to.",
+        "operationId": "AccessElevations_GetFilters",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ElevationHistoryFiltersDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
     "/api/auth/login": {
       "post": {
         "tags": [
@@ -70382,6 +70551,84 @@
         "additionalProperties": false,
         "description": "A length of time an elevation can last."
       },
+      "ElevationEnding": {
+        "enum": [
+          "RanOut",
+          "EndedEarly",
+          "Replaced"
+        ],
+        "type": "string"
+      },
+      "ElevationFilterAreaDto": {
+        "required": [
+          "code",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ElevationArea"
+              }
+            ],
+            "description": "The area."
+          },
+          "name": {
+            "type": "string",
+            "description": "The area's display name."
+          }
+        },
+        "additionalProperties": false,
+        "description": "An area to narrow the history to."
+      },
+      "ElevationHistoryFiltersDto": {
+        "required": [
+          "people",
+          "areas"
+        ],
+        "type": "object",
+        "properties": {
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ElevationPersonDto"
+            },
+            "description": "Everyone who has ever turned on admin access, by name."
+          },
+          "areas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ElevationFilterAreaDto"
+            },
+            "description": "Every area."
+          }
+        },
+        "additionalProperties": false,
+        "description": "What the history of admin access can be narrowed to."
+      },
+      "ElevationPersonDto": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The user's id.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The user's display name. Empty when the account has none, null when the account no longer exists."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A person named by an elevation."
+      },
       "EmployeeAllocationChangeRequest": {
         "required": [
           "teamId",
@@ -84680,6 +84927,50 @@
         "additionalProperties": false,
         "description": "One page of results, with the paging position and the total across all pages."
       },
+      "PagedResponseOfRecordedElevationDto": {
+        "required": [
+          "items",
+          "pageNumber",
+          "pageSize",
+          "totalCount",
+          "totalPages",
+          "hasPreviousPage",
+          "hasNextPage"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecordedElevationDto"
+            }
+          },
+          "pageNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hasPreviousPage": {
+            "type": "boolean"
+          },
+          "hasNextPage": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "description": "One page of results, with the paging position and the total across all pages."
+      },
       "PendingTenantMigrationDto": {
         "required": [
           "userId",
@@ -90639,6 +90930,108 @@
         },
         "additionalProperties": false,
         "description": "A request to change a status's category and well-known meaning, which records carry denormalized."
+      },
+      "RecordedElevationAreaDto": {
+        "required": [
+          "code",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ElevationArea"
+              }
+            ],
+            "description": "The area."
+          },
+          "name": {
+            "type": "string",
+            "description": "The area's display name."
+          },
+          "addedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it was added to an elevation already on. Null for an area it started with.",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false,
+        "description": "An area an elevation covered."
+      },
+      "RecordedElevationDto": {
+        "required": [
+          "id",
+          "person",
+          "areas",
+          "reason",
+          "startedAt",
+          "endsAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Tells one elevation from another.",
+            "format": "int64"
+          },
+          "person": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ElevationPersonDto"
+              }
+            ],
+            "description": "Who had the access."
+          },
+          "areas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecordedElevationAreaDto"
+            },
+            "description": "The areas it covered: those it started with, then those added later, in the order they were added."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why the person needed the access, in their words."
+          },
+          "startedAt": {
+            "type": "string",
+            "description": "When it was turned on.",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "description": "When it ends, or ended. Earlier than the time asked for when it did not run out.",
+            "format": "date-time"
+          },
+          "ending": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ElevationEnding"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How it ended. Null while it is on."
+          },
+          "endedBy": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ElevationPersonDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who ended it early: the person themselves, or whoever deactivated their account or changed the role behind\nit. Null when it did not end early, or when no person made that change."
+          }
+        },
+        "additionalProperties": false,
+        "description": "One time a person had admin access on, from when they turned it on until it ended."
       },
       "RecordLinksDto": {
         "required": [
@@ -109191,6 +109584,9 @@
     }
   },
   "tags": [
+    {
+      "name": "AccessElevations"
+    },
     {
       "name": "Attachments"
     },

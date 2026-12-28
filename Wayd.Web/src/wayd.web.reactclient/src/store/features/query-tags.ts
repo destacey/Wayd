@@ -216,6 +216,7 @@ export enum QueryTags {
   PersonalAccessTokens = 'UserManagement.PersonalAccessTokens',
   UserSessions = 'UserManagement.UserSessions',
   AccessElevation = 'UserManagement.AccessElevation',
+  RecordedElevation = 'UserManagement.RecordedElevation',
 
   // WORK MANAGEMENT
   Forecast = 'Work.Forecast',

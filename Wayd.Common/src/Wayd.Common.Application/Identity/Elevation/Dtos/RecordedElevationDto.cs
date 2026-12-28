@@ -43,13 +43,3 @@ public sealed record RecordedElevationAreaDto(ElevationArea Code, string Name, I
 /// <param name="Id">The user's id.</param>
 /// <param name="Name">The user's display name. Empty when the account has none, null when the account no longer exists.</param>
 public sealed record ElevationPersonDto(Guid Id, string? Name);
-
-/// <summary>What the history of admin access can be narrowed to.</summary>
-/// <param name="People">Everyone who has ever turned on admin access, by name.</param>
-/// <param name="Areas">Every area.</param>
-public sealed record ElevationHistoryFiltersDto(IReadOnlyList<ElevationPersonDto> People, IReadOnlyList<ElevationFilterAreaDto> Areas);
-
-/// <summary>An area to narrow the history to.</summary>
-/// <param name="Code">The area.</param>
-/// <param name="Name">The area's display name.</param>
-public sealed record ElevationFilterAreaDto(ElevationArea Code, string Name);

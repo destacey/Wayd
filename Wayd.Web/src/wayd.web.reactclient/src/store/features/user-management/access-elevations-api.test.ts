@@ -1,10 +1,13 @@
 import { configureStore } from '@reduxjs/toolkit'
+import type { AppDispatch } from '../../store'
 import { apiSlice } from '../apiSlice'
+import { filterOptionsLoader } from '../common/filter-options-source'
 import { accessElevationsApi } from './access-elevations-api'
 import { rolesApi } from './roles-api'
 import { usersApi } from './users-api'
 
 const getActive = vi.fn()
+const getFilterOptions = vi.fn()
 
 // The generated admin access client, so its calls can be counted.
 vi.mock(
@@ -13,6 +16,8 @@ vi.mock(
     ...(await importOriginal()),
     ...({
       accessElevationsGetActive: (...args: unknown[]) => getActive(...args),
+      accessElevationsGetHistoryFilterOptions: (...args: unknown[]) =>
+        getFilterOptions(...args),
     } satisfies Partial<
       Record<
         keyof typeof import('@/src/services/api/access-elevations'),
@@ -103,4 +108,29 @@ describe('accessElevationsApi', () => {
       active.unsubscribe()
     },
   )
+
+  it('asks who is in the history each time its filter opens, since nothing announces access running out', async () => {
+    // Arrange
+    vi.clearAllMocks()
+    getFilterOptions.mockResolvedValue({ options: [], hasMore: false })
+    const store = createStore()
+    const load = filterOptionsLoader(
+      store.dispatch as AppDispatch,
+      accessElevationsApi.endpoints.getElevationHistoryFilterOptions,
+      (search) => ({ field: 'person' as const, search }),
+    )
+    const { signal } = new AbortController()
+
+    // Act
+    await load({ search: 'al', signal })
+    await flush()
+    await load({ search: 'al', signal })
+
+    // Assert
+    expect(getFilterOptions).toHaveBeenCalledTimes(2)
+    expect(getFilterOptions.mock.lastCall![0]).toEqual({
+      field: 'person',
+      search: 'al',
+    })
+  })
 })

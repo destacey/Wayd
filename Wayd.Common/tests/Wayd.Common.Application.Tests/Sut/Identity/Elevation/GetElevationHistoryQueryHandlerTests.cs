@@ -134,7 +134,7 @@ public sealed class GetElevationHistoryQueryHandlerTests : IDisposable
         var handler = new GetElevationHistoryQueryHandler(log.Object, _dbContext, new TestingDateTimeProvider(new FakeClock(Now)));
 
         // Act
-        var history = (await handler.Handle(new(new PageRequest()), TestContext.Current.CancellationToken)).Value;
+        var history = await handler.Handle(new(new PageRequest()), TestContext.Current.CancellationToken);
 
         // Assert
         reads.Should().BeGreaterThanOrEqualTo(2);
@@ -168,21 +168,23 @@ public sealed class GetElevationHistoryQueryHandlerTests : IDisposable
     }
 
     [Fact]
-    public async Task Handle_OrdersThoseStartedAtOnce_ByWhenTheyWereRecorded()
+    public async Task Handle_KeepsOneOrder_ForThoseStartedAtOnce()
     {
-        // Arrange
-        var first = _log.Started(Alex, Yesterday, 1, "First", "roadmaps");
-        var second = _log.Started(Sam, Yesterday, 1, "Second", "roadmaps");
+        // Arrange — the higher id first, so an order left to the store would show
+        var entries = new[] { _log.Started(Alex, Yesterday, 1, "First", "roadmaps"), _log.Started(Sam, Yesterday, 1, "Second", "roadmaps") };
+        var stored = _dbContext.ActivityLogs.OrderByDescending(e => e.Id).ToList();
+        _dbContext.ActivityLogs.RemoveRange(stored);
+        _dbContext.ActivityLogs.AddRange(stored);
 
         // Act
         var history = await History();
 
         // Assert
-        history.Items.Select(e => e.Id).Should().Equal(second, first);
+        history.Items.Select(e => e.Id).Should().Equal(entries);
     }
 
     [Fact]
-    public async Task Handle_FiltersByUser_AndByWhenItStarted()
+    public async Task Handle_FiltersByPerson_AndByWhenItStarted()
     {
         // Arrange
         var first = _log.Started(Alex, Yesterday, 1, "At the start", "roadmaps");
@@ -190,12 +192,50 @@ public sealed class GetElevationHistoryQueryHandlerTests : IDisposable
         var third = _log.Started(Alex, Yesterday + Duration.FromHours(4), 1, "At the end", "roadmaps");
 
         // Act
-        var ofAlex = await History(new(new PageRequest(), UserId: Alex));
-        var inRange = await History(new(new PageRequest(), From: Yesterday, To: Yesterday + Duration.FromHours(4)));
+        var ofAlex = await History(new(new PageRequest(), Filter: $"person={Alex}"));
+        var inRange = await History(new(new PageRequest(), Filter: $"(startedAt>={Yesterday},startedAt<{Yesterday + Duration.FromHours(4)})"));
 
         // Assert
         ofAlex.Items.Select(e => e.Id).Should().Equal(third, first);
         inRange.Items.Select(e => e.Id).Should().Equal(second, first);
+    }
+
+    [Theory]
+    [InlineData("startedAt asc", "Zoe first", "Alex", "Zoe second")]
+    [InlineData("person asc,startedAt desc", "Alex", "Zoe second", "Zoe first")]
+    [InlineData("person desc,startedAt asc", "Zoe first", "Zoe second", "Alex")]
+    public async Task Handle_SortsByWhenItStarted_AndByName(string sort, params string[] reasons)
+    {
+        // Arrange — named so that neither ids nor when they started give the order of their names
+        var zoe = new Guid(1, 0, 0, new byte[8]);
+        _dbContext.AddWaydUser(new UserFaker().WithId(zoe.ToString()).WithDisplayName("Zoe").Generate());
+        _log.Started(zoe, Yesterday, 1, "Zoe first", "roadmaps");
+        _log.Started(Alex, Yesterday + Duration.FromHours(2), 1, "Alex", "roadmaps");
+        _log.Started(zoe, Yesterday + Duration.FromHours(4), 1, "Zoe second", "roadmaps");
+
+        // Act
+        var history = await History(new(new PageRequest(), Sort: sort));
+
+        // Assert
+        history.Items.Select(e => e.Reason).Should().Equal(reasons);
+    }
+
+    [Fact]
+    public async Task Handle_SortsThoseWithoutAName_AfterEveryName()
+    {
+        // Arrange
+        var zoe = Guid.NewGuid();
+        _dbContext.AddWaydUser(new UserFaker().WithId(zoe.ToString()).WithDisplayName(" Zoe").Generate());
+        _log.Started(Sam, Yesterday, 1, "Unnamed", "roadmaps");
+        _log.Started(Guid.NewGuid(), Yesterday, 1, "Deleted", "roadmaps");
+        _log.Started(zoe, Yesterday, 1, "Zoe", "roadmaps");
+        _log.Started(Alex, Yesterday, 1, "Alex", "roadmaps");
+
+        // Act
+        var history = await History(new(new PageRequest(), Sort: "person asc"));
+
+        // Assert
+        history.Items.Select(e => e.Reason).Should().Equal("Alex", "Zoe", "Deleted", "Unnamed");
     }
 
     [Fact]
@@ -244,8 +284,22 @@ public sealed class GetElevationHistoryQueryHandlerTests : IDisposable
         result.IsValid.Should().Be(valid);
     }
 
+    [Theory]
+    [InlineData("startedAt>=2026-12-01T00:00:00Z", "person asc", true)]
+    [InlineData("person=Alex", null, false)]
+    [InlineData("reason=*roadmap", null, false)]
+    [InlineData(null, "endsAt desc", false)]
+    public void Validator_RefusesAFieldOrValueTheHistoryCannotTake(string? filter, string? sort, bool valid)
+    {
+        // Act
+        var result = new GetElevationHistoryQueryValidator().Validate(new GetElevationHistoryQuery(new PageRequest(), Filter: filter, Sort: sort));
+
+        // Assert
+        result.IsValid.Should().Be(valid);
+    }
+
     private async Task<PagedResponse<RecordedElevationDto>> History(GetElevationHistoryQuery? query = null) =>
-        (await _handler.Handle(query ?? new(new PageRequest()), TestContext.Current.CancellationToken)).Value;
+        await _handler.Handle(query ?? new(new PageRequest()), TestContext.Current.CancellationToken);
 
     public void Dispose() => _dbContext.Dispose();
 }

@@ -5,8 +5,9 @@
  * OpenAPI spec version: v1
  */
 import type {
+  AccessElevationsGetHistoryFilterOptionsParams,
   AccessElevationsGetHistoryParams,
-  ElevationHistoryFiltersDto,
+  ListFilterOptionsDto,
   PagedResponseOfRecordedElevationDto,
   RecordedElevationDto
 } from './wayd.schemas';
@@ -38,16 +39,9 @@ export const accessElevationsGetActive = async ( options?: Parameters<typeof api
 
 
 export const getAccessElevationsGetHistoryUrl = (params?: AccessElevationsGetHistoryParams,) => {
-const encodedParams = { ...params };
-if (encodedParams.from != null) {
-  encodedParams.from = typeof encodedParams.from === 'string' ? encodedParams.from : (String(encodedParams.from) as unknown as typeof encodedParams.from);
-}
-if (encodedParams.to != null) {
-  encodedParams.to = typeof encodedParams.to === 'string' ? encodedParams.to : (String(encodedParams.to) as unknown as typeof encodedParams.to);
-}
   const normalizedParams = new URLSearchParams();
 
-  Object.entries(encodedParams).forEach(([key, value]) => {
+  Object.entries(params || {}).forEach(([key, value]) => {
 
     if (value !== undefined) {
       normalizedParams.append(key, value === null ? 'null' : String(value))
@@ -60,7 +54,7 @@ if (encodedParams.to != null) {
 }
 
 /**
- * `from` keeps what started at or after it, and `to` what started before it.
+ * `area` keeps what covered that area, whether from the start or added later. `filter` narrows and `sort` orders by `startedAt` and `person`, in Gridify syntax (`person=<id>,startedAt>=2026-03-01T00:00:00Z`; `person asc,startedAt desc`). A person is matched by id and sorted by name, anyone without a name after every name. A field, value or syntax the list does not take fails with a 422.
  * @summary Get a page of everyone's admin access that has ended, the last started first.
  */
 export const accessElevationsGetHistory = async (params?: AccessElevationsGetHistoryParams, options?: Parameters<typeof apiFetch>[1]): Promise<PagedResponseOfRecordedElevationDto> => {
@@ -75,20 +69,28 @@ export const accessElevationsGetHistory = async (params?: AccessElevationsGetHis
 );}
 
 
-export const getAccessElevationsGetFiltersUrl = () => {
+export const getAccessElevationsGetHistoryFilterOptionsUrl = (params?: AccessElevationsGetHistoryFilterOptionsParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/user-management/access-elevations/filters`
+  return stringifiedParams.length > 0 ? `/api/user-management/access-elevations/history/filter-options?${stringifiedParams}` : `/api/user-management/access-elevations/history/filter-options`
 }
 
 /**
- * @summary Get the people and areas the history can be narrowed to.
+ * The distinct values `field` holds across the history, each with the `value` to send as `field=value` in the history's `filter` and the `label` to show for it. `field` must be `person`. People are in name order, those without a name last. `search` keeps the labels containing it, ignoring case. At most `limit` values (1 to 200, 100 by default) are returned; `hasMore` is true when more match, so narrow them with `search`. An unknown field fails with a 422.
+ * @summary List the people the history names, for its filter.
  */
-export const accessElevationsGetFilters = async ( options?: Parameters<typeof apiFetch>[1]): Promise<ElevationHistoryFiltersDto> => {
+export const accessElevationsGetHistoryFilterOptions = async (params?: AccessElevationsGetHistoryFilterOptionsParams, options?: Parameters<typeof apiFetch>[1]): Promise<ListFilterOptionsDto> => {
 
-  return apiFetch<ElevationHistoryFiltersDto>(getAccessElevationsGetFiltersUrl(),
+  return apiFetch<ListFilterOptionsDto>(getAccessElevationsGetHistoryFilterOptionsUrl(params),
   {
     ...options,
     method: 'GET'

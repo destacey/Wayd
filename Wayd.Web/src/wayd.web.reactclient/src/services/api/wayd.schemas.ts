@@ -5980,16 +5980,6 @@ export const ElevationEnding = {
 } as const;
 
 /**
- * An area to narrow the history to.
- */
-export interface ElevationFilterAreaDto {
-  /** The area. */
-  code: ElevationArea;
-  /** The area's display name. */
-  name: string;
-}
-
-/**
  * A person named by an elevation.
  */
 export interface ElevationPersonDto {
@@ -6000,16 +5990,6 @@ export interface ElevationPersonDto {
      * @nullable
      */
   name?: string | null;
-}
-
-/**
- * What the history of admin access can be narrowed to.
- */
-export interface ElevationHistoryFiltersDto {
-  /** Everyone who has ever turned on admin access, by name. */
-  people: ElevationPersonDto[];
-  /** Every area. */
-  areas: ElevationFilterAreaDto[];
 }
 
 /**
@@ -25431,12 +25411,17 @@ export type WorkTypesGetListParams = {
 };
 
 export type AccessElevationsGetHistoryParams = {
-  userId?: string;
   area?: ElevationArea;
-  from?: string & { readonly __brand: 'Instant' };
-  to?: string & { readonly __brand: 'Instant' };
   page?: number;
   pageSize?: number;
+  filter?: string;
+  sort?: string;
+};
+
+export type AccessElevationsGetHistoryFilterOptionsParams = {
+  field?: string;
+  search?: string;
+  limit?: number;
 };
 
 export type OidcProvidersGetActivitiesParams = {

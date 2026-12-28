@@ -367,8 +367,8 @@ offers (Blanks) for a field the server compares with blank (`commander=`). In cl
 column's own values, the ones its accessor returns, since the grid matches rows against them; a server's ids
 would match no row.
 
-Lists that page but do not yet sort or filter on the server (background jobs, dead letters, the history of admin
-access) still use `WaydGridPager` in the toolbar's `rightSlot`, with `useGridPaging` holding the page; the
+Lists that page but do not yet sort or filter on the server (background jobs, dead letters) still use
+`WaydGridPager` in the toolbar's `rightSlot`, with `useGridPaging` holding the page; the
 grid's sort, search, filters and export act only on the page it holds there. Each moves to server mode in turn,
 and the pager goes with the last of them.
 

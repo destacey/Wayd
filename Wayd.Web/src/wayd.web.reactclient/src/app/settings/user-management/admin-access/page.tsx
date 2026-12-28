@@ -54,6 +54,7 @@ const AdminAccessPage = () => {
       </Title>
       <ElevationHistory
         canViewUsers={canViewUsers}
+        refreshKey={activeQuery.startedTimeStamp}
         onRefresh={activeQuery.refetch}
       />
     </div>

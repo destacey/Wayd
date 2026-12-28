@@ -39,6 +39,37 @@ internal static class ElevationLog
     public static IQueryable<ActivityLogEntry> StartedElevations(this IActivityLogDbContext db) =>
         db.ActivityLogs.AsNoTracking().Where(a => a.EventType == Started);
 
+    /// <summary>The entries of the elevations that have ended by <paramref name="now"/>.</summary>
+    public static async Task<IQueryable<ActivityLogEntry>> EndedElevations(
+        this IActivityLogDbContext db, Instant now, CancellationToken cancellationToken)
+    {
+        // Whether a recent one has ended depends on later entries, which a query over the started ones cannot follow.
+        // Those known to have ended are let in, not those still on left out: one saved since this read would be in
+        // neither list.
+        var endedRecently = (await db.ReadRecent(now, cancellationToken))
+            .Where(e => e.Ending is not null)
+            .Select(e => e.Id)
+            .ToList();
+        var recentSince = now - Longest;
+
+        return db.StartedElevations().Where(s => s.Timestamp <= recentSince || endedRecently.Contains(s.Id));
+    }
+
+    /// <summary>The entries as the rows the history is filtered and sorted by.</summary>
+    public static IQueryable<ElevationHistoryRow> AsHistoryRows(this IQueryable<ActivityLogEntry> started, IWaydDbContext db)
+    {
+        var users = db.WaydUsers;
+        return started.Select(s => new ElevationHistoryRow
+        {
+            Started = s,
+            PersonLabel = users
+                .Where(u => u.Id == s.AggregateId.ToString())
+                .Select(u => string.IsNullOrWhiteSpace(u.DisplayName) ? "Unnamed user" : u.DisplayName!.Trim())
+                .FirstOrDefault() ?? "Deleted user",
+            IsNamed = users.Any(u => u.Id == s.AggregateId.ToString() && !string.IsNullOrWhiteSpace(u.DisplayName)),
+        });
+    }
+
     /// <summary>The elevations that covered the area, from the start or once it was added.</summary>
     public static async Task<IQueryable<ActivityLogEntry>> Covering(
         this IQueryable<ActivityLogEntry> started, ElevationArea area, IActivityLogDbContext db, CancellationToken cancellationToken)

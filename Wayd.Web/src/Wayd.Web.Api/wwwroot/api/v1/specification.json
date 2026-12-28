@@ -8633,20 +8633,9 @@
           "AccessElevations"
         ],
         "summary": "Get a page of everyone's admin access that has ended, the last started first.",
-        "description": "`from` keeps what started at or after it, and `to` what started before it.",
+        "description": "`area` keeps what covered that area, whether from the start or added later. `filter` narrows and `sort` orders by `startedAt` and `person`, in Gridify syntax (`person=<id>,startedAt>=2026-03-01T00:00:00Z`; `person asc,startedAt desc`). A person is matched by id and sorted by name, anyone without a name after every name. A field, value or syntax the list does not take fails with a 422.",
         "operationId": "AccessElevations_GetHistory",
         "parameters": [
-          {
-            "name": "userId",
-            "in": "query",
-            "schema": {
-              "type": [
-                "null",
-                "string"
-              ],
-              "format": "uuid"
-            }
-          },
           {
             "name": "area",
             "in": "query",
@@ -8659,28 +8648,6 @@
                   "type": "null"
                 }
               ]
-            }
-          },
-          {
-            "name": "from",
-            "in": "query",
-            "schema": {
-              "type": [
-                "null",
-                "string"
-              ],
-              "format": "date-time"
-            }
-          },
-          {
-            "name": "to",
-            "in": "query",
-            "schema": {
-              "type": [
-                "null",
-                "string"
-              ],
-              "format": "date-time"
             }
           },
           {
@@ -8700,6 +8667,26 @@
               "format": "int32",
               "default": 50
             }
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "schema": {
+              "type": [
+                "null",
+                "string"
+              ]
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": [
+                "null",
+                "string"
+              ]
+            }
           }
         ],
         "responses": {
@@ -8709,16 +8696,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PagedResponseOfRecordedElevationDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -8741,20 +8718,62 @@
         ]
       }
     },
-    "/api/user-management/access-elevations/filters": {
+    "/api/user-management/access-elevations/history/filter-options": {
       "get": {
         "tags": [
           "AccessElevations"
         ],
-        "summary": "Get the people and areas the history can be narrowed to.",
-        "operationId": "AccessElevations_GetFilters",
+        "summary": "List the people the history names, for its filter.",
+        "description": "The distinct values `field` holds across the history, each with the `value` to send as `field=value` in the history's `filter` and the `label` to show for it. `field` must be `person`. People are in name order, those without a name last. `search` keeps the labels containing it, ignoring case. At most `limit` values (1 to 200, 100 by default) are returned; `hasMore` is true when more match, so narrow them with `search`. An unknown field fails with a 422.",
+        "operationId": "AccessElevations_GetHistoryFilterOptions",
+        "parameters": [
+          {
+            "name": "field",
+            "in": "query",
+            "schema": {
+              "type": [
+                "null",
+                "string"
+              ]
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": [
+                "null",
+                "string"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 100
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ElevationHistoryFiltersDto"
+                  "$ref": "#/components/schemas/ListFilterOptionsDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -70558,54 +70577,6 @@
           "Replaced"
         ],
         "type": "string"
-      },
-      "ElevationFilterAreaDto": {
-        "required": [
-          "code",
-          "name"
-        ],
-        "type": "object",
-        "properties": {
-          "code": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/ElevationArea"
-              }
-            ],
-            "description": "The area."
-          },
-          "name": {
-            "type": "string",
-            "description": "The area's display name."
-          }
-        },
-        "additionalProperties": false,
-        "description": "An area to narrow the history to."
-      },
-      "ElevationHistoryFiltersDto": {
-        "required": [
-          "people",
-          "areas"
-        ],
-        "type": "object",
-        "properties": {
-          "people": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ElevationPersonDto"
-            },
-            "description": "Everyone who has ever turned on admin access, by name."
-          },
-          "areas": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ElevationFilterAreaDto"
-            },
-            "description": "Every area."
-          }
-        },
-        "additionalProperties": false,
-        "description": "What the history of admin access can be narrowed to."
       },
       "ElevationPersonDto": {
         "required": [

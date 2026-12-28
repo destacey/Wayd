@@ -1,9 +1,19 @@
 import {
+  ElevationArea,
   ElevationEnding,
   ElevationPersonDto,
   RecordedElevationDto,
 } from '@/src/services/api/wayd.schemas'
 import { formatDateTime } from '@/src/components/common/wayd-grid'
+
+/** The areas' names, to pick one by. A recorded elevation brings its own. */
+export const AREA_NAMES: Record<ElevationArea, string> = {
+  Roadmaps: 'Roadmaps',
+  StoryMaps: 'Story Maps',
+  PlanningPoker: 'Planning Poker',
+  DemandManagement: 'Demand Management',
+  TimeAway: 'Time Away',
+}
 
 export const personName = ({ name }: ElevationPersonDto) =>
   name == null ? 'Deleted user' : name || 'Unnamed user'

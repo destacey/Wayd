@@ -2,7 +2,10 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using AwesomeAssertions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Wayd.Common.Domain.Authorization;
+using Wayd.Infrastructure.Persistence.Context;
 using Wayd.Web.Api.IntegrationTests.Infrastructure;
 
 namespace Wayd.Web.Api.IntegrationTests.Sut;
@@ -21,7 +24,7 @@ public sealed class AccessElevationsEndpointTests(WaydSqlServerApiFactory factor
     [Theory]
     [InlineData("active")]
     [InlineData("history")]
-    [InlineData("filters")]
+    [InlineData("history/filter-options?field=person")]
     public async Task EveryRead_NeedsItsOwnPermission_NotTheOneToViewUsers(string path)
     {
         // Arrange
@@ -98,7 +101,7 @@ public sealed class AccessElevationsEndpointTests(WaydSqlServerApiFactory factor
     }
 
     [Fact]
-    public async Task TheHistory_IsPaged_AndFilteredByWhenItStarted()
+    public async Task TheHistory_IsPaged_Sorted_AndFilteredByWhenItStarted()
     {
         // Arrange
         var auditor = await Auditor();
@@ -107,22 +110,97 @@ public sealed class AccessElevationsEndpointTests(WaydSqlServerApiFactory factor
         await StartAndEnd(admin, "Second", "Roadmaps");
         await StartAndEnd(admin, "Third", "Roadmaps");
         var all = await HistoryOf(auditor, admin);
-        var second = Uri.EscapeDataString(all[1].GetProperty("startedAt").GetString()!);
+        var second = all[1].GetProperty("startedAt").GetString();
 
         // Act
         var page = await HistoryOf(auditor, admin, "&page=2&pageSize=1");
-        var from = await HistoryOf(auditor, admin, $"&from={second}");
-        var to = await HistoryOf(auditor, admin, $"&to={second}");
+        var from = await HistoryOf(auditor, admin, filter: $"startedAt>={second}");
+        var to = await HistoryOf(auditor, admin, filter: $"startedAt<{second}");
+        var oldestFirst = await HistoryOf(auditor, admin, "&sort=startedAt%20asc");
 
         // Assert
         Reasons(all).Should().Equal("Third", "Second", "First");
         Reasons(page).Should().Equal("Second");
         Reasons(from).Should().Equal("Third", "Second");
         Reasons(to).Should().Equal("First");
+        Reasons(oldestFirst).Should().Equal("First", "Second", "Third");
     }
 
     [Fact]
-    public async Task TheFilters_NameThePeopleWhoTurnedItOn()
+    public async Task TheHistory_IsSortedByName()
+    {
+        // Arrange
+        var ct = TestContext.Current.CancellationToken;
+        var auditor = await Auditor();
+        var people = new[] { await Administrator(), await Administrator(), await Administrator() };
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<WaydDbContext>();
+            foreach (var (person, name) in people.Zip(["Sorted B", "Sorted C", "Sorted A"]))
+                await db.Users.Where(u => u.Id == person.UserId).ExecuteUpdateAsync(s => s.SetProperty(u => u.FirstName, name), ct);
+        }
+        foreach (var (person, name) in people.Zip(["B", "C", "A"]))
+            await StartAndEnd(person, name, "Roadmaps");
+        var theirs = string.Join('|', people.Select(p => $"person={p.UserId}"));
+
+        // Act
+        var ascending = await History(auditor, "&sort=person%20asc", $"({theirs})");
+        var descending = await History(auditor, "&sort=person%20desc", $"({theirs})");
+
+        // Assert
+        Reasons(ascending).Should().Equal("A", "B", "C");
+        Reasons(descending).Should().Equal("C", "B", "A");
+    }
+
+    [Fact]
+    public async Task ThoseWithoutAName_AreLabelledAndComeLast_InTheHistoryAndItsFilter()
+    {
+        // Arrange
+        var ct = TestContext.Current.CancellationToken;
+        var auditor = await Auditor();
+        var (named, unnamed, deleted) = (await Administrator(), await Administrator(), await Administrator());
+        await StartAndEnd(unnamed, "Unnamed", "Roadmaps");
+        await StartAndEnd(deleted, "Deleted", "Roadmaps");
+        await StartAndEnd(named, "Named", "Roadmaps");
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<WaydDbContext>();
+            await db.Users.Where(u => u.Id == named.UserId).ExecuteUpdateAsync(s => s.SetProperty(u => u.FirstName, " Zoe"), ct);
+            await db.Users.Where(u => u.Id == unnamed.UserId)
+                .ExecuteUpdateAsync(s => s.SetProperty(u => u.FirstName, " ").SetProperty(u => u.LastName, " "), ct);
+            await db.Users.Where(u => u.Id == deleted.UserId).ExecuteDeleteAsync(ct);
+        }
+        AuthenticatedClient[] people = [named, unnamed, deleted];
+        var theirs = string.Join('|', people.Select(p => $"person={p.UserId}"));
+
+        // Act
+        var history = await History(auditor, "&sort=person%20asc", $"({theirs})");
+        var options = new List<JsonElement>();
+        foreach (var search in new[] { "zoe", "deleted%20user", "unnamed%20user" })
+            options.AddRange(await People(auditor, $"&limit=200&search={search}"));
+
+        // Assert
+        Reasons(history).Should().Equal("Named", "Deleted", "Unnamed");
+        options.Where(o => people.Any(p => p.UserId == o.GetProperty("value").GetString()))
+            .Select(o => (o.GetProperty("value").GetString(), o.GetProperty("label").GetString()))
+            .Should().Equal((named.UserId, "Zoe Test"), (deleted.UserId, "Deleted user"), (unnamed.UserId, "Unnamed user"));
+    }
+
+    [Fact]
+    public async Task TheHistory_RefusesAFieldItCannotFilterBy()
+    {
+        // Arrange
+        var auditor = await Auditor();
+
+        // Act
+        var response = await auditor.GetAsync($"{Elevations}/history?filter=reason=*x", TestContext.Current.CancellationToken);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+    }
+
+    [Fact]
+    public async Task TheFilterOptions_NameThePeopleInTheHistory()
     {
         // Arrange
         var auditor = await Auditor();
@@ -132,12 +210,21 @@ public sealed class AccessElevationsEndpointTests(WaydSqlServerApiFactory factor
         await StartAndEnd(admin, "Twice", "Roadmaps");
 
         // Act
-        var filters = await auditor.GetFromJsonAsync<JsonElement>($"{Elevations}/filters", TestContext.Current.CancellationToken);
+        var found = await People(auditor, "&limit=200&search=integration%20t");
+        var notFound = await People(auditor, "&limit=200&search=nobody%20has%20this%20name");
 
         // Assert
-        var people = filters.GetProperty("people").EnumerateArray().Select(p => p.GetProperty("id").GetString()).ToList();
-        people.Should().ContainSingle(id => id == admin.UserId);
-        people.Should().NotContain(neverElevated.UserId);
+        found.Should().ContainSingle(p => p.GetProperty("value").GetString() == admin.UserId)
+            .Which.GetProperty("label").GetString().Should().Be("Integration Test");
+        found.Should().NotContain(p => p.GetProperty("value").GetString() == neverElevated.UserId);
+        notFound.Should().BeEmpty();
+    }
+
+    private static async Task<List<JsonElement>> People(HttpClient reader, string query)
+    {
+        var options = await reader.GetFromJsonAsync<JsonElement>(
+            $"{Elevations}/history/filter-options?field=person{query}", TestContext.Current.CancellationToken);
+        return [.. options.GetProperty("options").EnumerateArray()];
     }
 
     private async Task<HttpClient> Auditor() =>
@@ -166,10 +253,13 @@ public sealed class AccessElevationsEndpointTests(WaydSqlServerApiFactory factor
         return [.. active.EnumerateArray().Where(e => e.GetProperty("person").GetProperty("id").GetString() == user.UserId)];
     }
 
-    private static async Task<List<JsonElement>> HistoryOf(HttpClient reader, AuthenticatedClient user, string filter = "")
+    private static Task<List<JsonElement>> HistoryOf(HttpClient reader, AuthenticatedClient user, string query = "", string? filter = null) =>
+        History(reader, query, filter is null ? $"person={user.UserId}" : $"person={user.UserId},{filter}");
+
+    private static async Task<List<JsonElement>> History(HttpClient reader, string query, string filter)
     {
         var page = await reader.GetFromJsonAsync<JsonElement>(
-            $"{Elevations}/history?userId={user.UserId}{filter}", TestContext.Current.CancellationToken);
+            $"{Elevations}/history?filter={Uri.EscapeDataString(filter)}{query}", TestContext.Current.CancellationToken);
         return [.. page.GetProperty("items").EnumerateArray()];
     }
 

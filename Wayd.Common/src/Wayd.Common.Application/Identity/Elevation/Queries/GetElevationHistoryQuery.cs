@@ -4,23 +4,45 @@ using Wayd.Common.Domain.Authorization;
 
 namespace Wayd.Common.Application.Identity.Elevation.Queries;
 
-/// <summary>One page of everyone's admin access that has ended, the last started first.</summary>
+/// <summary>
+/// A page of everyone's admin access that has ended, filtered and sorted by <see cref="Fields"/>, the last started
+/// first by default.
+/// </summary>
 /// <param name="Paging">The page to read.</param>
-/// <param name="UserId">Keeps only this user's; null for everyone's.</param>
-/// <param name="Area">Keeps only those that covered this area, whether from the start or added later; null for any.</param>
-/// <param name="From">Keeps only those started at or after this moment; null for no lower bound.</param>
-/// <param name="To">Keeps only those started before this moment; null for no upper bound.</param>
+/// <param name="Area">
+/// Keeps only those that covered this area, whether from the start or added later; null for any. Not a field: an area
+/// added later is in an entry of its own.
+/// </param>
+/// <param name="Filter">Which to return, by <see cref="Fields"/>; null for all of them.</param>
+/// <param name="Sort">The order to return them in, by <see cref="Fields"/>; null for the default.</param>
 public sealed record GetElevationHistoryQuery(
     PageRequest Paging,
-    Guid? UserId = null,
     ElevationArea? Area = null,
-    Instant? From = null,
-    Instant? To = null) : IQuery<Result<PagedResponse<RecordedElevationDto>>>, IPagedQuery;
+    string? Filter = null,
+    string? Sort = null) : IQuery<PagedResponse<RecordedElevationDto>>, IFilteredPagedQuery
+{
+    /// <summary>
+    /// What a caller may filter and sort the history by, named as the grid's column ids. A person is matched by id and
+    /// sorted by name, anyone without one after every name. The rest of an elevation is worked out after the page is read, so it is in neither.
+    /// </summary>
+    public static ListFieldMap<ElevationHistoryRow> Fields { get; } =
+        ListFieldMap<ElevationHistoryRow>.Create("startedAt desc", r => r.Started.Id)
+            .Map("startedAt", r => r.Started.Timestamp)
+            .Map("person", r => r.Started.AggregateId, r => (r.IsNamed ? "0" : "1") + r.PersonLabel)
+            .Options("person", rows => rows.Select(r => new ListFilterOptionRow<Guid>
+            {
+                Value = r.Started.AggregateId,
+                Label = r.PersonLabel,
+                Rank = r.IsNamed ? 0 : 1,
+                Detail = null,
+            }));
+}
 
-/// <summary>Bounds the page and the area a caller may ask for.</summary>
-public sealed class GetElevationHistoryQueryValidator : PagedQueryValidator<GetElevationHistoryQuery>
+/// <summary>Bounds the page and the area a caller may ask for, and refuses a filter or sort the history cannot take.</summary>
+public sealed class GetElevationHistoryQueryValidator : FilteredPagedQueryValidator<GetElevationHistoryQuery, ElevationHistoryRow>
 {
     public GetElevationHistoryQueryValidator()
+        : base(GetElevationHistoryQuery.Fields)
     {
         RuleFor(q => q.Area).IsInEnum();
     }
@@ -30,43 +52,27 @@ public sealed class GetElevationHistoryQueryHandler(
     IActivityLogDbContext activityLogDbContext,
     IWaydDbContext waydDbContext,
     IDateTimeProvider dateTimeProvider)
-    : IQueryHandler<GetElevationHistoryQuery, Result<PagedResponse<RecordedElevationDto>>>
+    : IQueryHandler<GetElevationHistoryQuery, PagedResponse<RecordedElevationDto>>
 {
     private readonly IActivityLogDbContext _activityLogDbContext = activityLogDbContext;
     private readonly IWaydDbContext _waydDbContext = waydDbContext;
     private readonly IDateTimeProvider _dateTimeProvider = dateTimeProvider;
 
-    public async Task<Result<PagedResponse<RecordedElevationDto>>> Handle(GetElevationHistoryQuery request, CancellationToken cancellationToken)
+    public async Task<PagedResponse<RecordedElevationDto>> Handle(GetElevationHistoryQuery request, CancellationToken cancellationToken)
     {
         var now = _dateTimeProvider.Now;
         var paging = request.Paging;
 
-        // Whether a recent one has ended depends on later entries, which a page's query cannot follow. Those known to
-        // have ended are let in, not those still on left out: one saved since this read would be in neither list.
-        var endedRecently = (await _activityLogDbContext.ReadRecent(now, cancellationToken))
-            .Where(e => e.Ending is not null)
-            .Select(e => e.Id)
-            .ToList();
-        var recentSince = now - ElevationLog.Longest;
-        var started = _activityLogDbContext.StartedElevations()
-            .Where(s => s.Timestamp <= recentSince || endedRecently.Contains(s.Id));
-
-        if (request.UserId is { } userId)
-            started = started.Where(s => s.AggregateId == userId);
-        if (request.From is { } from)
-            started = started.Where(s => s.Timestamp >= from);
-        if (request.To is { } to)
-            started = started.Where(s => s.Timestamp < to);
+        var ended = await _activityLogDbContext.EndedElevations(now, cancellationToken);
         if (request.Area is { } area)
-            started = await started.Covering(area, _activityLogDbContext, cancellationToken);
+            ended = await ended.Covering(area, _activityLogDbContext, cancellationToken);
+        var rows = GetElevationHistoryQuery.Fields.ApplyFilter(ended.AsHistoryRows(_waydDbContext), request.Filter);
 
-        var totalCount = await started.CountAsync(cancellationToken);
-        var page = await started
-            .OrderByDescending(s => s.Timestamp)
-            .ThenByDescending(s => s.Ordinal)
-            .ThenByDescending(s => s.Id)
+        var totalCount = await rows.CountAsync(cancellationToken);
+        var page = await GetElevationHistoryQuery.Fields.ApplySort(rows, request.Sort)
             .Skip(paging.Skip)
             .Take(paging.PageSize)
+            .Select(r => r.Started)
             .ToListAsync(cancellationToken);
 
         var elevations = await _activityLogDbContext.Read(page, now, cancellationToken);

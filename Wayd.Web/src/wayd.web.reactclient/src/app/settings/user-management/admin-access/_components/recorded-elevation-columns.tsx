@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { Typography } from 'antd'
+import type { FilterOptionsSource } from '@/src/components/common/wayd-grid'
 import type { ColumnDef } from '@/src/components/common/wayd-grid-core'
 import { RecordedElevationDto } from '@/src/services/api/wayd.schemas'
 import { areasText, endingText, personName } from './recorded-elevation'
@@ -68,23 +69,36 @@ export const activeElevationColumns = (canViewUsers: boolean): Column[] => [
   },
 ]
 
-/** Not sortable: the server pages the history, so sorting would order only the page shown. */
-export const pastElevationColumns = (canViewUsers: boolean): Column[] => {
-  const columns: Column[] = [
-    ...elevationColumns(canViewUsers),
-    {
-      id: 'endsAt',
-      accessorKey: 'endsAt',
-      header: 'Ended',
-      meta: { columnType: 'dateTime' },
-    },
-    {
-      id: 'ending',
-      accessorFn: endingText,
-      header: 'How It Ended',
-      size: 240,
-      cell: clipped,
-    },
-  ]
-  return columns.map((column) => ({ ...column, enableSorting: false }))
-}
+/**
+ * The history's columns. The server filters people by id, so the choices come
+ * from it; an elevation's end is worked out per page, so it is only shown.
+ */
+export const pastElevationColumns = (
+  canViewUsers: boolean,
+  personOptions: FilterOptionsSource,
+): Column[] => [
+  ...elevationColumns(canViewUsers).map((column) =>
+    column.id === 'person'
+      ? {
+          ...column,
+          meta: {
+            filterType: 'set' as const,
+            filterOptionsSource: personOptions,
+          },
+        }
+      : column,
+  ),
+  {
+    id: 'endsAt',
+    accessorKey: 'endsAt',
+    header: 'Ended',
+    meta: { columnType: 'dateTime' },
+  },
+  {
+    id: 'ending',
+    accessorFn: endingText,
+    header: 'How It Ended',
+    size: 240,
+    cell: clipped,
+  },
+]

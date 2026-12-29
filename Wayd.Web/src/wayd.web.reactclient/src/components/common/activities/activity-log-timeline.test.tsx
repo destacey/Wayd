@@ -834,14 +834,17 @@ describe('ActivityLogTimeline', () => {
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
   })
 
-  it('does not mark an owner change as raised on another record', () => {
+  it.each([
+    ['an owner change', 'RecordOwnership'],
+    ['a web link change', 'Link'],
+  ])('does not mark %s as raised on another record', (_, aggregateType) => {
     // Act
     render(
       <ActivityLogTimeline
         activities={[
           createActivity({
             id: 2,
-            aggregateType: 'RecordOwnership',
+            aggregateType,
             isRelated: true,
           }),
         ]}

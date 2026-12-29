@@ -78,4 +78,27 @@ public interface IActivityLogReader : IScopedService
         IReadOnlyCollection<string> hiddenEventTypes,
         PageRequest? paging = null,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Reads one page of an aggregate's activity entries, newest first, listing once a change that both the
+    /// aggregate and a record it holds recorded: the held record's entry stays and the aggregate's own is left out,
+    /// of the page and of the total count.
+    /// </summary>
+    /// <remarks>
+    /// The two entries of one change share its timestamp. An entry of the aggregate's own with no counterpart is
+    /// kept, so a change made before the held record raised events of its own is still listed.
+    /// </remarks>
+    /// <param name="aggregateId">The aggregate root identifier.</param>
+    /// <param name="aggregateType">The aggregate type name.</param>
+    /// <param name="repeatingEventType">The aggregate's event type that repeats a change to a held record.</param>
+    /// <param name="heldType">The aggregate type name of the held records, whose entries name this aggregate as related.</param>
+    /// <param name="paging">The page to read, already validated by the calling query; null for the first page at the default size.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<PagedResponse<ActivityLogDto>> ReadWithoutRepeats(
+        Guid aggregateId,
+        string aggregateType,
+        string repeatingEventType,
+        string heldType,
+        PageRequest? paging = null,
+        CancellationToken cancellationToken = default);
 }

@@ -10,6 +10,7 @@ using Wayd.ProductManagement.Application.Tests.Infrastructure;
 using Wayd.ProductManagement.Domain;
 using Wayd.ProductManagement.Domain.Models;
 using Wayd.ProductManagement.Domain.Tests.Data;
+using Wayd.Tests.Shared.Extensions;
 
 namespace Wayd.ProductManagement.Application.Tests.Sut.Incidents.Queries;
 
@@ -17,12 +18,15 @@ public sealed class GetIncidentActivitiesQueryHandlerTests : ProductCommandTestB
 {
     private readonly Mock<IActivityLogReader> _activityLogReader = new();
 
+    private int _incidentKey;
+
     private GetIncidentActivitiesQueryHandler CreateSut() => new(DbContext, _activityLogReader.Object);
 
     [Fact]
     public async Task Handle_ReturnsNull_WhenIncidentDoesNotExist()
     {
         // Arrange
+        SeedIncident();
         var query = new GetIncidentActivitiesQuery(new IdOrKey(Guid.NewGuid()), new PageRequest());
 
         // Act
@@ -31,13 +35,11 @@ public sealed class GetIncidentActivitiesQueryHandlerTests : ProductCommandTestB
         // Assert
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().BeNull();
-        _activityLogReader.Verify(r => r.Read(It.IsAny<Guid>(), It.IsAny<string?>(), It.IsAny<PageRequest?>(), It.IsAny<CancellationToken>()), Times.Never);
+        _activityLogReader.VerifyNoOtherCalls();
     }
 
-    [Fact]
-    public async Task Handle_ReturnsActivities_WhenIncidentExists()
+    private Incident SeedIncident()
     {
-        // Arrange
         var workflow = DeliveryWorkflowFactory.Published(DeliveryWorkflowFactory.Seeded(ProductWorkflowOwners.Incident));
         var incident = Incident.Create(
             "Checkout unavailable",
@@ -54,7 +56,22 @@ public sealed class GetIncidentActivitiesQueryHandlerTests : ProductCommandTestB
             Now,
             ActingEmployeeId,
             ActingEmployeeId).Value;
+        incident.SetPrivate(i => i.Key, ++_incidentKey);
         DbContext.AddIncident(incident);
+
+        return incident;
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Handle_ReadsTheRequestedPage_OfTheIncidentAsked(bool byKey)
+    {
+        // Arrange
+        SeedIncident();
+        var incident = SeedIncident();
+        SeedIncident();
+        var paging = new PageRequest(2, 10);
 
         var expectedResponse = new PagedResponse<ActivityLogDto>(
             [
@@ -71,17 +88,17 @@ public sealed class GetIncidentActivitiesQueryHandlerTests : ProductCommandTestB
                     Summary = "Incident Created",
                 },
             ],
-            1,
-            1,
-            50);
+            11,
+            2,
+            10);
 
         _activityLogReader
-            .Setup(r => r.Read(incident.Id, "Incident", new PageRequest(), It.IsAny<CancellationToken>()))
+            .Setup(r => r.ReadWithoutRepeats(incident.Id, "Incident", "IncidentTimelineLinkRecordedEvent", "Link", paging, It.IsAny<CancellationToken>()))
             .ReturnsAsync(expectedResponse);
 
         // Act
         var result = await CreateSut().Handle(
-            new GetIncidentActivitiesQuery(new IdOrKey(incident.Id), new PageRequest()),
+            new GetIncidentActivitiesQuery(byKey ? new IdOrKey(incident.Key) : new IdOrKey(incident.Id), paging),
             TestContext.Current.CancellationToken);
 
         // Assert

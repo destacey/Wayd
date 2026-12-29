@@ -19,7 +19,7 @@ public sealed class ActivityLogReader(IActivityLogDbContext dbContext, IKpisDbCo
         string? aggregateType = null,
         PageRequest? paging = null,
         CancellationToken cancellationToken = default) =>
-        Read(aggregateId, aggregateType, eventTypes: null, hiddenEventTypes: null, parts: null, paging ?? new(), cancellationToken);
+        Read(aggregateId, aggregateType, eventTypes: null, hiddenEventTypes: null, parts: null, repeats: null, paging ?? new(), cancellationToken);
 
     public Task<PagedResponse<ActivityLogDto>> ReadWithParts(
         Guid aggregateId,
@@ -28,7 +28,7 @@ public sealed class ActivityLogReader(IActivityLogDbContext dbContext, IKpisDbCo
         IReadOnlyCollection<Guid> partIds,
         PageRequest? paging = null,
         CancellationToken cancellationToken = default) =>
-        Read(aggregateId, aggregateType, eventTypes: null, hiddenEventTypes: null, (partType, partIds), paging ?? new(), cancellationToken);
+        Read(aggregateId, aggregateType, eventTypes: null, hiddenEventTypes: null, (partType, partIds), repeats: null, paging ?? new(), cancellationToken);
 
     public Task<PagedResponse<ActivityLogDto>> ReadEventTypes(
         Guid aggregateId,
@@ -36,7 +36,7 @@ public sealed class ActivityLogReader(IActivityLogDbContext dbContext, IKpisDbCo
         IReadOnlyCollection<string> eventTypes,
         PageRequest? paging = null,
         CancellationToken cancellationToken = default) =>
-        Read(aggregateId, aggregateType, eventTypes, hiddenEventTypes: null, parts: null, paging ?? new(), cancellationToken);
+        Read(aggregateId, aggregateType, eventTypes, hiddenEventTypes: null, parts: null, repeats: null, paging ?? new(), cancellationToken);
 
     public Task<PagedResponse<ActivityLogDto>> ReadWithoutEventTypes(
         Guid aggregateId,
@@ -44,7 +44,16 @@ public sealed class ActivityLogReader(IActivityLogDbContext dbContext, IKpisDbCo
         IReadOnlyCollection<string> hiddenEventTypes,
         PageRequest? paging = null,
         CancellationToken cancellationToken = default) =>
-        Read(aggregateId, aggregateType, eventTypes: null, hiddenEventTypes, parts: null, paging ?? new(), cancellationToken);
+        Read(aggregateId, aggregateType, eventTypes: null, hiddenEventTypes, parts: null, repeats: null, paging ?? new(), cancellationToken);
+
+    public Task<PagedResponse<ActivityLogDto>> ReadWithoutRepeats(
+        Guid aggregateId,
+        string aggregateType,
+        string repeatingEventType,
+        string heldType,
+        PageRequest? paging = null,
+        CancellationToken cancellationToken = default) =>
+        Read(aggregateId, aggregateType, eventTypes: null, hiddenEventTypes: null, parts: null, (repeatingEventType, heldType), paging ?? new(), cancellationToken);
 
     private async Task<PagedResponse<ActivityLogDto>> Read(
         Guid aggregateId,
@@ -52,6 +61,7 @@ public sealed class ActivityLogReader(IActivityLogDbContext dbContext, IKpisDbCo
         IReadOnlyCollection<string>? eventTypes,
         IReadOnlyCollection<string>? hiddenEventTypes,
         (string Type, IReadOnlyCollection<Guid> Ids)? parts,
+        (string EventType, string HeldType)? repeats,
         PageRequest paging,
         CancellationToken cancellationToken)
     {
@@ -69,6 +79,14 @@ public sealed class ActivityLogReader(IActivityLogDbContext dbContext, IKpisDbCo
         {
             own = own.Where(a => a.AggregateType == aggregateType);
             related = related.Where(r => r.AggregateType == aggregateType);
+        }
+
+        if (repeats is var (repeatingEventType, heldType))
+        {
+            own = own.Where(a => a.EventType != repeatingEventType
+                || !_dbContext.ActivityLogs.Any(held => held.AggregateType == heldType
+                    && held.Timestamp == a.Timestamp
+                    && held.RelatedAggregates.Any(r => r.AggregateId == aggregateId && r.AggregateType == aggregateType)));
         }
 
         // Two id sets unioned rather than one predicate ORing the entry's columns with an EXISTS over its

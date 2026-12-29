@@ -39,7 +39,7 @@ public sealed class IncidentReadRule(
     public string OwnerType => ProductManagementFollowOwners.Incident.Key;
 
     /// <inheritdoc/>
-    public string ActivityAggregateType => "Incident";
+    public string ActivityAggregateType => IncidentHistory.AggregateType;
 
     /// <inheritdoc/>
     public static LifecycleCategory LifecycleOf(ProductStatusAlias alias, StatusCategory category) =>
@@ -162,5 +162,5 @@ public sealed class IncidentReadRule(
         IActivityLogReader activityLogReader,
         PageRequest paging,
         CancellationToken cancellationToken) =>
-        activityLogReader.Read(id, ActivityAggregateType, paging, cancellationToken);
+        IncidentHistory.Read(activityLogReader, id, paging, cancellationToken);
 }

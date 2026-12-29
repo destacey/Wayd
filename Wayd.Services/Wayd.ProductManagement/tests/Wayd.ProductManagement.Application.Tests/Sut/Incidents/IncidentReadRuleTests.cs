@@ -1,6 +1,9 @@
 using AwesomeAssertions;
 using Moq;
+using Wayd.Common.Application.Activities;
+using Wayd.Common.Application.Activities.Dtos;
 using Wayd.Common.Application.FeatureManagement;
+using Wayd.Common.Application.Models;
 using Wayd.Common.Domain.Events;
 using Wayd.Common.Domain.FeatureManagement;
 using Wayd.Common.Domain.ModuleManagement;
@@ -39,6 +42,25 @@ public sealed class IncidentReadRuleTests : ProductCommandTestBase
             DeliveryWorkflowFactory.Initial(workflow), EventActor.System, Now, ActingEmployeeId, ActingEmployeeId).Value;
         DbContext.AddIncident(incident);
         return incident;
+    }
+
+    [Fact]
+    public async Task ReadActivity_ShouldListALinkChangeOnce_AsTheActivityEndpointDoes()
+    {
+        // Arrange
+        var incidentId = Guid.CreateVersion7();
+        var paging = new PageRequest(2, 10);
+        var page = new PagedResponse<ActivityLogDto>([], 11, 2, 10);
+        var reader = new Mock<IActivityLogReader>();
+        reader
+            .Setup(r => r.ReadWithoutRepeats(incidentId, "Incident", "IncidentTimelineLinkRecordedEvent", "Link", paging, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(page);
+
+        // Act
+        var activity = await CreateSut().ReadActivity(incidentId, reader.Object, paging, TestContext.Current.CancellationToken);
+
+        // Assert
+        activity.Should().BeSameAs(page);
     }
 
     [Fact]

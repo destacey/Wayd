@@ -2,8 +2,6 @@ using System.Linq.Expressions;
 using Wayd.Common.Application.Activities;
 using Wayd.Common.Application.Activities.Dtos;
 using Wayd.Common.Application.Models;
-using Wayd.Common.Domain.Events.ProductManagement.Incidents;
-using Wayd.Common.Domain.Links;
 using Wayd.ProductManagement.Domain.Models;
 
 namespace Wayd.ProductManagement.Application.Incidents.Queries;
@@ -47,14 +45,7 @@ public sealed class GetIncidentActivitiesQueryHandler(
             return Result.Success<PagedResponse<ActivityLogDto>?>(null);
         }
 
-        // A change to one of the incident's web links is recorded by the link and again on the incident's timeline.
-        var activities = await _activityLogReader.ReadWithoutRepeats(
-            incidentId.Value,
-            aggregateType: "Incident",
-            repeatingEventType: nameof(IncidentTimelineLinkRecordedEvent),
-            heldType: nameof(Link),
-            request.Paging,
-            cancellationToken);
+        var activities = await IncidentHistory.Read(_activityLogReader, incidentId.Value, request.Paging, cancellationToken);
 
         return Result.Success<PagedResponse<ActivityLogDto>?>(activities);
     }

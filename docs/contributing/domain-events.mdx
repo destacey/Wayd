@@ -478,8 +478,9 @@ aggregates defer those raises for that reason (`if (Key == 0)`, usually in a pri
 `RaiseWhenKeyed`): the teams (`BaseTeam`), `Product`, `Deployment`, `DeploymentEnvironment`, `Iteration`,
 `StrategicTheme`, `StrategicInitiative`, `PlanningInterval`, `PlanningIntervalObjective`, `Risk`, `Roadmap`,
 `EstimationScale`, `IntakeDesk`, `IntakeRequest`, `Kpi`, `StatusWorkflow`, `StatusWorkflowScheme`, `RecordType`
-and `ScoringModel`. The release, version and package transitions do not, so an import that ships a record in the
-same pass records those events with `Key` 0.
+and `ScoringModel`. `Incident`, `Version`, `Release` and `ReleasePackage` defer the changes their imports make to
+a record they have just created. Raised at once, such an event would also be recorded ahead of the creation event,
+so the record's activity would not begin with its creation.
 
 ### Versioning an event
 

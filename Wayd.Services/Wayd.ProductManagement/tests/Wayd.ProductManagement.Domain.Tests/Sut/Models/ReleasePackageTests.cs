@@ -10,6 +10,7 @@ using Wayd.Common.Domain.StatusWorkflows.Enums;
 using Wayd.ProductManagement.Domain.Models;
 using Wayd.ProductManagement.Domain.Tests.Data;
 using Wayd.Tests.Shared;
+using Wayd.Tests.Shared.Extensions;
 
 namespace Wayd.ProductManagement.Domain.Tests.Sut.Models;
 
@@ -128,6 +129,28 @@ public sealed class ReleasePackageTests
         assembled.StatusCategory.Should().Be(StatusCategory.Proposed);
         assembled.ComponentCount.Should().Be(5);
         assembled.ChangedCount.Should().Be(2);
+    }
+
+    [Fact]
+    public void MarkReleased_BeforeTheFirstSave_IsRaisedAfterTheAssemblyWithTheKeyTheSaveAssigns()
+    {
+        // Arrange
+        var released = StatusRefFactory.Released();
+        var sut = ReleasePackage.Create("2026.35", null, null, Manifest(changed: 2, carriedForward: 3), StatusRefFactory.For(StatusCategory.Proposed), EventActor.System, _dateTimeProvider.Now).Value;
+
+        // Act
+        sut.MarkReleased(Instant.FromUtc(2026, 9, 1, 2, 30), released, EventActor.System, _dateTimeProvider.Now);
+        var raisedBeforeSave = sut.DomainEvents.Count;
+        sut.SetPrivate(p => p.Key, 731);
+        sut.ExecutePostPersistenceActions();
+
+        // Assert
+        raisedBeforeSave.Should().Be(0);
+        var events = sut.DomainEvents.ToList();
+        events.Should().HaveCount(2);
+        events[0].Should().BeOfType<PackageAssembledEvent>().Which.Key.Should().Be(731);
+        events[1].Should().BeOfType<PackageReleasedEventV2>().Which.Should().BeEquivalentTo(
+            new { Key = 731, Version = "2026.35", ComponentCount = 5, released.StatusId });
     }
 
     #endregion Create

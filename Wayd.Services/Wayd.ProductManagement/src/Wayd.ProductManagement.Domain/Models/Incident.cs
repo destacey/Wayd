@@ -752,24 +752,28 @@ public sealed class Incident : StatusTrackedEntity, IHasIdAndKey
             RecoveredAt = toRecoveredAt;
         }
 
+        var noticedAt = NoticedAt;
+        var newStartedAt = StartedAt;
+        var newRecoveredAt = RecoveredAt;
+
         if (statusSame)
         {
-            AddDomainEvent(new IncidentTimelineChangedEvent(
+            RaiseWhenKeyed(() => new IncidentTimelineChangedEvent(
                 Id,
                 Key,
-                NoticedAt,
+                noticedAt,
                 fromStartedAt,
                 fromRecoveredAt,
-                NoticedAt,
-                StartedAt,
-                RecoveredAt,
+                noticedAt,
+                newStartedAt,
+                newRecoveredAt,
                 actor,
                 timestamp));
 
             return Result.Success();
         }
 
-        AddDomainEvent(new IncidentStatusChangedEvent(
+        RaiseWhenKeyed(() => new IncidentStatusChangedEvent(
             Id,
             Key,
             fromStatusId,
@@ -781,11 +785,30 @@ public sealed class Incident : StatusTrackedEntity, IHasIdAndKey
             actor,
             timestamp,
             fromStartedAt,
-            StartedAt,
+            newStartedAt,
             fromRecoveredAt,
-            RecoveredAt));
+            newRecoveredAt));
 
         return Result.Success();
+    }
+
+    /// <summary>
+    /// Raises the event now, or once the save assigns <see cref="Key"/> when the incident is not yet persisted —
+    /// the import moves an incident it has just created to its row's status, and an event raised before the first
+    /// save would carry Key 0 and precede <see cref="IncidentCreatedEvent"/>. <paramref name="createEvent"/> runs at
+    /// that point, so every value it reads other than <see cref="Key"/> and <see cref="Id"/> must be captured before
+    /// the call.
+    /// </summary>
+    private void RaiseWhenKeyed(Func<DomainEvent> createEvent)
+    {
+        if (Key == 0)
+        {
+            AddPostPersistenceAction(() => AddDomainEvent(createEvent()));
+        }
+        else
+        {
+            AddDomainEvent(createEvent());
+        }
     }
 
     /// <summary>

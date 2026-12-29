@@ -10,6 +10,7 @@ using Wayd.Common.Domain.StatusWorkflows.Enums;
 using Wayd.ProductManagement.Domain.Models;
 using Wayd.ProductManagement.Domain.Tests.Data;
 using Wayd.Tests.Shared;
+using Wayd.Tests.Shared.Extensions;
 
 // The delivery artifact record, not System.Version.
 using Version = Wayd.ProductManagement.Domain.Models.Version;
@@ -111,6 +112,37 @@ public sealed class VersionTests
         var planned = sut.DomainEvents.OfType<VersionPlannedEvent>().Should().ContainSingle().Subject;
         planned.StatusId.Should().Be(proposed.StatusId, "each transition is its own event");
         planned.StatusCategory.Should().Be(StatusCategory.Proposed);
+    }
+
+    [Fact]
+    public void Changes_BeforeTheFirstSave_AreRaisedAfterThePlanningWithTheKeyTheSaveAssigns()
+    {
+        // Arrange
+        var ready = StatusRefFactory.Ready();
+        var released = StatusRefFactory.Released();
+        var sut = Version.Create(Guid.CreateVersion7(), "4.8.2", null, null, null, true, StatusRefFactory.For(StatusCategory.Proposed), ProductName, EventActor.System, _dateTimeProvider.Now).Value;
+
+        // Act
+        sut.Cut(Instant.FromUtc(2026, 9, 1, 12, 0), ready, ProductName, EventActor.System, _dateTimeProvider.Now);
+        sut.MarkReleased(Instant.FromUtc(2026, 9, 30, 12, 0), released, ProductName, EventActor.System, _dateTimeProvider.Now);
+        sut.UpdateDetails("4.8.3", "Autumn", null, 7, EventActor.System, _dateTimeProvider.Now);
+        sut.UpdateDetails("4.8.4", "Winter", null, 8, EventActor.System, _dateTimeProvider.Now);
+        var raisedBeforeSave = sut.DomainEvents.Count;
+        sut.SetPrivate(v => v.Key, 731);
+        sut.ExecutePostPersistenceActions();
+
+        // Assert — each event describes its own change, not where the version ended up
+        raisedBeforeSave.Should().Be(0);
+        var events = sut.DomainEvents.ToList();
+        events.Should().HaveCount(5);
+        events[0].Should().BeOfType<VersionPlannedEvent>().Which.Key.Should().Be(731);
+        events[1].Should().BeOfType<VersionCutEventV2>().Which.Should().BeEquivalentTo(
+            new { Key = 731, sut.ProductId, Number = "4.8.2", ready.StatusId });
+        events[2].Should().BeOfType<VersionReleasedEventV2>().Which.Should().BeEquivalentTo(
+            new { Key = 731, sut.ProductId, Number = "4.8.2", released.StatusId });
+        events[3].Should().BeOfType<VersionDetailsUpdatedEvent>().Which.Should().BeEquivalentTo(
+            new { Key = 731, sut.ProductId, Number = "4.8.3", Name = "Autumn", Sequence = 7L });
+        events[4].Should().BeOfType<VersionDetailsUpdatedEvent>().Which.Number.Should().Be("4.8.4");
     }
 
     #endregion Create

@@ -4,6 +4,7 @@ using NodaTime;
 using Wayd.Common.Application.Imports.Commands;
 using Wayd.Common.Application.Interfaces;
 using Wayd.Common.Domain.Enums.Imports;
+using Wayd.Common.Domain.Events.ProductManagement;
 using Wayd.Common.Domain.ModuleManagement;
 using Wayd.Infrastructure.Auth;
 using Wayd.ProductManagement.Application;
@@ -94,5 +95,36 @@ public sealed class VersionImportTests(WaydSqlServerApiFactory factory) : IAsync
         Assert.Equal("Not applied: another row for the same product was rejected (import id 'c1').", rows["c3"].Error);
         Assert.Equal(ImportRowStatus.Succeeded, rows["p1"].Status);
         Assert.Equal(ImportRowStatus.Succeeded, rows["p2"].Status);
+    }
+
+    [Fact]
+    public async Task Import_RecordsAShippedVersionsActivityFromItsPlanningOn()
+    {
+        // Arrange
+        using var scope = _factory.Services.CreateScope();
+        scope.ServiceProvider.GetRequiredService<ICurrentUserInitializer>().SetCurrentUserId(UserId);
+        var product = await CreateProduct(scope);
+
+        // Act
+        var run = await ImportRuns.SubmitAndWait(scope, new ImportVersionsCommand(
+            [new SubmittedImportRow<ImportVersionDto>("v1", Row(product, "1.0") with { Notes = "First release." })]));
+
+        // Assert
+        Assert.Equal(ImportProcessStatus.Succeeded, run.Status);
+
+        var version = await scope.ServiceProvider.GetRequiredService<IProductManagementDbContext>().Versions
+            .AsNoTracking()
+            .Where(v => v.ProductId == product)
+            .Select(v => new { v.Id, v.Key })
+            .SingleAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            [
+                (nameof(VersionPlannedEvent), version.Key),
+                (nameof(VersionCutEventV2), version.Key),
+                (nameof(VersionReleasedEventV2), version.Key),
+                (nameof(VersionDetailsUpdatedEvent), version.Key),
+            ],
+            await RecordedActivity.Of(scope, version.Id));
     }
 }

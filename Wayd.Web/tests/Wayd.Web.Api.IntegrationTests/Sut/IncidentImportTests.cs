@@ -7,6 +7,7 @@ using Wayd.Common.Application.Models;
 using Wayd.Common.Domain.Authorization;
 using Wayd.Common.Domain.Enums.Imports;
 using Wayd.Common.Domain.Enums.ProductManagement;
+using Wayd.Common.Domain.Events.ProductManagement.Incidents;
 using Wayd.Common.Models;
 using Wayd.Infrastructure.Auth;
 using Wayd.ProductManagement.Application;
@@ -18,8 +19,8 @@ using Wayd.Web.Api.IntegrationTests.Infrastructure;
 namespace Wayd.Web.Api.IntegrationTests.Sut;
 
 /// <summary>
-/// Proves an incident file applies row by row on a real provider, that a preflight of one leaves no row behind,
-/// and that the incident reads load its employees through their navigations.
+/// Proves an incident file applies row by row on a real provider and records each incident's activity from its
+/// creation on, that a preflight of one leaves no row behind, and that the incident reads load its employees through their navigations.
 /// </summary>
 [Collection(SqlServerApiTestCollection.Name)]
 public sealed class IncidentImportTests(WaydSqlServerApiFactory factory)
@@ -80,12 +81,22 @@ public sealed class IncidentImportTests(WaydSqlServerApiFactory factory)
             var saved = await dbContext.Incidents
                 .AsNoTracking()
                 .Where(i => i.Title == openTitle || i.Title == closedTitle || i.Title == preflightTitle)
-                .Select(i => new { i.Title, i.StatusAlias })
+                .Select(i => new { i.Id, i.Key, i.Title, i.StatusAlias })
                 .ToListAsync(TestContext.Current.CancellationToken);
 
             Assert.Equal(ProductStatusAlias.Open, saved.Single(i => i.Title == openTitle).StatusAlias);
             Assert.Equal(ProductStatusAlias.Closed, saved.Single(i => i.Title == closedTitle).StatusAlias);
             Assert.DoesNotContain(saved, i => i.Title == preflightTitle);
+
+            var closed = saved.Single(i => i.Title == closedTitle);
+            Assert.Equal(
+                [
+                    (nameof(IncidentCreatedEvent), closed.Key),
+                    (nameof(IncidentStatusChangedEvent), closed.Key),
+                    (nameof(IncidentStatusChangedEvent), closed.Key),
+                    (nameof(IncidentStatusChangedEvent), closed.Key),
+                ],
+                await RecordedActivity.Of(scope, closed.Id));
         }
         finally
         {

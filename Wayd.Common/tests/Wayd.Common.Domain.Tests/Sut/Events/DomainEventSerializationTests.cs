@@ -25,6 +25,7 @@ using Wayd.Common.Domain.Events.Planning.PlanningIntervals;
 using Wayd.Common.Domain.Events.Planning.Risks;
 using Wayd.Common.Domain.Events.Planning.Roadmaps;
 using Wayd.Common.Domain.Events.ProductManagement;
+using Wayd.Common.Domain.Events.ProductManagement.Incidents;
 using Wayd.Common.Domain.Events.ProjectPortfolioManagement;
 using Wayd.Common.Domain.Events.Scoring;
 using Wayd.Common.Domain.Events.Settings;
@@ -1901,6 +1902,63 @@ public sealed class DomainEventSerializationTests
         roundTripped.Period.Should().Be(original.Period);
         roundTripped.Settings.Should().Be(original.Settings);
         roundTripped.ReinstatedPeriod.Should().Be(original.ReinstatedPeriod);
+    }
+
+    [Fact]
+    public void IncidentStatusChangedEvent_RoundTripsTheReason()
+    {
+        // Arrange
+        var original = new IncidentStatusChangedEvent(
+            Guid.NewGuid(), 42,
+            Guid.NewGuid(), StatusCategory.Active, ProductStatusAlias.Open,
+            Guid.NewGuid(), StatusCategory.Removed, ProductStatusAlias.Canceled,
+            EventActor.System, Instant.FromUtc(2026, 9, 7, 12, 0),
+            fromStartedAt: null, toStartedAt: null, fromRecoveredAt: null, toRecoveredAt: null,
+            reason: "Duplicate");
+
+        // Act
+        var restored = RoundTrip(original);
+
+        // Assert
+        restored.Reason.Should().Be("Duplicate");
+        restored.EventVersion.Should().Be("1.1");
+    }
+
+    [Fact]
+    public void IncidentStatusChangedEvent_PayloadWrittenBefore1_1_ReadsWithNoReason()
+    {
+        // Arrange — a 1.0 payload, written before the reason was recorded
+        const string payload = """
+            {
+              "Id": "019f2a10-0000-7000-8000-000000000001",
+              "Key": 42,
+              "FromStatusId": "019f2a10-0000-7000-8000-000000000002",
+              "FromCategory": 1,
+              "FromAlias": 30,
+              "ToStatusId": "019f2a10-0000-7000-8000-000000000004",
+              "ToCategory": 3,
+              "ToAlias": 32,
+              "FromStartedAt": "2026-09-07T11:30:00Z",
+              "ToStartedAt": "2026-09-07T11:30:00Z",
+              "FromRecoveredAt": null,
+              "ToRecoveredAt": null,
+              "Timestamp": "2026-09-07T12:00:00Z",
+              "EventId": "019f2a10-0000-7000-8000-000000000003",
+              "Actor": { "Kind": 0, "UserId": "user-42", "EmployeeId": null },
+              "EventVersion": "1.0"
+            }
+            """;
+
+        // Act
+        var restored = JsonSerializer.Deserialize<IncidentStatusChangedEvent>(payload, Options);
+
+        // Assert
+        restored.Should().NotBeNull();
+        restored!.Reason.Should().BeNull();
+        restored.Key.Should().Be(42);
+        restored.ToAlias.Should().Be(ProductStatusAlias.Canceled);
+        restored.ToStartedAt.Should().Be(Instant.FromUtc(2026, 9, 7, 11, 30));
+        restored.EventVersion.Should().Be("1.0");
     }
 
     [Fact]

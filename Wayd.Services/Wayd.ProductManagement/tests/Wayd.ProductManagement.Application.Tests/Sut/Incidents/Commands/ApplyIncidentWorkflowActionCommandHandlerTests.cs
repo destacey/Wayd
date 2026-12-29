@@ -2,6 +2,7 @@ using AwesomeAssertions;
 using NodaTime;
 using Wayd.Common.Domain.Enums.ProductManagement;
 using Wayd.Common.Domain.Events;
+using Wayd.Common.Domain.Events.ProductManagement.Incidents;
 using Wayd.Common.Domain.StatusWorkflows;
 using Wayd.ProductManagement.Application.Incidents;
 using Wayd.ProductManagement.Application.Incidents.Commands;
@@ -9,6 +10,7 @@ using Wayd.ProductManagement.Application.Tests.Infrastructure;
 using Wayd.ProductManagement.Domain;
 using Wayd.ProductManagement.Domain.Models;
 using Wayd.ProductManagement.Domain.Tests.Data;
+using Wayd.Tests.Shared.Extensions;
 
 namespace Wayd.ProductManagement.Application.Tests.Sut.Incidents.Commands;
 
@@ -35,6 +37,7 @@ public sealed class ApplyIncidentWorkflowActionCommandHandlerTests : ProductComm
             Now,
             ActingEmployeeId,
             ActingEmployeeId).Value;
+        incident.SetPrivate(i => i.Key, 1);
         DbContext.AddIncident(incident);
         return incident;
     }
@@ -151,6 +154,8 @@ public sealed class ApplyIncidentWorkflowActionCommandHandlerTests : ProductComm
         // Assert
         result.IsSuccess.Should().BeTrue();
         incident.StatusAlias.Should().Be(ProductStatusAlias.Canceled);
+        incident.DomainEvents.OfType<IncidentStatusChangedEvent>().Should().ContainSingle()
+            .Which.Reason.Should().Be("Duplicate");
     }
 
     [Fact]

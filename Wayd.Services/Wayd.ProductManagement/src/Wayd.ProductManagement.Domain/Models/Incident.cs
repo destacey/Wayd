@@ -773,6 +773,8 @@ public sealed class Incident : StatusTrackedEntity, IHasIdAndKey
             return Result.Success();
         }
 
+        var recordedReason = Normalize(reason);
+
         RaiseWhenKeyed(() => new IncidentStatusChangedEvent(
             Id,
             Key,
@@ -787,7 +789,8 @@ public sealed class Incident : StatusTrackedEntity, IHasIdAndKey
             fromStartedAt,
             newStartedAt,
             fromRecoveredAt,
-            newRecoveredAt));
+            newRecoveredAt,
+            recordedReason));
 
         return Result.Success();
     }
@@ -811,10 +814,7 @@ public sealed class Incident : StatusTrackedEntity, IHasIdAndKey
         }
     }
 
-    /// <summary>
-    /// Both absent, or both in the same millisecond. Sub-millisecond ticks are
-    /// not a different time: a browser date cannot carry them.
-    /// </summary>
+    /// <summary>The text trimmed, or null when it is blank.</summary>
     private static string? Normalize(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
@@ -825,6 +825,10 @@ public sealed class Incident : StatusTrackedEntity, IHasIdAndKey
             && uri.Scheme == Uri.UriSchemeHttps;
     }
 
+    /// <summary>
+    /// Both absent, or both in the same millisecond. Sub-millisecond ticks are
+    /// not a different time: a browser date cannot carry them.
+    /// </summary>
     private static bool SameMillisecond(Instant? previous, Instant? updated) =>
         previous is null
             ? updated is null

@@ -25,8 +25,9 @@ public sealed record IncidentStatusChangedEvent : DomainEvent<IncidentStatusChan
         Instant? fromStartedAt,
         Instant? toStartedAt,
         Instant? fromRecoveredAt,
-        Instant? toRecoveredAt)
-        : base(actor, "1.0")
+        Instant? toRecoveredAt,
+        string? reason)
+        : base(actor, "1.1")
     {
         Id = id;
         Key = key;
@@ -40,6 +41,7 @@ public sealed record IncidentStatusChangedEvent : DomainEvent<IncidentStatusChan
         ToStartedAt = toStartedAt;
         FromRecoveredAt = fromRecoveredAt;
         ToRecoveredAt = toRecoveredAt;
+        Reason = reason;
 
         Timestamp = timestamp;
     }
@@ -66,6 +68,12 @@ public sealed record IncidentStatusChangedEvent : DomainEvent<IncidentStatusChan
 
     /// <summary>When service is restored after this move. Null when the move did not record it.</summary>
     public Instant? ToRecoveredAt { get; }
+
+    /// <summary>
+    /// Why the incident was canceled. Null when no reason was given, on any other move, and on events raised before
+    /// the reason was recorded here.
+    /// </summary>
+    public string? Reason { get; }
 
     [JsonIgnore]
     public string AggregateType => "Incident";

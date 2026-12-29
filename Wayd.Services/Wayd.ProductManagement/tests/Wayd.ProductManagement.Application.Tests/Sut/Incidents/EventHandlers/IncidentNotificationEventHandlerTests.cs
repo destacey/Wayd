@@ -207,7 +207,7 @@ public sealed class IncidentNotificationEventHandlerTests : ProductCommandTestBa
             Guid.NewGuid(), Now, null, null, ProductStatusAlias.Open, Actor, Now, null, null, null, [], []),
         nameof(IncidentStatusChangedEvent) => new IncidentStatusChangedEvent(
             incident.Id, incident.Key, Guid.NewGuid(), StatusCategory.Active, ProductStatusAlias.Open,
-            Guid.NewGuid(), StatusCategory.Active, ProductStatusAlias.Responding, Actor, Now, null, Now, null, null),
+            Guid.NewGuid(), StatusCategory.Active, ProductStatusAlias.Responding, Actor, Now, null, Now, null, null, null),
         nameof(IncidentTimelineChangedEvent) => new IncidentTimelineChangedEvent(
             incident.Id, incident.Key, Now, null, null, Now - Duration.FromHours(1), null, null, Actor, Now),
         nameof(IncidentTimelineNoteAddedEvent) => new IncidentTimelineNoteAddedEvent(

@@ -817,11 +817,35 @@ public sealed class IncidentTests
             StatusRefFactory.For(StatusCategory.Removed, ProductStatusAlias.Canceled),
             EventActor.System,
             Timestamp,
-            "Duplicate");
+            " Duplicate ");
 
         // Assert
         result.IsSuccess.Should().BeTrue();
         incident.StatusAlias.Should().Be(ProductStatusAlias.Canceled);
+        var changed = incident.DomainEvents.OfType<IncidentStatusChangedEvent>().Should().ContainSingle().Subject;
+        changed.Reason.Should().Be("Duplicate");
+        changed.Reason.Should().Be(incident.StatusTransitions.Last().Reason, "the activity and the status history say the same");
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("  ")]
+    public void Cancel_ShouldRecordNoReason_WhenNoneIsGiven(string? reason)
+    {
+        // Arrange
+        var incident = OpenIncident(Timestamp, startedAt: null);
+
+        // Act
+        var result = incident.Cancel(
+            StatusRefFactory.For(StatusCategory.Removed, ProductStatusAlias.Canceled),
+            EventActor.System,
+            Timestamp,
+            reason);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        incident.DomainEvents.OfType<IncidentStatusChangedEvent>().Should().ContainSingle()
+            .Which.Reason.Should().BeNull();
     }
 
     [Fact]

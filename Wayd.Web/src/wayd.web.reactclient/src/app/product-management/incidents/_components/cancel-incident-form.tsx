@@ -67,7 +67,11 @@ const CancelIncidentForm = ({
       destroyOnHidden
     >
       <Form form={form} layout="vertical">
-        <Item name="reason" label="Reason (optional)">
+        <Item
+          name="reason"
+          label="Reason (optional)"
+          extra="Shown in the incident's activity."
+        >
           <TextArea rows={3} maxLength={1024} />
         </Item>
       </Form>

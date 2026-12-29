@@ -170,6 +170,9 @@ public sealed class SkipConcurrentExecutionAttribute : JobFilterAttribute, IServ
             .Where(j => j.Key != context.BackgroundJob.Id && j.Value.Job is not null)
             .Where(j => LockResource(j.Value.Job) == LockResource(started))
             .Where(j => context.Connection.GetJobParameter(j.Key, HoldsLockParameter) == Holding)
+            // Every mark is read before any run is compared, so a run that takes the lock meanwhile is not mistaken
+            // for the one that locked this run out.
+            .ToList()
             .Any(j => _coverage.Covers(j.Value.Job, started));
     }
 

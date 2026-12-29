@@ -201,7 +201,12 @@ public sealed class ReleasePackage : StatusTrackedEntity, IHasIdAndKey
 
         ReleasedAt = releasedAt;
 
-        AddDomainEvent(new PackageReleasedEventV2(Id, Key, Version, releasedAt, _components.Count, StatusId, actor, timestamp));
+        var version = Version;
+        var componentCount = _components.Count;
+        var statusId = StatusId;
+
+        RaiseWhenKeyed(() => new PackageReleasedEventV2(
+            Id, Key, version, releasedAt, componentCount, statusId, actor, timestamp));
 
         return Result.Success();
     }
@@ -286,6 +291,24 @@ public sealed class ReleasePackage : StatusTrackedEntity, IHasIdAndKey
     /// </remarks>
     public void Delete(EventActor actor, Instant timestamp) =>
         AddDomainEvent(new PackageDeletedEvent(Id, Key, Version, actor, timestamp));
+
+    /// <summary>
+    /// Raises the event now, or once the save assigns <see cref="Key"/> when the package is not yet persisted —
+    /// the import releases a package it has just assembled, and an event raised before the first save would carry
+    /// Key 0 and precede <see cref="PackageAssembledEvent"/>. <paramref name="createEvent"/> runs at that point, so every
+    /// value it reads other than <see cref="Key"/> and <see cref="Id"/> must be captured before the call.
+    /// </summary>
+    private void RaiseWhenKeyed(Func<DomainEvent> createEvent)
+    {
+        if (Key == 0)
+        {
+            AddPostPersistenceAction(() => AddDomainEvent(createEvent()));
+        }
+        else
+        {
+            AddDomainEvent(createEvent());
+        }
+    }
 
     /// <summary>
     /// Assembles a package from a set of component versions.

@@ -7,6 +7,7 @@ using Wayd.Common.Domain.Enums.ProductManagement;
 using Wayd.Common.Domain.StatusWorkflows.Enums;
 using Wayd.ProductManagement.Domain.Models;
 using Wayd.ProductManagement.Domain.Tests.Data;
+using Wayd.Tests.Shared.Extensions;
 
 namespace Wayd.ProductManagement.Domain.Tests.Sut.Models;
 
@@ -824,6 +825,81 @@ public sealed class IncidentTests
     }
 
     [Fact]
+    public void StatusMoves_BeforePersistence_AreRaisedAfterTheCreationWithTheKey()
+    {
+        // Arrange
+        var incident = NewIncident(Timestamp, startedAt: null);
+        var started = Timestamp.Plus(Duration.FromMinutes(3));
+        var recovered = Timestamp.Plus(Duration.FromMinutes(10));
+
+        // Act
+        incident.BeginResponding(
+            StatusRefFactory.For(StatusCategory.Active, ProductStatusAlias.Responding), EventActor.System, Timestamp, started)
+            .IsSuccess.Should().BeTrue();
+        incident.MarkRecovered(
+            StatusRefFactory.For(StatusCategory.Active, ProductStatusAlias.Resolved), EventActor.System, Timestamp, recovered)
+            .IsSuccess.Should().BeTrue();
+        incident.Close(
+            StatusRefFactory.For(StatusCategory.Done, ProductStatusAlias.Closed), EventActor.System, Timestamp)
+            .IsSuccess.Should().BeTrue();
+
+        var raisedBeforeSave = incident.DomainEvents.Count;
+        incident.SetPrivate(i => i.Key, 731);
+        incident.ExecutePostPersistenceActions();
+
+        // Assert
+        raisedBeforeSave.Should().Be(0);
+        incident.DomainEvents.First().Should().BeOfType<IncidentCreatedEvent>().Which.Key.Should().Be(731);
+        var moves = incident.DomainEvents.Skip(1).Cast<IncidentStatusChangedEvent>().ToList();
+        moves.Select(m => m.ToAlias).Should().Equal(
+            ProductStatusAlias.Responding, ProductStatusAlias.Resolved, ProductStatusAlias.Closed);
+        moves.Should().OnlyContain(m => m.Key == 731);
+        moves[0].ToStartedAt.Should().Be(started);
+        moves[0].ToRecoveredAt.Should().BeNull("a move carries the dates it set, not those of a later one");
+        moves[1].ToRecoveredAt.Should().Be(recovered);
+    }
+
+    [Fact]
+    public void DateChange_BeforePersistence_KeepsItsOwnDates_WhenALaterEditMovesThem()
+    {
+        // Arrange — recovery recorded without leaving the status changes only the dates
+        var incident = NewIncident(Timestamp, startedAt: null);
+        var responding = StatusRefFactory.For(StatusCategory.Active, ProductStatusAlias.Responding);
+        var started = Timestamp.Plus(Duration.FromMinutes(3));
+        var recovered = Timestamp.Plus(Duration.FromMinutes(10));
+
+        // Act
+        incident.BeginResponding(responding, EventActor.System, Timestamp, started);
+        incident.MarkRecovered(responding, EventActor.System, Timestamp, recovered);
+        incident.UpdateDetails(
+            incident.Title,
+            incident.Symptoms,
+            incident.RootCause,
+            incident.SeverityLevelId,
+            Timestamp.Plus(Duration.FromMinutes(1)),
+            started.Plus(Duration.FromMinutes(1)),
+            recovered.Plus(Duration.FromMinutes(1)),
+            [],
+            EventActor.System,
+            Timestamp).IsSuccess.Should().BeTrue();
+        incident.ClearDomainEvents();
+        incident.SetPrivate(i => i.Key, 731);
+        incident.ExecutePostPersistenceActions();
+
+        // Assert
+        incident.DomainEvents.OfType<IncidentStatusChangedEvent>().Should().ContainSingle()
+            .Which.ToStartedAt.Should().Be(started);
+        var timeline = incident.DomainEvents.OfType<IncidentTimelineChangedEvent>().Should().ContainSingle().Subject;
+        timeline.Key.Should().Be(731);
+        timeline.PreviousNoticedAt.Should().Be(Timestamp);
+        timeline.NoticedAt.Should().Be(Timestamp);
+        timeline.PreviousStartedAt.Should().Be(started);
+        timeline.StartedAt.Should().Be(started);
+        timeline.PreviousRecoveredAt.Should().BeNull();
+        timeline.RecoveredAt.Should().Be(recovered);
+    }
+
+    [Fact]
     public void RecordLinkTimelineEntry_ShouldKeepTheTarget()
     {
         // Arrange
@@ -1072,7 +1148,16 @@ public sealed class IncidentTests
         incident.DomainEvents.Should().BeEmpty();
     }
 
-    private static Incident OpenIncident(Instant noticedAt, Instant? startedAt, IReadOnlyCollection<Guid>? releaseIds = null) =>
+    /// <summary>An open incident with a key, as a saved one has, so its status events are raised at once.</summary>
+    private static Incident OpenIncident(Instant noticedAt, Instant? startedAt, IReadOnlyCollection<Guid>? releaseIds = null)
+    {
+        var incident = NewIncident(noticedAt, startedAt, releaseIds);
+        incident.SetPrivate(i => i.Key, 1);
+        return incident;
+    }
+
+    /// <summary>An open incident not yet saved, so it has no key.</summary>
+    private static Incident NewIncident(Instant noticedAt, Instant? startedAt, IReadOnlyCollection<Guid>? releaseIds = null) =>
         Incident.Create(
             "Checkout unavailable",
             "Payments failing in production.",

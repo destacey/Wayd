@@ -146,7 +146,13 @@ public sealed class Version : StatusTrackedEntity, IHasIdAndKey
             return Result.Success();
         }
 
-        AddDomainEvent(new VersionDetailsUpdatedEvent(Id, Key, ProductId, Number, Name, Sequence, actor, timestamp));
+        var productId = ProductId;
+        var updatedNumber = Number;
+        var updatedName = Name;
+        var updatedSequence = Sequence;
+
+        RaiseWhenKeyed(() => new VersionDetailsUpdatedEvent(
+            Id, Key, productId, updatedNumber, updatedName, updatedSequence, actor, timestamp));
 
         return Result.Success();
     }
@@ -206,7 +212,12 @@ public sealed class Version : StatusTrackedEntity, IHasIdAndKey
 
         CutAt = cutAt;
 
-        AddDomainEvent(new VersionCutEventV2(Id, Key, ProductId, productName, Number, cutAt, StatusId, actor, timestamp));
+        var productId = ProductId;
+        var number = Number;
+        var statusId = StatusId;
+
+        RaiseWhenKeyed(() => new VersionCutEventV2(
+            Id, Key, productId, productName, number, cutAt, statusId, actor, timestamp));
 
         return Result.Success();
     }
@@ -244,7 +255,12 @@ public sealed class Version : StatusTrackedEntity, IHasIdAndKey
 
         ReleasedAt = releasedAt;
 
-        AddDomainEvent(new VersionReleasedEventV2(Id, Key, ProductId, productName, Number, releasedAt, StatusId, actor, timestamp));
+        var productId = ProductId;
+        var number = Number;
+        var statusId = StatusId;
+
+        RaiseWhenKeyed(() => new VersionReleasedEventV2(
+            Id, Key, productId, productName, number, releasedAt, statusId, actor, timestamp));
 
         return Result.Success();
     }
@@ -407,6 +423,24 @@ public sealed class Version : StatusTrackedEntity, IHasIdAndKey
         AddDomainEvent(new VersionWithdrawnEvent(Id, Key, ProductId, productName, Number, reason?.Trim(), StatusId, actor, timestamp));
 
         return Result.Success();
+    }
+
+    /// <summary>
+    /// Raises the event now, or once the save assigns <see cref="Key"/> when the version is not yet persisted —
+    /// the import walks a version it has just planned to its shipped status, and an event raised before the first save would carry
+    /// Key 0 and precede <see cref="VersionPlannedEvent"/>. <paramref name="createEvent"/> runs at that point, so every
+    /// value it reads other than <see cref="Key"/> and <see cref="Id"/> must be captured before the call.
+    /// </summary>
+    private void RaiseWhenKeyed(Func<DomainEvent> createEvent)
+    {
+        if (Key == 0)
+        {
+            AddPostPersistenceAction(() => AddDomainEvent(createEvent()));
+        }
+        else
+        {
+            AddDomainEvent(createEvent());
+        }
     }
 
     /// <summary>

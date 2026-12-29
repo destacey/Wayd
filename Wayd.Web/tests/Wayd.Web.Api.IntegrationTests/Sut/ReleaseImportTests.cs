@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Wayd.Common.Application.Imports.Commands;
 using Wayd.Common.Application.Interfaces;
 using Wayd.Common.Domain.Enums.Imports;
+using Wayd.Common.Domain.Events.ProductManagement;
 using Wayd.Common.Domain.ModuleManagement;
 using Wayd.Infrastructure.Auth;
 using Wayd.ProductManagement.Application;
@@ -10,6 +11,7 @@ using Wayd.ProductManagement.Application.Products.Commands;
 using Wayd.ProductManagement.Application.Releases.Commands;
 using Wayd.ProductManagement.Application.Releases.Dtos;
 using Wayd.ProductManagement.Application.Versions.Commands;
+using Wayd.ProductManagement.Application.Versions.Dtos;
 using Wayd.Web.Api.IntegrationTests.Infrastructure;
 using NodaTime;
 
@@ -90,5 +92,60 @@ public sealed class ReleaseImportTests(WaydSqlServerApiFactory factory) : IAsync
         Assert.Contains("has not shipped", rows["r2"].Error);
         Assert.Equal(ImportRowStatus.Succeeded, rows["r1"].Status);
         Assert.Equal(ImportRowStatus.Succeeded, rows["r3"].Status);
+    }
+
+    [Fact]
+    public async Task Import_RecordsAnAnnouncedReleasesActivityFromItsPlanningOn()
+    {
+        // Arrange — a version that has shipped, which an announced release may carry
+        using var scope = _factory.Services.CreateScope();
+        scope.ServiceProvider.GetRequiredService<ICurrentUserInitializer>().SetCurrentUserId(UserId);
+        var dispatcher = scope.ServiceProvider.GetRequiredService<IDispatcher>();
+        var dbContext = scope.ServiceProvider.GetRequiredService<IProductManagementDbContext>();
+
+        var productTypeId = await dbContext.ProductTypes
+            .AsNoTracking()
+            .Where(t => t.IsActive && t.IsReleasable)
+            .Select(t => t.Id)
+            .FirstAsync(TestContext.Current.CancellationToken);
+
+        var product = await dispatcher.Send(
+            new CreateProductCommand($"Announced {Guid.NewGuid():N}"[..24], null, productTypeId, null, null),
+            TestContext.Current.CancellationToken);
+        Assert.True(product.IsSuccess, product.IsFailure ? product.Error : null);
+
+        var shipped = await ImportRuns.SubmitAndWait(scope, new ImportVersionsCommand(
+            [new SubmittedImportRow<ImportVersionDto>("v1", new ImportVersionDto(
+                product.Value.Id, "1.0", null, null, null, Instant.FromUtc(2026, 3, 8, 12, 0), null, null))]));
+        Assert.Equal(ImportProcessStatus.Succeeded, shipped.Status);
+
+        var versionId = await dbContext.Versions
+            .Where(v => v.ProductId == product.Value.Id)
+            .Select(v => v.Id)
+            .SingleAsync(TestContext.Current.CancellationToken);
+        var label = $"2026.4-{Guid.NewGuid():N}"[..15];
+
+        // Act
+        var run = await ImportRuns.SubmitAndWait(scope, new ImportReleasesCommand(
+            [new SubmittedImportRow<ImportReleaseDto>(
+                "r1", Row(label, new LocalDate(2026, 5, 2), versionId) with { Notes = "Spring release." })]));
+
+        // Assert
+        Assert.Equal(ImportProcessStatus.Succeeded, run.Status);
+
+        var release = await dbContext.Releases
+            .AsNoTracking()
+            .Where(r => r.Version == label)
+            .Select(r => new { r.Id, r.Key })
+            .SingleAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            [
+                (nameof(ReleasePlannedEvent), release.Key),
+                (nameof(ReleaseContentsChangedEvent), release.Key),
+                (nameof(ReleaseDetailsUpdatedEvent), release.Key),
+                (nameof(ReleaseReleasedEvent), release.Key),
+            ],
+            await RecordedActivity.Of(scope, release.Id));
     }
 }

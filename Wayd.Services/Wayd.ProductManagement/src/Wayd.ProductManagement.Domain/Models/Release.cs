@@ -249,8 +249,12 @@ public sealed class Release : StatusTrackedEntity, IHasIdAndKey
             _packages.Add(new ReleasePackageInclusion(Id, packageId));
         }
 
-        AddDomainEvent(new ReleaseContentsChangedEvent(
-            Id, Key, Version, _versions.Count, _packages.Count, actor, timestamp));
+        var version = Version;
+        var versionCount = _versions.Count;
+        var packageCount = _packages.Count;
+
+        RaiseWhenKeyed(() => new ReleaseContentsChangedEvent(
+            Id, Key, version, versionCount, packageCount, actor, timestamp));
 
         return Result.Success();
     }
@@ -277,7 +281,13 @@ public sealed class Release : StatusTrackedEntity, IHasIdAndKey
             return Result.Success();
         }
 
-        AddDomainEvent(new ReleaseDetailsUpdatedEvent(Id, Key, ProductId, Version, Name, Sequence, actor, timestamp));
+        var updatedProductId = ProductId;
+        var updatedVersion = Version;
+        var updatedName = Name;
+        var updatedSequence = Sequence;
+
+        RaiseWhenKeyed(() => new ReleaseDetailsUpdatedEvent(
+            Id, Key, updatedProductId, updatedVersion, updatedName, updatedSequence, actor, timestamp));
 
         return Result.Success();
     }
@@ -353,8 +363,14 @@ public sealed class Release : StatusTrackedEntity, IHasIdAndKey
 
         ReleasedDate = releasedDate;
 
-        AddDomainEvent(new ReleaseReleasedEvent(
-            Id, Key, ProductId, Version, releasedDate, _versions.Count, _packages.Count, StatusId, actor, timestamp));
+        var productId = ProductId;
+        var version = Version;
+        var versionCount = _versions.Count;
+        var packageCount = _packages.Count;
+        var statusId = StatusId;
+
+        RaiseWhenKeyed(() => new ReleaseReleasedEvent(
+            Id, Key, productId, version, releasedDate, versionCount, packageCount, statusId, actor, timestamp));
 
         return Result.Success();
     }
@@ -485,6 +501,24 @@ public sealed class Release : StatusTrackedEntity, IHasIdAndKey
         AddDomainEvent(new ReleaseWithdrawnEvent(Id, Key, ProductId, Version, reason?.Trim(), StatusId, actor, timestamp));
 
         return Result.Success();
+    }
+
+    /// <summary>
+    /// Raises the event now, or once the save assigns <see cref="Key"/> when the release is not yet persisted —
+    /// the import fills and announces a release it has just planned, and an event raised before the first save would carry
+    /// Key 0 and precede <see cref="ReleasePlannedEvent"/>. <paramref name="createEvent"/> runs at that point, so every
+    /// value it reads other than <see cref="Key"/> and <see cref="Id"/> must be captured before the call.
+    /// </summary>
+    private void RaiseWhenKeyed(Func<DomainEvent> createEvent)
+    {
+        if (Key == 0)
+        {
+            AddPostPersistenceAction(() => AddDomainEvent(createEvent()));
+        }
+        else
+        {
+            AddDomainEvent(createEvent());
+        }
     }
 
     /// <summary>

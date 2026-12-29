@@ -1,9 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using NodaTime;
 using Wayd.Common.Application.Imports.Commands;
 using Wayd.Common.Application.Interfaces;
 using Wayd.Common.Domain.Enums.Imports;
 using Wayd.Common.Domain.Enums.ProductManagement;
+using Wayd.Common.Domain.Events.ProductManagement;
 using Wayd.Common.Domain.ModuleManagement;
 using Wayd.Infrastructure.Auth;
 using Wayd.ProductManagement.Application;
@@ -81,5 +83,49 @@ public sealed class ReleasePackageImportTests(WaydSqlServerApiFactory factory) :
         Assert.Contains("already exists", rows["p1"].Error);
         Assert.Equal(ImportRowStatus.Succeeded, rows["p2"].Status);
         Assert.Equal(ImportRowStatus.Succeeded, rows["p3"].Status);
+    }
+
+    [Fact]
+    public async Task Import_RecordsAReleasedPackagesActivityFromItsAssemblyOn()
+    {
+        // Arrange
+        using var scope = _factory.Services.CreateScope();
+        scope.ServiceProvider.GetRequiredService<ICurrentUserInitializer>().SetCurrentUserId(UserId);
+        var dbContext = scope.ServiceProvider.GetRequiredService<IProductManagementDbContext>();
+
+        var productTypeId = await dbContext.ProductTypes
+            .AsNoTracking()
+            .Where(t => t.IsActive)
+            .Select(t => t.Id)
+            .FirstAsync(TestContext.Current.CancellationToken);
+
+        var product = await scope.ServiceProvider.GetRequiredService<IDispatcher>().Send(
+            new CreateProductCommand($"Shipped {Guid.NewGuid():N}"[..24], null, productTypeId, null, null),
+            TestContext.Current.CancellationToken);
+        Assert.True(product.IsSuccess, product.IsFailure ? product.Error : null);
+
+        var label = $"PKG-{Guid.NewGuid():N}"[..12];
+
+        // Act
+        var run = await ImportRuns.SubmitAndWait(scope, new ImportReleasePackagesCommand(
+            [new SubmittedImportRow<ImportReleasePackageDto>("p1", new ImportReleasePackageDto(
+                label, null, null, Instant.FromUtc(2026, 3, 8, 12, 0),
+                [new(product.Value.Id, "1.0", ManifestEntryKind.Changed)]))]));
+
+        // Assert
+        Assert.Equal(ImportProcessStatus.Succeeded, run.Status);
+
+        var package = await dbContext.ReleasePackages
+            .AsNoTracking()
+            .Where(p => p.Version == label)
+            .Select(p => new { p.Id, p.Key })
+            .SingleAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            [
+                (nameof(PackageAssembledEvent), package.Key),
+                (nameof(PackageReleasedEventV2), package.Key),
+            ],
+            await RecordedActivity.Of(scope, package.Id));
     }
 }

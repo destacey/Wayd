@@ -10,6 +10,7 @@ using Wayd.Common.Domain.StatusWorkflows.Enums;
 using Wayd.ProductManagement.Domain.Models;
 using Wayd.ProductManagement.Domain.Tests.Data;
 using Wayd.Tests.Shared;
+using Wayd.Tests.Shared.Extensions;
 
 namespace Wayd.ProductManagement.Domain.Tests.Sut.Models;
 
@@ -112,6 +113,43 @@ public sealed class ReleaseTests
         planned.StatusId.Should().Be(proposed.StatusId, "the announcement is its own event");
         planned.StatusCategory.Should().Be(StatusCategory.Proposed);
         sut.DomainEvents.Should().ContainSingle(e => e is ReleaseReleasedEvent);
+    }
+
+    [Fact]
+    public void Changes_BeforeTheFirstSave_AreRaisedAfterThePlanningWithTheKeyTheSaveAssigns()
+    {
+        // Arrange
+        var released = StatusRefFactory.Released();
+        var versionId = Guid.CreateVersion7();
+        var productId = Guid.CreateVersion7();
+        var sut = Release.Create(
+            null, "2026.07", null, null, null,
+            StatusRefFactory.For(StatusCategory.Proposed), EventActor.System, _dateTimeProvider.Now).Value;
+
+        // Act
+        sut.SetContents([versionId], [], [], EventActor.System, _dateTimeProvider.Now);
+        sut.SetContents([versionId, Guid.CreateVersion7()], [Guid.CreateVersion7()], [], EventActor.System, _dateTimeProvider.Now);
+        sut.UpdateDetails("2026.08", "Summer", null, productId, 7, EventActor.System, _dateTimeProvider.Now);
+        sut.MarkReleased(new LocalDate(2026, 7, 31), hasUnreleasedContents: false, released, EventActor.System, _dateTimeProvider.Now);
+        sut.UpdateDetails("2026.09", "Autumn", null, null, 8, EventActor.System, _dateTimeProvider.Now);
+        var raisedBeforeSave = sut.DomainEvents.Count;
+        sut.SetPrivate(r => r.Key, 731);
+        sut.ExecutePostPersistenceActions();
+
+        // Assert — each event describes its own change, not where the release ended up
+        raisedBeforeSave.Should().Be(0);
+        var events = sut.DomainEvents.ToList();
+        events.Should().HaveCount(6);
+        events[0].Should().BeOfType<ReleasePlannedEvent>().Which.Key.Should().Be(731);
+        events[1].Should().BeOfType<ReleaseContentsChangedEvent>().Which.Should().BeEquivalentTo(
+            new { Key = 731, Version = "2026.07", VersionCount = 1, PackageCount = 0 });
+        events[2].Should().BeOfType<ReleaseContentsChangedEvent>().Which.Should().BeEquivalentTo(
+            new { Key = 731, Version = "2026.07", VersionCount = 2, PackageCount = 1 });
+        events[3].Should().BeOfType<ReleaseDetailsUpdatedEvent>().Which.Should().BeEquivalentTo(
+            new { Key = 731, ProductId = (Guid?)productId, Version = "2026.08", Name = "Summer", Sequence = 7L });
+        events[4].Should().BeOfType<ReleaseReleasedEvent>().Which.Should().BeEquivalentTo(
+            new { Key = 731, ProductId = (Guid?)productId, Version = "2026.08", VersionCount = 2, PackageCount = 1, released.StatusId });
+        events[5].Should().BeOfType<ReleaseDetailsUpdatedEvent>().Which.Version.Should().Be("2026.09");
     }
 
     #endregion Create

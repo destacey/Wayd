@@ -62,7 +62,9 @@ vi.mock(import('next/navigation'), () => ({
     push: vi.fn(),
   })) as unknown as typeof import('next/navigation').useRouter,
   useSearchParams: (() =>
-    new URLSearchParams(mockSearch)) as unknown as typeof import('next/navigation').useSearchParams,
+    new URLSearchParams(
+      mockSearch,
+    )) as unknown as typeof import('next/navigation').useSearchParams,
 }))
 
 vi.mock(import('@/src/components/common'), async (importOriginal) => {
@@ -156,8 +158,17 @@ vi.mock(
   import('@/src/components/common/activities'),
   async (importOriginal) => ({
     ...(await importOriginal()),
-    ActivityLogTimeline: (() => (
-      <div>Activity timeline</div>
+    ActivityLogTimeline: (({
+      activities,
+    }: {
+      activities: { id: number; summary: string }[]
+    }) => (
+      <div>
+        Activity timeline
+        {activities.map((activity) => (
+          <p key={activity.id}>{activity.summary}</p>
+        ))}
+      </div>
     )) as unknown as typeof import('@/src/components/common/activities').ActivityLogTimeline,
   }),
 )
@@ -173,6 +184,7 @@ let mockIncidentQuery: IncidentQueryState = { data: incident }
 const mockRefetch = vi.fn()
 const mockUpdateDetails = vi.fn()
 const mockGetActivities = vi.fn()
+let mockActivitiesQuery: Record<string, unknown> = {}
 
 vi.mock(
   import('@/src/store/features/product-management/incidents-api'),
@@ -200,7 +212,7 @@ vi.mock(
       useGetIncidentStatusWorkflowQuery: () => ({ data: undefined }),
       useGetIncidentActivitiesQuery: (...args: unknown[]) => {
         mockGetActivities(...args)
-        return { data: undefined, isLoading: false }
+        return { isLoading: false, isFetching: false, ...mockActivitiesQuery }
       },
       useLazyGetIncidentActivitiesQuery: () => [vi.fn()],
     }) as unknown as typeof import('@/src/store/features/product-management/incidents-api'),
@@ -253,6 +265,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   mockSearch = ''
   mockIncidentQuery = { data: incident }
+  mockActivitiesQuery = {}
   mockUpdateDetails.mockReturnValue({ unwrap: () => Promise.resolve(null) })
 })
 
@@ -339,17 +352,39 @@ describe('IncidentDetailsPage activity', () => {
   it("reads and shows the incident's activity when its section is open", async () => {
     // Arrange
     mockSearch = 'section=activities'
+    const page = {
+      items: [{ id: 1, summary: 'Incident Created' }],
+      totalCount: 1,
+      page: 1,
+      hasNextPage: false,
+    }
+    mockActivitiesQuery = { data: page, currentData: page }
 
     // Act
     await renderPage()
 
     // Assert
-    expect(screen.getByText('Activity timeline')).toBeInTheDocument()
+    expect(screen.getByText('Incident Created')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /export/i })).toBeInTheDocument()
     expect(mockGetActivities).toHaveBeenLastCalledWith(
       expect.objectContaining({ idOrKey: incident.id }),
       { skip: false },
     )
+  })
+
+  it('offers a retry when the activity fails to load, not an empty timeline', async () => {
+    // Arrange
+    mockSearch = 'section=activities'
+    const refetch = vi.fn()
+    mockActivitiesQuery = { error: refused({ status: 500 }), refetch }
+
+    // Act
+    await renderPage()
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
+
+    // Assert
+    expect(screen.queryByText('Activity timeline')).not.toBeInTheDocument()
+    expect(refetch).toHaveBeenCalled()
   })
 
   it('does not read the activity until its section is open', async () => {

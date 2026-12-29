@@ -1,6 +1,10 @@
 'use client'
 
-import { PageActions } from '@/src/components/common'
+import {
+  LoadFailedAlert,
+  loadFailed,
+  PageActions,
+} from '@/src/components/common'
 import {
   ACTIVITY_LOG_PAGE_SIZE,
   ActivityLogExportButton,
@@ -46,7 +50,10 @@ import dayjs, { Dayjs } from 'dayjs'
 import { notFound, useSearchParams } from 'next/navigation'
 import { use, useMemo, useState } from 'react'
 import { caseInsensitiveCompare } from '@/src/components/common/wayd-grid'
-import { MarkdownEditor, MarkdownRenderer } from '@/src/components/common/markdown'
+import {
+  MarkdownEditor,
+  MarkdownRenderer,
+} from '@/src/components/common/markdown'
 import { EmployeeSelect } from '@/src/components/common/organizations'
 import IncidentDiscussion from '@/src/app/product-management/incidents/_components/incident-discussion'
 import IncidentStatusStepper from '@/src/app/product-management/incidents/_components/incident-status-stepper'
@@ -519,7 +526,15 @@ const IncidentDetailsPage = (props: { params: Promise<{ key: string }> }) => {
           }
 
           if (section === IncidentSection.Activities) {
-            return <ActivityLogTimeline {...activityLog.timelineProps} />
+            return !activitiesQuery.currentData &&
+              loadFailed(activitiesQuery) ? (
+              <LoadFailedAlert
+                query={activitiesQuery}
+                title="The activity could not be loaded."
+              />
+            ) : (
+              <ActivityLogTimeline {...activityLog.timelineProps} />
+            )
           }
 
           if (editing) {
@@ -589,7 +604,10 @@ const IncidentDetailsPage = (props: { params: Promise<{ key: string }> }) => {
                     name="reportedByEmployeeId"
                     label="Reported by"
                     rules={[
-                      { required: true, message: 'Who reported it is required.' },
+                      {
+                        required: true,
+                        message: 'Who reported it is required.',
+                      },
                     ]}
                   >
                     <EmployeeSelect employees={editEmployeeOptions} />

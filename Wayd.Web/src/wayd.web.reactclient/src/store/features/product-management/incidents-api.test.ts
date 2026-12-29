@@ -10,6 +10,11 @@ const getIncident = vi.fn()
 const updateDetails = vi.fn()
 const applyAction = vi.fn()
 const createIncident = vi.fn()
+const getActivities = vi.fn()
+const createTeamsChat = vi.fn()
+const linkTeamsChat = vi.fn()
+const manageWorkItems = vi.fn()
+const addTimelineNote = vi.fn()
 const getProduct = vi.fn()
 const getRelease = vi.fn()
 
@@ -20,6 +25,13 @@ vi.mock(import('@/src/services/api/incidents'), async (importOriginal) => ({
   incidentsApplyIncidentWorkflowAction: (...args: unknown[]) =>
     applyAction(...args),
   incidentsCreate: (...args: unknown[]) => createIncident(...args),
+  incidentsGetActivities: (...args: unknown[]) => getActivities(...args),
+  incidentsCreateTeamsChat: (...args: unknown[]) => createTeamsChat(...args),
+  incidentsLinkTeamsChat: (...args: unknown[]) => linkTeamsChat(...args),
+  incidentsManageIncidentWorkItems: (...args: unknown[]) =>
+    manageWorkItems(...args),
+  incidentsAddIncidentTimelineNote: (...args: unknown[]) =>
+    addTimelineNote(...args),
 }))
 
 vi.mock(import('@/src/services/api/products'), async (importOriginal) => ({
@@ -61,6 +73,71 @@ describe('incidentsApi', () => {
     getIncident.mockResolvedValue(incident)
     getProduct.mockResolvedValue({ id: 'product-1', key: 42 })
     getRelease.mockResolvedValue({ id: 'release-1', key: 3 })
+  })
+
+  describe("an incident's Activity", () => {
+    const { endpoints } = incidentsApi
+
+    it.each([
+      [
+        'an edit',
+        updateDetails,
+        () => endpoints.updateIncidentDetails.initiate({ id: ID } as never),
+      ],
+      [
+        'a status move',
+        applyAction,
+        () =>
+          endpoints.applyIncidentWorkflowAction.initiate({
+            id: ID,
+            idOrKey: KEY,
+            request: {} as never,
+          }),
+      ],
+      [
+        'creating its Teams chat',
+        createTeamsChat,
+        () => endpoints.createIncidentTeamsChat.initiate({ id: ID } as never),
+      ],
+      [
+        'linking its Teams chat',
+        linkTeamsChat,
+        () => endpoints.linkIncidentTeamsChat.initiate({ id: ID } as never),
+      ],
+      [
+        'a change to its work items',
+        manageWorkItems,
+        () =>
+          endpoints.manageIncidentWorkItems.initiate({
+            incidentId: ID,
+          } as never),
+      ],
+      [
+        'a timeline note',
+        addTimelineNote,
+        () =>
+          endpoints.addIncidentTimelineNote.initiate({
+            incidentId: ID,
+          } as never),
+      ],
+    ])('refetches after %s', async (_, call, change) => {
+      // Arrange — the incident page reads its Activity by id.
+      call.mockResolvedValue(null)
+      getActivities.mockResolvedValue({ items: [], totalCount: 0 })
+      const store = createStore()
+      await store.dispatch(
+        endpoints.getIncidentActivities.initiate({ idOrKey: ID }),
+      )
+      getActivities.mockClear()
+
+      // Act
+      await store.dispatch(change() as never)
+      await flush()
+
+      // Assert
+      expect(call).toHaveBeenCalledTimes(1)
+      expect(getActivities).toHaveBeenCalledTimes(1)
+    })
   })
 
   describe('updateIncidentDetails', () => {

@@ -2,6 +2,12 @@
 
 import { PageActions } from '@/src/components/common'
 import {
+  ACTIVITY_LOG_PAGE_SIZE,
+  ActivityLogExportButton,
+  ActivityLogTimeline,
+  useActivityLog,
+} from '@/src/components/common/activities'
+import {
   RecordLayout,
   RecordLoading,
   RecordSection,
@@ -13,8 +19,10 @@ import { authorizePage, requireFeatureFlag } from '@/src/components/hoc'
 import { useDocumentTitle } from '@/src/hooks'
 import {
   useApplyIncidentWorkflowActionMutation,
+  useGetIncidentActivitiesQuery,
   useGetIncidentQuery,
   useGetIncidentWorkflowActionsQuery,
+  useLazyGetIncidentActivitiesQuery,
   useUpdateIncidentDetailsMutation,
 } from '@/src/store/features/product-management/incidents-api'
 import { FollowOwnerTypes } from '@/src/store/features/common/follows-api'
@@ -35,7 +43,7 @@ import {
 import type { MenuProps } from 'antd'
 import type { ItemType } from 'antd/es/menu/interface'
 import dayjs, { Dayjs } from 'dayjs'
-import { notFound } from 'next/navigation'
+import { notFound, useSearchParams } from 'next/navigation'
 import { use, useMemo, useState } from 'react'
 import { caseInsensitiveCompare } from '@/src/components/common/wayd-grid'
 import { MarkdownEditor, MarkdownRenderer } from '@/src/components/common/markdown'
@@ -68,6 +76,7 @@ enum IncidentSection {
   Overview = 'overview',
   WorkItems = 'work-items',
   Discussion = 'discussion',
+  Activities = 'activities',
 }
 
 const incidentSections: RecordSection[] = [
@@ -79,6 +88,7 @@ const incidentSections: RecordSection[] = [
     label: 'Discussion',
     hideHeading: true,
   },
+  { id: IncidentSection.Activities, label: 'Activity' },
 ]
 
 const IncidentDetailsPage = (props: { params: Promise<{ key: string }> }) => {
@@ -122,6 +132,24 @@ const IncidentDetailsPage = (props: { params: Promise<{ key: string }> }) => {
     label: employee.displayName,
     value: employee.id,
   }))
+
+  // The active section lives in the URL (?section=), owned by RecordLayout. Read
+  // here to hold the activity query back until its section is open.
+  const searchParams = useSearchParams()
+  const activeSection = searchParams.get('section') ?? IncidentSection.Overview
+
+  const activitiesQuery = useGetIncidentActivitiesQuery(
+    { idOrKey: incident?.id ?? '', page: 1, pageSize: ACTIVITY_LOG_PAGE_SIZE },
+    { skip: !incident?.id || activeSection !== IncidentSection.Activities },
+  )
+  const [fetchActivityLogPage] = useLazyGetIncidentActivitiesQuery()
+
+  const activityLog = useActivityLog({
+    idOrKey: incident?.id,
+    query: activitiesQuery,
+    fetchPage: fetchActivityLogPage,
+    exportFilename: `incident-${incident?.key ?? key}-activity`,
+  })
 
   useDocumentTitle(incident ? `Incident ${incident.key}` : 'Incident')
 
@@ -469,6 +497,11 @@ const IncidentDetailsPage = (props: { params: Promise<{ key: string }> }) => {
             employees={employeeOptions}
           />
         }
+        sectionActions={
+          !editing && activeSection === IncidentSection.Activities ? (
+            <ActivityLogExportButton activityLog={activityLog} />
+          ) : undefined
+        }
       >
         {(section) => {
           if (section === IncidentSection.WorkItems) {
@@ -483,6 +516,10 @@ const IncidentDetailsPage = (props: { params: Promise<{ key: string }> }) => {
 
           if (section === IncidentSection.Discussion) {
             return <IncidentDiscussion incident={incident} />
+          }
+
+          if (section === IncidentSection.Activities) {
+            return <ActivityLogTimeline {...activityLog.timelineProps} />
           }
 
           if (editing) {

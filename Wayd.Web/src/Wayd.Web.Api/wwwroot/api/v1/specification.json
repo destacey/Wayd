@@ -15377,7 +15377,7 @@
           "Incidents"
         ],
         "summary": "Get one incident by id or key.",
-        "description": "Accepts the incident's UUID or numeric key. Returns its details, severity, status, people, products and releases, response dates and Teams chat. Its lifecycle moves come from the workflow-actions endpoint, its timeline from timeline-notes and timeline-link-entries, and its linked work items from work-items.",
+        "description": "Accepts the incident's UUID or numeric key. Returns its details, severity, status, people, products and releases, response dates and Teams chat. Its lifecycle moves come from the workflow-actions endpoint, its timeline from timeline-notes and timeline-link-entries, its linked work items from work-items, and its recorded changes from activities.",
         "operationId": "Incidents_GetIncident",
         "parameters": [
           {
@@ -15406,6 +15406,81 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/product-management/incidents/{idOrKey}/activities": {
+      "get": {
+        "tags": [
+          "Incidents"
+        ],
+        "summary": "Get an incident's activity history, newest first: every change recorded on the incident — details, severity, people, products and releases, dates, status, timeline notes, links and Teams chat.",
+        "description": "Each entry has a `category` (Created, Updated, ScheduleChanged, StatusChanged, StateChanged, Health, Removed, Baseline), an `actorKind` (User, System, Import, Sync, Anonymous) with the acting `employee` when there is one, a `timestamp`, a one-line `summary`, and a `payload`: the event's fields as a JSON string. A change carries both ends, the value before and after. People in a payload are employee ids, not user ids. A Baseline entry marks where tracking began for a record that already existed, holding what it looked like then; nothing before it was recorded. An entry with `isRelated: true` was raised on another record and is listed here because it concerns this one; `raisedOn` names that record, or is null where it could not be resolved (typically removed since). Paged: the response carries `totalCount` and `hasNextPage`.",
+        "operationId": "Incidents_GetActivities",
+        "parameters": [
+          {
+            "name": "idOrKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResponseOfActivityLogDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }

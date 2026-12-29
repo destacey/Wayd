@@ -25637,6 +25637,11 @@ export type IncidentsGetIncidentFiguresParams = {
   severityLevelId?: string[];
 };
 
+export type IncidentsGetActivitiesParams = {
+  page?: number;
+  pageSize?: number;
+};
+
 export type IncidentsImportParams = {
   submissionGroupId?: string;
   validateOnly?: boolean;

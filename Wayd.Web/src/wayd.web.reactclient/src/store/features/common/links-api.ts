@@ -6,6 +6,11 @@ import {
 } from '@/src/services/api/links'
 import { LinkRequest, RecordLinksDto } from '@/src/services/api/wayd.schemas'
 import { apiSlice } from '../apiSlice'
+import {
+  type DiscussionChannelType,
+  DiscussionChannelTypes,
+  discussionTag,
+} from './discussion-tags'
 import { fromApi, unlessRefused } from '../from-api'
 import { QueryTags } from '../query-tags'
 
@@ -44,18 +49,32 @@ const ownerTag = ({ ownerType, ownerId }: LinkOwner) => ({
   id: `${ownerType}:${ownerId}`,
 })
 
+/** The conversation of each kind of record that can carry both links and one. */
+const conversationOf: Partial<Record<LinkOwnerType, DiscussionChannelType>> = {
+  [LinkOwnerTypes.Project]: DiscussionChannelTypes.Project,
+  [LinkOwnerTypes.Incident]: DiscussionChannelTypes.Incident,
+}
+
 /**
  * What changing a record's links refreshes: the links, the record's Activity,
- * where every link event is filed, and an incident's timeline, which records
- * each change as an entry.
+ * where every link event is filed, its conversation, which shows its Activity
+ * between the messages, and an incident's timeline, which records each change
+ * as an entry.
  */
-const ownerWriteTags = (owner: LinkOwner) => [
-  ownerTag(owner),
-  { type: QueryTags.ActivityLog, id: owner.ownerId },
-  ...(owner.ownerType === LinkOwnerTypes.Incident
-    ? [{ type: QueryTags.IncidentTimelineLinkEntries, id: owner.ownerId }]
-    : []),
-]
+const ownerWriteTags = (owner: LinkOwner) => {
+  const channelType = conversationOf[owner.ownerType]
+
+  return [
+    ownerTag(owner),
+    { type: QueryTags.ActivityLog, id: owner.ownerId },
+    ...(channelType
+      ? [discussionTag({ channelType, ownerId: owner.ownerId })]
+      : []),
+    ...(owner.ownerType === LinkOwnerTypes.Incident
+      ? [{ type: QueryTags.IncidentTimelineLinkEntries, id: owner.ownerId }]
+      : []),
+  ]
+}
 
 export const linksApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({

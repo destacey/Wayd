@@ -19,6 +19,10 @@ import {
 import type { FilterOptionsSource } from '@/src/components/common/wayd-grid'
 import { useAppDispatch } from '@/src/hooks'
 import { apiSlice } from '../apiSlice'
+import {
+  DiscussionChannelTypes,
+  discussionTag,
+} from '../common/discussion-tags'
 import { filterOptionsLoader } from '../common/filter-options-source'
 import { QueryTags } from '../query-tags'
 import { fromApi, unlessRefused } from '../from-api'
@@ -63,11 +67,12 @@ export interface GetIncidentFilterOptionsRequest {
 const activeIncidentHolderTags = [QueryTags.Product, QueryTags.Release]
 
 /**
- * The incident's Activity, which every change to it adds to. The detail page reads Activity by the
- * incident's id.
+ * What every change to an incident adds to: its Activity, and its conversation, which shows those changes
+ * between the messages. The detail page reads both by the incident's id.
  */
 const incidentActivityTags = (id: string) => [
   { type: QueryTags.ActivityLog, id },
+  discussionTag({ channelType: DiscussionChannelTypes.Incident, ownerId: id }),
 ]
 
 export const incidentsApi = apiSlice.injectEndpoints({

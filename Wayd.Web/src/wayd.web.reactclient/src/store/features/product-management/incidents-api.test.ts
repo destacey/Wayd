@@ -1,5 +1,7 @@
 import { configureStore } from '@reduxjs/toolkit'
 import { apiSlice } from '../apiSlice'
+import { DiscussionChannelTypes } from '../common/discussion-tags'
+import { discussionsApi } from '../common/discussions-api'
 import { incidentsApi } from './incidents-api'
 import { productsApi } from './products-api'
 import { releasesApi } from './releases-api'
@@ -15,6 +17,7 @@ const createTeamsChat = vi.fn()
 const linkTeamsChat = vi.fn()
 const manageWorkItems = vi.fn()
 const addTimelineNote = vi.fn()
+const getDiscussionEntries = vi.fn()
 const getProduct = vi.fn()
 const getRelease = vi.fn()
 
@@ -32,6 +35,11 @@ vi.mock(import('@/src/services/api/incidents'), async (importOriginal) => ({
     manageWorkItems(...args),
   incidentsAddIncidentTimelineNote: (...args: unknown[]) =>
     addTimelineNote(...args),
+}))
+
+vi.mock(import('@/src/services/api/discussions'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  discussionsGetEntries: (...args: unknown[]) => getDiscussionEntries(...args),
 }))
 
 vi.mock(import('@/src/services/api/products'), async (importOriginal) => ({
@@ -75,7 +83,7 @@ describe('incidentsApi', () => {
     getRelease.mockResolvedValue({ id: 'release-1', key: 3 })
   })
 
-  describe("an incident's Activity", () => {
+  describe("an incident's Activity and conversation", () => {
     const { endpoints } = incidentsApi
 
     it.each([
@@ -120,15 +128,26 @@ describe('incidentsApi', () => {
             incidentId: ID,
           } as never),
       ],
-    ])('refetches after %s', async (_, call, change) => {
-      // Arrange — the incident page reads its Activity by id.
+    ])('refetch after %s', async (_, call, change) => {
+      // Arrange — the incident page reads both by id.
       call.mockResolvedValue(null)
       getActivities.mockResolvedValue({ items: [], totalCount: 0 })
       const store = createStore()
       await store.dispatch(
         endpoints.getIncidentActivities.initiate({ idOrKey: ID }),
       )
+      getDiscussionEntries.mockResolvedValue({ items: [], nextCursor: null })
+      const conversation = (ownerId: string) =>
+        store.dispatch(
+          discussionsApi.endpoints.getDiscussionEntries.initiate({
+            channelType: DiscussionChannelTypes.Incident,
+            ownerId,
+          } as never),
+        )
+      await conversation(ID)
+      await conversation('another-incident')
       getActivities.mockClear()
+      getDiscussionEntries.mockClear()
 
       // Act
       await store.dispatch(change() as never)
@@ -137,6 +156,12 @@ describe('incidentsApi', () => {
       // Assert
       expect(call).toHaveBeenCalledTimes(1)
       expect(getActivities).toHaveBeenCalledTimes(1)
+      expect(getDiscussionEntries).toHaveBeenCalledTimes(1)
+      expect(getDiscussionEntries).toHaveBeenCalledWith(
+        DiscussionChannelTypes.Incident,
+        ID,
+        expect.anything(),
+      )
     })
   })
 

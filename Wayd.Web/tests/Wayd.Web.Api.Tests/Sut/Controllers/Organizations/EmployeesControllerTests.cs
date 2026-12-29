@@ -15,6 +15,8 @@ using Wayd.Organization.Application.Teams.Dtos;
 using Wayd.Organization.Application.Teams.Queries;
 using Wayd.Web.Api.Controllers.Organizations;
 using Wayd.Web.Api.Models.Organizations.Employees;
+using Wayd.Work.Application.WorkItems.Dtos;
+using Wayd.Work.Application.WorkItems.Queries;
 
 namespace Wayd.Web.Api.Tests.Sut.Controllers.Organizations;
 
@@ -103,6 +105,26 @@ public sealed class EmployeesControllerTests
             .GetMock<IDispatcher>()
             .Verify(d => d.Send(It.Is<EmployeeExistsQuery>(q => q.EmployeeId == employeeId), It.IsAny<CancellationToken>()), Times.Once);
         VerifyNeverSent<DeleteEmployeeCommand>();
+    }
+
+    [Fact]
+    public async Task GetEmployeeWorkSummary_ReturnsTheEmployeesSummary()
+    {
+        // Arrange
+        var employeeId = Guid.NewGuid();
+        var expected = new EmployeeWorkSummaryDto { OpenWorkItemsCount = 4, CycleTime = CycleTimeSummary.Of([2, 6]) };
+        _mocker
+            .GetMock<IDispatcher>()
+            .Setup(d => d.Send(new GetEmployeeWorkSummaryQuery(employeeId), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(expected);
+
+        var controller = CreateController();
+
+        // Act
+        var result = await controller.GetEmployeeWorkSummary(employeeId, TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Result.Should().BeOfType<OkObjectResult>().Which.Value.Should().BeSameAs(expected);
     }
 
     [Fact]

@@ -4336,7 +4336,7 @@
           "Me"
         ],
         "summary": "Get the work items assigned to you.",
-        "description": "Your tickets: the backlog-level (Requirement tier) work items assigned to your employee across every workspace; epics, features and tasks are left out. `statusCategories` narrows them to any of the codes `Proposed`, `Active`, `Done` and `Removed` — pass `Proposed` and `Active` for open work. `doneFrom` and `doneTo` keep only work items finished in that window, so either one leaves out work not yet done; a time without a zone is read as UTC. Needs the Work Items view permission. Returns 404 when your account is not linked to an employee.",
+        "description": "Your tickets: the backlog-level (Requirement tier) work items assigned to your employee across every workspace; epics, features and tasks are left out. `statusCategories` narrows them to any of the codes `Proposed`, `Active`, `Done` and `Removed` — pass `Proposed` and `Active` for open work. `doneFrom` and `doneTo` keep only work items finished in that window, so either one leaves out work not yet done; a time without a zone is read as UTC. When only the number done is needed, use Me_GetDoneWorkItemCount. Needs the Work Items view permission. Returns 404 when your account is not linked to an employee.",
         "operationId": "Me_GetWorkItems",
         "parameters": [
           {
@@ -4385,6 +4385,67 @@
                   "items": {
                     "$ref": "#/components/schemas/WorkItemListDto"
                   }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/me/work-items/done-count": {
+      "get": {
+        "tags": [
+          "Me"
+        ],
+        "summary": "Count the work items assigned to you that are done.",
+        "description": "Returns `count`, the number of backlog-level (Requirement tier) work items assigned to your employee in a Done status category. `doneFrom` and `doneTo` count only those finished in that window, both ends included; leave either out for no limit on that side, or both to count all time. A time without a zone is read as UTC. Needs the Work Items view permission. Me_GetWorkItems lists the items. Returns 404 when your account is not linked to an employee.",
+        "operationId": "Me_GetDoneWorkItemCount",
+        "parameters": [
+          {
+            "name": "doneFrom",
+            "in": "query",
+            "schema": {
+              "type": [
+                "null",
+                "string"
+              ],
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "doneTo",
+            "in": "query",
+            "schema": {
+              "type": [
+                "null",
+                "string"
+              ],
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkItemCountDto"
                 }
               }
             }
@@ -40888,7 +40949,7 @@
           "Employees"
         ],
         "summary": "Get the work items assigned to an employee.",
-        "description": "Takes the employee's UUID `id` and returns the backlog-level (Requirement tier) work items assigned to them across every workspace; epics, features and tasks are left out. `statusCategories` narrows them to any of the codes `Proposed`, `Active`, `Done` and `Removed`. `doneFrom` and `doneTo` keep only work items finished in that window, so either one leaves out work not yet done; a time without a zone is read as UTC. Needs the Work Items view permission.",
+        "description": "Takes the employee's UUID `id` and returns the backlog-level (Requirement tier) work items assigned to them across every workspace; epics, features and tasks are left out. `statusCategories` narrows them to any of the codes `Proposed`, `Active`, `Done` and `Removed`. `doneFrom` and `doneTo` keep only work items finished in that window, so either one leaves out work not yet done; a time without a zone is read as UTC. When only the open count or the recent average cycle time is needed, use Employees_GetWorkItemsSummary. Needs the Work Items view permission.",
         "operationId": "Employees_GetEmployeeWorkItems",
         "parameters": [
           {
@@ -40946,6 +41007,54 @@
                   "items": {
                     "$ref": "#/components/schemas/WorkItemListDto"
                   }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/organization/employees/{id}/work-items/summary": {
+      "get": {
+        "tags": [
+          "Employees"
+        ],
+        "summary": "Get an employee's open work item count and recent cycle time.",
+        "description": "Takes the employee's UUID `id`. Returns figures for the Requirement-tier work items assigned to them, without the items: `openWorkItemsCount`, those in a Proposed or Active status category, and `cycleTime`, over those done in the 90 days before today, through today, in the system time zone — the range the employee's cycle time report uses when given no dates. Items never activated, or done no later than they were activated, have no cycle time and are not counted in it. An unknown employee gets a count of zero and no average. Employees_GetWorkItems lists the items, and Employees_GetCycleTimeWorkItems those behind the cycle time. Needs the Work Items view permission.",
+        "operationId": "Employees_GetEmployeeWorkSummary",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeWorkSummaryDto"
                 }
               }
             }
@@ -42722,7 +42831,7 @@
           "Teams"
         ],
         "summary": "Get a team's open backlog in rank order.",
-        "description": "Takes the team's UUID or `code`. Returns the team's Requirement-tier work items (such as user stories and bugs) in a Proposed or Active status category, sorted by stack rank, each with its 1-based `rank`, `parentRank`, workspace, type, status, parent, sprint, assignee, project and its Story Points, Effort and Size estimates. Portfolio-tier items (epics, features) are not listed. An unknown team returns an empty list. To grade the backlog, use Teams_GetBacklogHealth.",
+        "description": "Takes the team's UUID or `code`. Returns the team's Requirement-tier work items (such as user stories and bugs) in a Proposed or Active status category, sorted by stack rank, each with its 1-based `rank`, `parentRank`, workspace, type, status, parent, sprint, assignee, project and its Story Points, Effort and Size estimates. Portfolio-tier items (epics, features) are not listed. An unknown team returns an empty list. When only the number of items is needed, use Teams_GetBacklogCount; to grade the backlog, use Teams_GetBacklogHealth.",
         "operationId": "Teams_GetTeamBacklog",
         "parameters": [
           {
@@ -42750,6 +42859,53 @@
           },
           "400": {
             "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/organization/teams/{idOrCode}/backlog/count": {
+      "get": {
+        "tags": [
+          "Teams"
+        ],
+        "summary": "Count a team's open backlog.",
+        "description": "Takes the team's UUID or `code`. Returns `count`, the number of work items the team's backlog lists: its Requirement-tier work items in a Proposed or Active status category. An unknown team counts zero; returns 404 when the value is neither a UUID nor a valid team code. Teams_GetBacklog lists the items.",
+        "operationId": "Teams_GetTeamBacklogCount",
+        "parameters": [
+          {
+            "name": "idOrCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkItemCountDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/json": {
                 "schema": {
@@ -71249,6 +71405,30 @@
         },
         "additionalProperties": false,
         "description": "A stretch of days an employee is away from every team they are allocated to: leave, business travel, training."
+      },
+      "EmployeeWorkSummaryDto": {
+        "required": [
+          "cycleTime",
+          "openWorkItemsCount"
+        ],
+        "type": "object",
+        "properties": {
+          "openWorkItemsCount": {
+            "type": "integer",
+            "description": "Requirement-tier work items assigned to the employee in a Proposed or Active status category.",
+            "format": "int32"
+          },
+          "cycleTime": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CycleTimeSummary"
+              }
+            ],
+            "description": "The cycle time of the work items the employee's cycle time report covers by default: those done in the\n90 days before today, through today, in the system time zone. Items without a cycle time, never activated or\ndone no later than they were activated, are not counted here, though the\ncycle time endpoint still returns them."
+          }
+        },
+        "additionalProperties": false,
+        "description": "An employee's assigned work in figures only, without the work items behind them."
       },
       "EndBusinessOrganizationRequest": {
         "required": [
@@ -108190,6 +108370,21 @@
         },
         "additionalProperties": false,
         "description": "An open requirement-level work item in a team's backlog, ranked within it; returned by the team backlog operation."
+      },
+      "WorkItemCountDto": {
+        "required": [
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "description": "The number of work items the list would return.",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "description": "How many work items a list holds, for a reader that shows only the number."
       },
       "WorkItemDetailsDto": {
         "required": [

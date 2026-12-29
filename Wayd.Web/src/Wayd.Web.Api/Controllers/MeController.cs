@@ -143,7 +143,7 @@ public class MeController(IDispatcher dispatcher, IUserService userService, ICur
     [MustHavePermission(ApplicationAction.View, ApplicationResource.WorkItems)]
     [EndpointSummary("Get the work items assigned to you.")]
     [EndpointDescription(
-        "Your tickets: the backlog-level (Requirement tier) work items assigned to your employee across every workspace; epics, features and tasks are left out. `statusCategories` narrows them to any of the codes `Proposed`, `Active`, `Done` and `Removed` — pass `Proposed` and `Active` for open work. `doneFrom` and `doneTo` keep only work items finished in that window, so either one leaves out work not yet done; a time without a zone is read as UTC. Needs the Work Items view permission. Returns 404 when your account is not linked to an employee.")]
+        "Your tickets: the backlog-level (Requirement tier) work items assigned to your employee across every workspace; epics, features and tasks are left out. `statusCategories` narrows them to any of the codes `Proposed`, `Active`, `Done` and `Removed` — pass `Proposed` and `Active` for open work. `doneFrom` and `doneTo` keep only work items finished in that window, so either one leaves out work not yet done; a time without a zone is read as UTC. When only the number done is needed, use Me_GetDoneWorkItemCount. Needs the Work Items view permission. Returns 404 when your account is not linked to an employee.")]
     [McpTool("Me_GetWorkItems", "List my work items")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -158,6 +158,27 @@ public class MeController(IDispatcher dispatcher, IUserService userService, ICur
 
         return Ok(await _dispatcher.Send(
             new GetEmployeeWorkItemsQuery(employeeId, statusCategories, UtcQueryTime.ToInstant(doneFrom), UtcQueryTime.ToInstant(doneTo)),
+            cancellationToken));
+    }
+
+    [HttpGet("work-items/done-count")]
+    [MustHavePermission(ApplicationAction.View, ApplicationResource.WorkItems)]
+    [EndpointSummary("Count the work items assigned to you that are done.")]
+    [EndpointDescription(
+        "Returns `count`, the number of backlog-level (Requirement tier) work items assigned to your employee in a Done status category. `doneFrom` and `doneTo` count only those finished in that window, both ends included; leave either out for no limit on that side, or both to count all time. A time without a zone is read as UTC. Needs the Work Items view permission. Me_GetWorkItems lists the items. Returns 404 when your account is not linked to an employee.")]
+    [McpTool("Me_GetDoneWorkItemCount", "Count my done work items")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<WorkItemCountDto>> GetDoneWorkItemCount(
+        [FromQuery] DateTime? doneFrom,
+        [FromQuery] DateTime? doneTo,
+        CancellationToken cancellationToken)
+    {
+        if (await _currentPrincipal.GetEmployeeId(cancellationToken) is not { } employeeId)
+            return NotLinked();
+
+        return Ok(await _dispatcher.Send(
+            new GetEmployeeDoneWorkItemCountQuery(employeeId, UtcQueryTime.ToInstant(doneFrom), UtcQueryTime.ToInstant(doneTo)),
             cancellationToken));
     }
 

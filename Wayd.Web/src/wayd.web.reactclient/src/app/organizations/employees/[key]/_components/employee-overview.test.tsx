@@ -5,14 +5,13 @@ import userEvent from '@testing-library/user-event'
 import EmployeeOverview from './employee-overview'
 import {
   useGetDirectReportsQuery,
-  useGetEmployeeWorkItemsQuery,
+  useGetEmployeeWorkSummaryQuery,
 } from '@/src/store/features/organizations/employee-api'
 import { useGetEmployeeTeamMembershipsQuery } from '@/src/store/features/organization/team-members-api'
-import { StatusCategory } from '@/src/services/api/wayd.schemas'
 
 vi.mock('@/src/store/features/organizations/employee-api', () => ({
   useGetDirectReportsQuery: vi.fn(),
-  useGetEmployeeWorkItemsQuery: vi.fn(),
+  useGetEmployeeWorkSummaryQuery: vi.fn(),
 }))
 
 vi.mock('@/src/store/features/organization/team-members-api', () => ({
@@ -20,7 +19,7 @@ vi.mock('@/src/store/features/organization/team-members-api', () => ({
 }))
 
 const mockReports = useGetDirectReportsQuery as unknown as Mock
-const mockWorkItems = useGetEmployeeWorkItemsQuery as unknown as Mock
+const mockSummary = useGetEmployeeWorkSummaryQuery as unknown as Mock
 const mockTeams = useGetEmployeeTeamMembershipsQuery as unknown as Mock
 
 const employee = { id: 'e1', displayName: 'Ada Lovelace' } as any
@@ -31,13 +30,14 @@ const renderOverview = () =>
     <EmployeeOverview employee={employee} onNavigateToSection={navigate} />,
   )
 
-/** Assigned and completed work come from the same hook, keyed by status filter. */
-const setWorkItems = ({ open = [] as any[], completed = [] as any[] } = {}) => {
-  mockWorkItems.mockImplementation((args: any) =>
-    args.statusCategories?.includes(StatusCategory.Done)
-      ? { data: completed, isLoading: false }
-      : { data: open, isLoading: false },
-  )
+const setSummary = ({
+  open = 0,
+  averageCycleTimeDays = null as number | null,
+} = {}) => {
+  mockSummary.mockReturnValue({
+    data: { openWorkItemsCount: open, cycleTime: { averageCycleTimeDays } },
+    isLoading: false,
+  })
 }
 
 describe('EmployeeOverview', () => {
@@ -45,7 +45,7 @@ describe('EmployeeOverview', () => {
     vi.clearAllMocks()
     mockTeams.mockReturnValue({ data: [], isLoading: false })
     mockReports.mockReturnValue({ data: [], isLoading: false })
-    setWorkItems()
+    setSummary()
   })
 
   it('omits the direct reports block and tile when there are none', () => {
@@ -146,7 +146,7 @@ describe('EmployeeOverview', () => {
 
   it('shows the assigned work items tile when work is assigned', () => {
     // Arrange
-    setWorkItems({ open: [{ key: 'PLT-1' }, { key: 'PLT-2' }] })
+    setSummary({ open: 2 })
 
     // Act
     renderOverview()
@@ -164,15 +164,9 @@ describe('EmployeeOverview', () => {
     expect(screen.queryByText('Avg Cycle Time')).toBeNull()
   })
 
-  it('averages cycle time over completed work, ignoring items without one', () => {
-    // Arrange — 4 and 6 average to 5.0; the third item has no cycle time
-    setWorkItems({
-      completed: [
-        { key: 'PLT-1', cycleTime: 4 },
-        { key: 'PLT-2', cycleTime: 6 },
-        { key: 'PLT-3' },
-      ],
-    })
+  it('shows the average cycle time of recently completed work', () => {
+    // Arrange
+    setSummary({ averageCycleTimeDays: 5 })
 
     // Act
     renderOverview()
@@ -190,7 +184,7 @@ describe('EmployeeOverview', () => {
   it('navigates to the section a tile summarises', async () => {
     // Arrange
     const user = userEvent.setup()
-    setWorkItems({ open: [{ key: 'PLT-1' }] })
+    setSummary({ open: 1 })
     renderOverview()
 
     // Act
@@ -229,19 +223,84 @@ describe('EmployeeOverview', () => {
     expect(screen.queryByRole('button', { name: 'Direct Reports' })).toBeNull()
   })
 
-  it('requests completed work from the last 90 days', () => {
+  it('asks for the work summary of this employee', () => {
     // Arrange / Act
     renderOverview()
 
-    // Assert — matches the cycle time report's own default window
-    const doneCall = mockWorkItems.mock.calls.find((c) =>
-      c[0].statusCategories?.includes(StatusCategory.Done),
-    )
-    const doneFrom = new Date(doneCall![0].doneFrom)
-    const daysAgo = Math.round(
-      (Date.now() - doneFrom.getTime()) / (1000 * 60 * 60 * 24),
-    )
-    expect(daysAgo).toBeGreaterThanOrEqual(89)
-    expect(daysAgo).toBeLessThanOrEqual(91)
+    // Assert
+    expect(mockSummary).toHaveBeenCalledWith('e1', { skip: false })
+  })
+
+  it('draws both work tiles without figures while the summary loads', () => {
+    // Arrange
+    mockSummary.mockReturnValue({ data: undefined, isLoading: true })
+
+    // Act
+    renderOverview()
+
+    // Assert
+    for (const name of ['Assigned Work Items', 'Avg Cycle Time'])
+      expect(
+        screen.getByRole('button', { name }).querySelector('.ant-skeleton'),
+      ).toBeInTheDocument()
+  })
+
+  it('offers a retry when the summary fails to load', async () => {
+    // Arrange
+    const refetch = vi.fn()
+    mockSummary.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isFetching: false,
+      error: { kind: 'api-response', status: 500, url: '', headers: {} },
+      refetch,
+    })
+
+    // Act
+    renderOverview()
+    await userEvent.click(screen.getByRole('button', { name: /Retry/ }))
+
+    // Assert
+    expect(
+      screen.getByText('Failed to load the assigned work figures.'),
+    ).toBeInTheDocument()
+    expect(refetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the error up, without loading tiles, while a retry runs', () => {
+    // Arrange
+    mockSummary.mockReturnValue({
+      data: undefined,
+      isLoading: true,
+      isFetching: true,
+      error: { kind: 'api-response', status: 500, url: '', headers: {} },
+    })
+
+    // Act
+    renderOverview()
+
+    // Assert
+    expect(
+      screen.getByText('Failed to load the assigned work figures.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Assigned Work Items')).toBeNull()
+    expect(screen.queryByText('Avg Cycle Time')).toBeNull()
+  })
+
+  it('shows neither tiles nor error to someone who may not see work items', () => {
+    // Arrange
+    mockSummary.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      error: { kind: 'api-response', status: 403, url: '', headers: {} },
+    })
+
+    // Act
+    renderOverview()
+
+    // Assert
+    expect(screen.queryByText('Assigned Work Items')).toBeNull()
+    expect(screen.queryByText('Avg Cycle Time')).toBeNull()
+    expect(screen.queryByText(/Failed to load/)).toBeNull()
   })
 })

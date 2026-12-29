@@ -1,3 +1,4 @@
+import type { ThunkDispatch, UnknownAction } from '@reduxjs/toolkit'
 import { type Instant, toInstant } from '@/src/utils/instant'
 import {
   DeactivateTeamOfTeamsRequest,
@@ -31,6 +32,7 @@ import {
   TeamTypeName,
 } from '@/src/app/organizations/types'
 import { apiSlice } from '../apiSlice'
+import { type CountedList, createCountSync } from './reconcile-count'
 import { QueryTags } from '../query-tags'
 import { fromApi, nullWhenNotFound, unlessRefused } from '../from-api'
 import { ownerDependentTags } from './record-owners-api'
@@ -55,6 +57,7 @@ import {
   teamsGetSprintMetrics,
   teamsGetSprints,
   teamsGetTeamBacklog,
+  teamsGetTeamBacklogCount,
   teamsGetTeamBacklogHealth,
   teamsGetTeamDependencies,
   teamsGetTeamMemberships,
@@ -166,6 +169,9 @@ const operatingModelDependentTags = [
  */
 const hierarchyDependentTags = ownerDependentTags
 
+/** Keeps each team's cached backlog and backlog count in step. */
+const backlogCounts = createCountSync()
+
 export const teamApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getTeams: builder.query<TeamListItem[], boolean>({
@@ -276,7 +282,26 @@ export const teamApi = apiSlice.injectEndpoints({
       providesTags: (result, error, arg) => [
         QueryTags.TeamBacklog,
         { type: QueryTags.TeamBacklog, id: arg },
+        { type: QueryTags.TeamBacklog, id: `${arg}-list` },
       ],
+      onQueryStarted: (idOrCode, { dispatch, getState, queryFulfilled }) =>
+        backlogCounts.listRequested(idOrCode, queryFulfilled, () =>
+          backlogAndCount(idOrCode, dispatch, getState),
+        ),
+    }),
+
+    /** How many work items `getTeamBacklog` lists, without loading them. */
+    getTeamBacklogCount: builder.query<number, string>({
+      queryFn: (idOrCode) =>
+        fromApi(async () => (await teamsGetTeamBacklogCount(idOrCode)).count),
+      providesTags: (result, error, arg) => [
+        QueryTags.TeamBacklog,
+        { type: QueryTags.TeamBacklog, id: arg },
+      ],
+      onQueryStarted: (idOrCode, { dispatch, getState, queryFulfilled }) =>
+        backlogCounts.countRequested(idOrCode, queryFulfilled, () =>
+          backlogAndCount(idOrCode, dispatch, getState),
+        ),
     }),
 
     getTeamWorkDistribution: builder.query<
@@ -1021,6 +1046,7 @@ export const {
   useDeactivateTeamOfTeamsMutation,
   useGetTeamOptionsQuery,
   useGetTeamBacklogQuery,
+  useGetTeamBacklogCountQuery,
   useGetTeamBacklogHealthQuery,
   useGetTeamWorkDistributionQuery,
   useGetTeamCycleTimeWorkItemsQuery,
@@ -1064,3 +1090,31 @@ export const {
   useGetTeamOfTeamsActivitiesQuery,
   useLazyGetTeamOfTeamsActivitiesQuery,
 } = teamApi
+
+type ApiState = Parameters<
+  ReturnType<typeof teamApi.endpoints.getTeamBacklog.select>
+>[0]
+
+/** A team's cached backlog and backlog count, and how to correct either. */
+function backlogAndCount(
+  idOrCode: string,
+  // `any`, as RTK Query types it: naming the state would make the API's type circular.
+  dispatch: ThunkDispatch<any, any, UnknownAction>,
+  getState: () => unknown,
+): CountedList {
+  const state = getState() as ApiState
+  return {
+    list: teamApi.endpoints.getTeamBacklog.select(idOrCode)(state),
+    count: teamApi.endpoints.getTeamBacklogCount.select(idOrCode)(state),
+    setCount: (count) =>
+      void dispatch(
+        teamApi.util.upsertQueryData('getTeamBacklogCount', idOrCode, count),
+      ),
+    reloadList: () =>
+      void dispatch(
+        teamApi.util.invalidateTags([
+          { type: QueryTags.TeamBacklog, id: `${idOrCode}-list` },
+        ]),
+      ),
+  }
+}

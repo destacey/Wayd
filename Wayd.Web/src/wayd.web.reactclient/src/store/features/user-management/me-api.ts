@@ -2,6 +2,7 @@ import { toInstant } from '@/src/utils/instant'
 import {
   meGetHomeContext,
   meGetIncidents,
+  meGetDoneWorkItemCount,
   meGetTeamsSummary,
   meGetUpcomingReleases,
   meGetWorkItems,
@@ -21,8 +22,6 @@ import { fromApi } from '../from-api'
 /** Which of the caller's work items to fetch from `api/me/work-items`. */
 export interface MyWorkItemsArgs {
   statusCategories?: StatusCategory[]
-  /** ISO 8601 instant; keeps only work items finished at or after it. */
-  doneFrom?: string
 }
 
 /**
@@ -55,12 +54,20 @@ export const meApi = apiSlice.injectEndpoints({
         ),
     }),
     getMyWorkItems: builder.query<WorkItemListDto[], MyWorkItemsArgs>({
-      queryFn: ({ statusCategories, doneFrom }) =>
-        fromApi(() =>
-          meGetWorkItems({
-            statusCategories: statusCategories,
-            doneFrom: doneFrom ? toInstant(new Date(doneFrom)) : undefined,
-          }),
+      queryFn: ({ statusCategories }) =>
+        fromApi(() => meGetWorkItems({ statusCategories })),
+      providesTags: () => [QueryTags.EmployeeWorkItems],
+    }),
+    /** How many work items the caller finished at or after `doneFrom`, an ISO 8601 instant. */
+    getMyDoneWorkItemCount: builder.query<number, string>({
+      queryFn: (doneFrom) =>
+        fromApi(
+          async () =>
+            (
+              await meGetDoneWorkItemCount({
+                doneFrom: toInstant(new Date(doneFrom)),
+              })
+            ).count,
         ),
       providesTags: () => [QueryTags.EmployeeWorkItems],
     }),
@@ -92,6 +99,7 @@ export const meApi = apiSlice.injectEndpoints({
 export const {
   useGetHomeContextQuery,
   useGetMyIncidentsQuery,
+  useGetMyDoneWorkItemCountQuery,
   useGetMyTeamsSummaryQuery,
   useGetMyUpcomingReleasesQuery,
   useGetMyWorkItemsQuery,

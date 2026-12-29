@@ -68,6 +68,7 @@ import type {
   UpdateTeamOperatingModelRequest,
   UpdateTeamRequest,
   WorkItemBacklogItemDto,
+  WorkItemCountDto,
   WorkItemListDto
 } from './wayd.schemas';
 
@@ -460,12 +461,36 @@ export const getTeamsGetTeamBacklogUrl = (idOrCode: string,) => {
 }
 
 /**
- * Takes the team's UUID or `code`. Returns the team's Requirement-tier work items (such as user stories and bugs) in a Proposed or Active status category, sorted by stack rank, each with its 1-based `rank`, `parentRank`, workspace, type, status, parent, sprint, assignee, project and its Story Points, Effort and Size estimates. Portfolio-tier items (epics, features) are not listed. An unknown team returns an empty list. To grade the backlog, use Teams_GetBacklogHealth.
+ * Takes the team's UUID or `code`. Returns the team's Requirement-tier work items (such as user stories and bugs) in a Proposed or Active status category, sorted by stack rank, each with its 1-based `rank`, `parentRank`, workspace, type, status, parent, sprint, assignee, project and its Story Points, Effort and Size estimates. Portfolio-tier items (epics, features) are not listed. An unknown team returns an empty list. When only the number of items is needed, use Teams_GetBacklogCount; to grade the backlog, use Teams_GetBacklogHealth.
  * @summary Get a team's open backlog in rank order.
  */
 export const teamsGetTeamBacklog = async (idOrCode: string, options?: Parameters<typeof apiFetch>[1]): Promise<WorkItemBacklogItemDto[]> => {
 
   return apiFetch<WorkItemBacklogItemDto[]>(getTeamsGetTeamBacklogUrl(idOrCode),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+export const getTeamsGetTeamBacklogCountUrl = (idOrCode: string,) => {
+
+
+
+
+  return `/api/organization/teams/${encodeURIComponent(String(idOrCode))}/backlog/count`
+}
+
+/**
+ * Takes the team's UUID or `code`. Returns `count`, the number of work items the team's backlog lists: its Requirement-tier work items in a Proposed or Active status category. An unknown team counts zero; returns 404 when the value is neither a UUID nor a valid team code. Teams_GetBacklog lists the items.
+ * @summary Count a team's open backlog.
+ */
+export const teamsGetTeamBacklogCount = async (idOrCode: string, options?: Parameters<typeof apiFetch>[1]): Promise<WorkItemCountDto> => {
+
+  return apiFetch<WorkItemCountDto>(getTeamsGetTeamBacklogCountUrl(idOrCode),
   {
     ...options,
     method: 'GET'

@@ -14,7 +14,10 @@ using Wayd.Organization.Application.Teams.Queries;
 using Wayd.Web.Api.Controllers.Organizations;
 using Wayd.Work.Application.Iterations.Dtos;
 using Wayd.Work.Application.Iterations.Queries;
+using Wayd.Work.Application.WorkItems.Dtos;
+using Wayd.Work.Application.WorkItems.Queries;
 using Wayd.Work.Application.WorkTeams.Dtos;
+using Wayd.Work.Domain.Models;
 
 namespace Wayd.Web.Api.Tests.Sut.Controllers.Organizations;
 
@@ -27,6 +30,39 @@ public sealed class TeamsControllerTests
         var controller = _mocker.CreateInstance<TeamsController>();
         controller.ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() };
         return controller;
+    }
+
+    [Fact]
+    public async Task GetTeamBacklogCount_ReturnsTheCountForTheTeam()
+    {
+        // Arrange
+        var teamId = Guid.NewGuid();
+        var expected = new WorkItemCountDto(37);
+        GetTeamBacklogCountQuery? sent = null;
+        _mocker
+            .GetMock<IDispatcher>()
+            .Setup(d => d.Send(It.IsAny<GetTeamBacklogCountQuery>(), It.IsAny<CancellationToken>()))
+            .Callback((IQuery<WorkItemCountDto> query, CancellationToken _) => sent = (GetTeamBacklogCountQuery)query)
+            .ReturnsAsync(expected);
+
+        var controller = CreateController();
+
+        // Act
+        var result = await controller.GetTeamBacklogCount(teamId.ToString(), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Result.Should().BeOfType<OkObjectResult>().Which.Value.Should().Be(expected);
+        var filter = sent!.TeamFilter.Compile();
+        filter(WorkItemOf(teamId)).Should().BeTrue();
+        filter(WorkItemOf(Guid.NewGuid())).Should().BeFalse();
+    }
+
+    /// <summary>A work item with only its team set, which is all a team filter by id reads.</summary>
+    private static WorkItem WorkItemOf(Guid teamId)
+    {
+        var item = (WorkItem)Activator.CreateInstance(typeof(WorkItem), nonPublic: true)!;
+        typeof(WorkItem).GetProperty(nameof(WorkItem.TeamId))!.SetValue(item, teamId);
+        return item;
     }
 
     [Fact]

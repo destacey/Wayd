@@ -527,7 +527,7 @@ public class EmployeesController(
     [MustHavePermission(ApplicationAction.View, ApplicationResource.WorkItems)]
     [EndpointSummary("Get the work items assigned to an employee.")]
     [EndpointDescription(
-        "Takes the employee's UUID `id` and returns the backlog-level (Requirement tier) work items assigned to them across every workspace; epics, features and tasks are left out. `statusCategories` narrows them to any of the codes `Proposed`, `Active`, `Done` and `Removed`. `doneFrom` and `doneTo` keep only work items finished in that window, so either one leaves out work not yet done; a time without a zone is read as UTC. Needs the Work Items view permission.")]
+        "Takes the employee's UUID `id` and returns the backlog-level (Requirement tier) work items assigned to them across every workspace; epics, features and tasks are left out. `statusCategories` narrows them to any of the codes `Proposed`, `Active`, `Done` and `Removed`. `doneFrom` and `doneTo` keep only work items finished in that window, so either one leaves out work not yet done; a time without a zone is read as UTC. When only the open count or the recent average cycle time is needed, use Employees_GetWorkItemsSummary. Needs the Work Items view permission.")]
     [McpTool("Employees_GetWorkItems", "List employee work items")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -539,6 +539,19 @@ public class EmployeesController(
         CancellationToken cancellationToken)
     {
         return Ok(await _dispatcher.Send(new GetEmployeeWorkItemsQuery(id, statusCategories, UtcQueryTime.ToInstant(doneFrom), UtcQueryTime.ToInstant(doneTo)), cancellationToken));
+    }
+
+    [HttpGet("{id}/work-items/summary")]
+    [MustHavePermission(ApplicationAction.View, ApplicationResource.WorkItems)]
+    [EndpointSummary("Get an employee's open work item count and recent cycle time.")]
+    [EndpointDescription(
+        "Takes the employee's UUID `id`. Returns figures for the Requirement-tier work items assigned to them, without the items: `openWorkItemsCount`, those in a Proposed or Active status category, and `cycleTime`, over those done in the 90 days before today, through today, in the system time zone — the range the employee's cycle time report uses when given no dates. Items never activated, or done no later than they were activated, have no cycle time and are not counted in it. An unknown employee gets a count of zero and no average. Employees_GetWorkItems lists the items, and Employees_GetCycleTimeWorkItems those behind the cycle time. Needs the Work Items view permission.")]
+    [McpTool("Employees_GetWorkItemsSummary", "Get employee work item summary")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<EmployeeWorkSummaryDto>> GetEmployeeWorkSummary(Guid id, CancellationToken cancellationToken)
+    {
+        return Ok(await _dispatcher.Send(new GetEmployeeWorkSummaryQuery(id), cancellationToken));
     }
 
     [HttpGet("{id}/cycle-time")]

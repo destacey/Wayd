@@ -1,8 +1,7 @@
 'use client'
 
 import { WorkItemsGrid } from '@/src/components/common/work'
-import { StatusCategory } from '@/src/services/api/wayd.schemas'
-import { useGetEmployeeWorkItemsQuery } from '@/src/store/features/organizations/employee-api'
+import { useGetEmployeeOpenWorkItemsQuery } from '@/src/store/features/organizations/employee-api'
 import { FC } from 'react'
 
 export interface EmployeeWorkItemsProps {
@@ -17,13 +16,9 @@ export interface EmployeeWorkItemsProps {
  * Time report. A fetch wrapper only — the grid is the shared `WorkItemsGrid`.
  */
 const EmployeeWorkItems: FC<EmployeeWorkItemsProps> = ({ employeeId }) => {
-  const workItemsQuery = useGetEmployeeWorkItemsQuery(
-    {
-      employeeId,
-      statusCategories: [StatusCategory.Proposed, StatusCategory.Active],
-    },
-    { skip: !employeeId },
-  )
+  const workItemsQuery = useGetEmployeeOpenWorkItemsQuery(employeeId, {
+    skip: !employeeId,
+  })
 
   return (
     <WorkItemsGrid

@@ -13,9 +13,13 @@ import {
   Methodology,
   TeamDetailsDto,
 } from '@/src/services/api/wayd.schemas'
+import LoadFailedAlert, {
+  loadFailed,
+} from '@/src/components/common/load-failed-alert'
+import { toApiResponseError } from '@/src/utils/problem-details'
 import { MetricSubjectTypes } from '@/src/store/features/common/metrics-api'
 import {
-  useGetTeamBacklogQuery,
+  useGetTeamBacklogCountQuery,
   useGetTeamDependenciesQuery,
   useGetTeamRisksQuery,
 } from '@/src/store/features/organizations/team-api'
@@ -68,8 +72,9 @@ export interface TeamOverviewProps {
 /**
  * What the team is working on, at a glance.
  *
- * Counts come from the same queries the sections use, so a tile cannot
- * disagree with the list it summarises.
+ * The backlog tile reads a count, which the API takes by the backlog list's own
+ * rule and the store keeps in step with the list. The other tiles count what
+ * their sections' own queries return.
  */
 const TeamOverview = ({
   team,
@@ -84,10 +89,16 @@ const TeamOverview = ({
     { skip: !team.id },
   )
 
-  const { data: backlog, isLoading: backlogLoading } = useGetTeamBacklogQuery(
-    team.id,
-    { skip: !team.id },
-  )
+  const backlogQuery = useGetTeamBacklogCountQuery(team.id, {
+    skip: !team.id,
+  })
+  const backlogCount = backlogQuery.data ?? 0
+  // Someone who may not see work items gets no backlog tile, not an error.
+  const backlogFailed =
+    backlogQuery.data === undefined &&
+    loadFailed(backlogQuery) &&
+    toApiResponseError(backlogQuery.error)?.status !== 403
+  const backlogLoading = backlogQuery.isLoading && !backlogFailed
 
   const { data: dependencies, isLoading: dependenciesLoading } =
     useGetTeamDependenciesQuery(team.id, { skip: !team.id })
@@ -122,7 +133,6 @@ const TeamOverview = ({
     [members],
   )
 
-  const backlogCount = backlog?.length ?? 0
   const dependencyCount = dependencies?.length ?? 0
   const riskCount = risks?.length ?? 0
   // A one-day range returns only the allocations in effect that day, so their
@@ -172,6 +182,12 @@ const TeamOverview = ({
 
   return (
     <Flex vertical gap="large">
+      {backlogFailed && (
+        <LoadFailedAlert
+          query={backlogQuery}
+          title="Failed to load the backlog count."
+        />
+      )}
       {/* Tiles that would only ever read zero are omitted — an overview should
           carry facts, not absences. */}
       {/* A wrapping row rather than a 24-column grid: up to five tiles show,

@@ -138,8 +138,8 @@ vi.mock('@/src/store/features/organizations/employee-api', () => ({
     data: [],
     isLoading: false,
   })),
-  useGetEmployeeWorkItemsQuery: vi.fn(() => ({
-    data: [],
+  useGetEmployeeWorkSummaryQuery: vi.fn(() => ({
+    data: undefined,
     isLoading: false,
   })),
   useGetEmployeeActivitiesQuery: mockUseGetEmployeeActivitiesQuery,

@@ -13,6 +13,38 @@ type LinkRecordedPayload = {
   toLabel?: string
 }
 
+/** What the web link events carry: an edit holds both ends, the others the link itself. */
+type WebLinkPayload = {
+  name?: string
+  details?: { name?: string }
+  previous?: { name?: string }
+}
+
+/** A web link event in words, naming the link; undefined for any other event, or one that names no link. */
+const webLinkTitle = (activity: ActivityLogDto): string | undefined => {
+  const payload = () => JSON.parse(activity.payload) as WebLinkPayload
+
+  switch (activity.eventType) {
+    case 'LinkAddedEvent': {
+      const { name } = payload()
+      return name && `Linked link: ${name}`
+    }
+    case 'LinkRemovedEvent': {
+      const { name } = payload()
+      return name && `Removed link: ${name}`
+    }
+    case 'LinkDetailsUpdatedEvent': {
+      const { details, previous } = payload()
+      if (!details?.name) return undefined
+      return previous?.name && previous.name !== details.name
+        ? `Updated link: ${previous.name} → ${details.name}`
+        : `Updated link: ${details.name}`
+    }
+    default:
+      return undefined
+  }
+}
+
 const linkTargetLabel = (kind: LinkRecordedPayload['kind']) =>
   kind === IncidentTimelineLinkKind.WorkItem ||
   kind === 'workItem' ||
@@ -20,15 +52,18 @@ const linkTargetLabel = (kind: LinkRecordedPayload['kind']) =>
     ? 'work item'
     : 'link'
 
-/** Activity line for discussion feeds; enriches incident link events from payload. */
+/** Activity line for discussion feeds; names the link or work item a link event is about, from its payload. */
 export const formatDiscussionActivityTitle = (
   activity: ActivityLogDto,
 ): string => {
-  if (activity.eventType !== 'IncidentTimelineLinkRecordedEvent') {
-    return formatEventTitle(activity.eventType, activity.summary)
-  }
-
   try {
+    const title = webLinkTitle(activity)
+    if (title) return title
+
+    if (activity.eventType !== 'IncidentTimelineLinkRecordedEvent') {
+      return formatEventTitle(activity.eventType, activity.summary)
+    }
+
     const payload = JSON.parse(activity.payload) as LinkRecordedPayload
     const target = linkTargetLabel(payload.kind)
     const action = payload.action

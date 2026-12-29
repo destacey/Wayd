@@ -645,8 +645,8 @@ To put links on another kind of record:
    with no implementation.
 4. **Remove the links where the record is deleted**: call `ILinkWriter.RemoveAll` in the delete handler, before its
    save.
-5. **Add the owner type to the client**: its key in `LinkOwnerTypes` in `links-api.ts`, and a `LinksCard` on the
-   record's page.
+5. **Add the owner type to the client**: its key in `LinkOwnerTypes` in `links-api.ts`, its channel in
+   `conversationOf` there when the record also has a conversation, and a `LinksCard` on the record's page.
 6. **Import its links** if the record has an import: a `Links` property on the request and its DTO, parsed and added
    as above, then the import's template and its `bulk-import.mdx` page.
 7. **Update the docs**: the Links table in [Permissions](../user-guide/settings/permissions.mdx#links-the-record-they-are-on),

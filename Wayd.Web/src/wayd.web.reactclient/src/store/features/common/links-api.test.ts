@@ -3,6 +3,11 @@ import { configureStore } from '@reduxjs/toolkit'
 import { refused } from '@/src/services/api-response-error-test-utils'
 import { apiSlice } from '../apiSlice'
 import { QueryTags } from '../query-tags'
+import {
+  type DiscussionTarget,
+  DiscussionChannelTypes,
+  discussionTag,
+} from './discussion-tags'
 import { linksApi, LinkOwner, LinkOwnerTypes } from './links-api'
 
 const getLinks = vi.fn()
@@ -21,7 +26,7 @@ vi.mock(import('@/src/services/api/links'), async (importOriginal) => ({
 
 const probe = vi.fn()
 
-/** Stand-ins for the queries that show a record's Activity and an incident's timeline. */
+/** Stand-ins for the queries that show a record's Activity and conversation, and an incident's timeline. */
 const probesApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     linkTestActivity: builder.query<null, string>({
@@ -41,6 +46,13 @@ const probesApi = apiSlice.injectEndpoints({
       providesTags: (result, error, id) => [
         { type: QueryTags.IncidentTimelineLinkEntries, id },
       ],
+    }),
+    linkTestConversation: builder.query<null, DiscussionTarget>({
+      queryFn: (target) => {
+        probe('conversation', target.ownerId)
+        return { data: null }
+      },
+      providesTags: (result, error, target) => [discussionTag(target)],
     }),
   }),
 })
@@ -194,6 +206,54 @@ describe('linksApi', () => {
 
     // Assert
     expect(getLinks).toHaveBeenCalledTimes(1)
+  })
+
+  const { createLink, updateLink, deleteLink } = linksApi.endpoints
+  const conversations: DiscussionTarget[] = [
+    { channelType: DiscussionChannelTypes.Project, ownerId: project.ownerId },
+    { channelType: DiscussionChannelTypes.Project, ownerId: 'project-2' },
+    { channelType: DiscussionChannelTypes.Incident, ownerId: incident.ownerId },
+    { channelType: DiscussionChannelTypes.Incident, ownerId: 'incident-2' },
+  ]
+
+  describe.each([
+    ['project', project],
+    ['incident', incident],
+  ])('a link change on a %s with a conversation', (_, owner) => {
+    it.each<[string, (store: Store) => PromiseLike<unknown>]>([
+      [
+        'adding',
+        (store) => store.dispatch(createLink.initiate({ ...owner, request })),
+      ],
+      [
+        'changing',
+        (store) =>
+          store.dispatch(
+            updateLink.initiate({ ...owner, linkId: 'link-1', request }),
+          ),
+      ],
+      [
+        'removing',
+        (store) =>
+          store.dispatch(deleteLink.initiate({ ...owner, linkId: 'link-1' })),
+      ],
+    ])('refreshes only that conversation after %s one', async (_, change) => {
+      // Arrange
+      const store = createStore()
+      for (const target of conversations) {
+        await store.dispatch(
+          probesApi.endpoints.linkTestConversation.initiate(target),
+        )
+      }
+      probe.mockClear()
+
+      // Act
+      await change(store)
+      await flush()
+
+      // Assert
+      expect(probe.mock.calls).toEqual([['conversation', owner.ownerId]])
+    })
   })
 
   it("refreshes the record's activity after a change, and an incident's timeline too", async () => {

@@ -121,7 +121,7 @@ public sealed class PeopleSyncRunner(
         if (sourceResult.IsFailure)
         {
             var failedRun = SyncRun.Start(connectionId, connector, SyncType.Full, trigger, _clock.Now);
-            _db.SyncRuns.Add(failedRun);
+            await SyncRunHistory.Add(_db, failedRun, cancellationToken);
             failedRun.MarkFailed(_clock.Now, sourceResult.Error);
             await SaveRun(failedRun, new PeopleSyncDetail { Errors = [sourceResult.Error] }, cancellationToken);
             return Result.Failure(sourceResult.Error);
@@ -146,7 +146,7 @@ public sealed class PeopleSyncRunner(
         var incremental = syncType == SyncType.Differential;
 
         var run = SyncRun.Start(connectionId, connector, syncType, trigger, _clock.Now);
-        _db.SyncRuns.Add(run);
+        await SyncRunHistory.Add(_db, run, cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
 
         var details = new PeopleSyncDetail();

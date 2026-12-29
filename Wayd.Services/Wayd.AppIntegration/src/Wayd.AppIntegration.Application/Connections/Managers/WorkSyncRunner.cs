@@ -153,7 +153,7 @@ public sealed class WorkSyncRunner(
         var source = sourceResult.Value;
 
         var run = SyncRun.Start(connectionId, connector, syncType, trigger, _clock.Now);
-        _db.SyncRuns.Add(run);
+        await SyncRunHistory.Add(_db, run, cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
 
         var workspaceDetails = new List<WorkspaceSyncDetail>();

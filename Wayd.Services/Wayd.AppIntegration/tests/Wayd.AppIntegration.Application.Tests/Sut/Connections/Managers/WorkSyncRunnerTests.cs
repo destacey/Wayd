@@ -1149,6 +1149,35 @@ public class WorkSyncRunnerTests
     }
 
     [Fact]
+    public async Task Run_PerConnection_ClosesInterruptedRunsOnlyForThatConnection()
+    {
+        // Arrange
+        var connection = SeedActiveAzdoConnection();
+        SetupSingleConnectionQuery(connection.Id, connection);
+        StubHappyPathSource();
+        var earlier = _clock.Now - Duration.FromHours(1);
+        var first = SyncRun.Start(connection.Id, Connector.AzureDevOps, SyncType.Full, SyncTriggerSource.Manual, earlier);
+        var retry = SyncRun.Start(connection.Id, Connector.AzureDevOps, SyncType.Differential, SyncTriggerSource.Scheduled, earlier);
+        var other = SyncRun.Start(Guid.NewGuid(), Connector.AzureDevOps, SyncType.Full, SyncTriggerSource.Manual, earlier);
+        _db.AddSyncRuns([first, retry, other]);
+
+        // Act
+        var result = await _sut.Run(connection.Id, SyncType.Full, SyncTriggerSource.Manual, TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        foreach (var interrupted in new[] { first, retry })
+        {
+            interrupted.Status.Should().Be(SyncRunStatus.Failed);
+            interrupted.ErrorMessage.Should().Contain("interrupted");
+            interrupted.FinishedAt.Should().Be(_clock.Now);
+        }
+        other.Status.Should().Be(SyncRunStatus.Running);
+        _db.SyncRuns.Single(r => r.StartedAt == _clock.Now).Status.Should().Be(SyncRunStatus.Succeeded);
+        _db.SaveChangesCallCount.Should().Be(2);
+    }
+
+    [Fact]
     public async Task Run_PerConnection_ConnectionNotFound_ReturnsFailureAndWritesNoSyncRun()
     {
         var connectionId = Guid.CreateVersion7();

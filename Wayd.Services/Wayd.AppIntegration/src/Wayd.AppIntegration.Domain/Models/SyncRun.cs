@@ -77,7 +77,18 @@ public sealed class SyncRun : BaseEntity
         return Result.Success();
     }
 
-    public Result MarkFailed(Instant now, string error)
+    /// <summary>Records the error that stopped a running sync.</summary>
+    public Result MarkFailed(Instant now, string error) => Fail(now, error);
+
+    /// <summary>
+    /// Closes a run left open by an interrupted process. Its actual end is unknown, so the
+    /// finish time records when the next run detected the interruption.
+    /// </summary>
+    public Result MarkInterrupted(Instant detectedAt) =>
+        Fail(detectedAt, "The sync was interrupted before it finished.");
+
+    /// <summary>Counts the failure in addition to errors already recorded during the run.</summary>
+    private Result Fail(Instant now, string error)
     {
         if (Status != SyncRunStatus.Running)
             return Result.Failure($"Cannot mark a {Status} sync run as Failed.");

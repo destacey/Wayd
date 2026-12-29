@@ -161,6 +161,33 @@ public class PeopleSyncRunnerTests
     }
 
     [Fact]
+    public async Task Run_ClosesInterruptedRunsOnlyForTheActiveConnection()
+    {
+        // Arrange
+        var connection = SeedActiveEntraConnection();
+        var earlier = _clock.Now - Duration.FromHours(1);
+        var interrupted = SyncRun.Start(connection.Id, Connector.Entra, SyncType.Full, SyncTriggerSource.Manual, earlier);
+        var other = SyncRun.Start(Guid.NewGuid(), Connector.Entra, SyncType.Full, SyncTriggerSource.Manual, earlier);
+        var completed = SyncRun.Start(connection.Id, Connector.Entra, SyncType.Full, SyncTriggerSource.Scheduled, earlier);
+        completed.MarkSucceeded(earlier);
+        _db.AddSyncRuns([interrupted, other, completed]);
+
+        // Act
+        var result = await _sut.Run(SyncTriggerSource.Scheduled, SyncType.Full, TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        interrupted.Status.Should().Be(SyncRunStatus.Failed);
+        interrupted.ErrorMessage.Should().Contain("interrupted");
+        interrupted.FinishedAt.Should().Be(_clock.Now);
+        other.Status.Should().Be(SyncRunStatus.Running);
+        completed.Status.Should().Be(SyncRunStatus.Succeeded);
+        completed.FinishedAt.Should().Be(earlier);
+        _db.SyncRuns.Single(r => r.StartedAt == _clock.Now).Status.Should().Be(SyncRunStatus.Succeeded);
+        _db.SaveChangesCallCount.Should().Be(2);
+    }
+
+    [Fact]
     public async Task Run_PassesSourceMatchByAndDeactivatesMissing_OnFullSync()
     {
         // Arrange
@@ -265,6 +292,8 @@ public class PeopleSyncRunnerTests
     {
         // Arrange
         var connection = SeedActiveEntraConnection();
+        var interrupted = SyncRun.Start(connection.Id, Connector.Entra, SyncType.Full, SyncTriggerSource.Scheduled, _clock.Now - Duration.FromHours(1));
+        _db.AddSyncRun(interrupted);
         _mocker.GetMock<IEmployeeSourceFactory>()
             .Setup(f => f.Create(It.IsAny<SyncableConnectionDescriptor>()))
             .Returns(Result.Failure<IEmployeeSource>("No IEmployeeSource is registered for connector 'Entra'."));
@@ -274,8 +303,12 @@ public class PeopleSyncRunnerTests
 
         // Assert
         result.IsFailure.Should().BeTrue();
-        var run = _db.SyncRuns.Single();
+        interrupted.Status.Should().Be(SyncRunStatus.Failed);
+        interrupted.ErrorMessage.Should().Contain("interrupted");
+        var run = _db.SyncRuns.Single(r => r.Id != interrupted.Id);
         run.Status.Should().Be(SyncRunStatus.Failed);
+        run.ErrorMessage.Should().Contain("No IEmployeeSource");
+        _db.SaveChangesCallCount.Should().Be(1);
     }
 
     [Fact]

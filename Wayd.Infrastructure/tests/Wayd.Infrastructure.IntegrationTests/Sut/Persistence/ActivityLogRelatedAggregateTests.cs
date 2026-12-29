@@ -218,6 +218,45 @@ public sealed class ActivityLogRelatedAggregateTests(SqlServerDbContextFixture f
         entry.RaisedOn.Should().BeEquivalentTo(new { kpi.Id, kpi.Key, Name = "Throughput" });
     }
 
+    [Fact]
+    public async Task ReadWithoutRepeats_ListsOnce_AChangeTheHeldRecordAlsoRecorded()
+    {
+        // Arrange
+        var ct = TestContext.Current.CancellationToken;
+        var ownerId = Guid.CreateVersion7();
+        var otherOwnerId = Guid.CreateVersion7();
+        var alone = MovedAt.Plus(Duration.FromHours(1));
+        var beside = MovedAt.Plus(Duration.FromHours(2));
+
+        await using (var context = _fixture.CreateContext())
+        {
+            context.ActivityLogs.AddRange(
+                Entry(ownerId, MovedAt, [], type: "Owner", eventType: "RepeatStubEvent"),
+                Entry(Guid.CreateVersion7(), MovedAt, [new AggregateReference("Owner", ownerId)], ordinal: 1, type: "Held", eventType: "HeldStubEvent"),
+                // Another owner's held record changing at the same moment is not this one's counterpart.
+                Entry(ownerId, alone, [], type: "Owner", eventType: "RepeatStubEvent"),
+                Entry(Guid.CreateVersion7(), alone, [new AggregateReference("Owner", otherOwnerId)], ordinal: 1, type: "Held", eventType: "HeldStubEvent"),
+                Entry(ownerId, beside, [], type: "Owner", eventType: "OtherStubEvent"),
+                Entry(Guid.CreateVersion7(), beside, [new AggregateReference("Owner", ownerId)], ordinal: 1, type: "Held", eventType: "HeldStubEvent"));
+            await context.SaveChangesAsync(ct);
+        }
+
+        _ = Mappings.Value;
+        await using var readContext = _fixture.CreateContext();
+        var reader = new ActivityLogReader(readContext, readContext);
+
+        // Act
+        var page = await reader.ReadWithoutRepeats(ownerId, "Owner", "RepeatStubEvent", "Held", cancellationToken: ct);
+
+        // Assert
+        page.TotalCount.Should().Be(4);
+        page.Items.Select(i => (i.EventType, i.Timestamp)).Should().Equal(
+            ("HeldStubEvent", beside),
+            ("OtherStubEvent", beside),
+            ("RepeatStubEvent", alone),
+            ("HeldStubEvent", MovedAt));
+    }
+
     private static readonly KpiSubjectTypeDescriptor KpiGadget =
         new("test.activity-log.gadget", "Gadget", "ActivityLogGadget");
 
@@ -247,8 +286,9 @@ public sealed class ActivityLogRelatedAggregateTests(SqlServerDbContextFixture f
         return (fromParent, toParent, child);
     }
 
-    private static ActivityLogEntry Entry(Guid aggregateId, Instant timestamp, AggregateReference[] related, int ordinal = 0) =>
-        new(Guid.CreateVersion7(), "ProjectStubEvent", ActivityCategory.Updated, "Ppm", "Project", aggregateId,
+    private static ActivityLogEntry Entry(Guid aggregateId, Instant timestamp, AggregateReference[] related, int ordinal = 0,
+        string type = "Project", string eventType = "ProjectStubEvent") =>
+        new(Guid.CreateVersion7(), eventType, ActivityCategory.Updated, "Ppm", type, aggregateId,
             EventActor.System, timestamp, ordinal, correlationId: null, "{}", "Project Stub", "1.0", related);
 
     private static IDateTimeProvider DateTimeProvider()

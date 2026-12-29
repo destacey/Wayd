@@ -105,9 +105,9 @@ export const formatEventTitle = (
 
 /**
  * Aggregates that hold part of the record whose Activity lists them, and are no record to a reader: a team's
- * owner is kept in a `RecordOwnership`.
+ * owner is kept in a `RecordOwnership`, and a web link belongs to the record it is on.
  */
-const PARTS_OF_THE_RECORD = new Set(['RecordOwnership'])
+const PARTS_OF_THE_RECORD = new Set(['RecordOwnership', 'Link'])
 
 /**
  * The other record a related entry was raised on, in words; undefined when it concerns only this one. Unresolved

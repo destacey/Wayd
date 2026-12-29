@@ -3,6 +3,7 @@ import {
   incidentsApplyIncidentWorkflowAction,
   incidentsCreate,
   incidentsCreateTeamsChat,
+  incidentsGetActivities,
   incidentsGetIncident,
   incidentsGetFilterOptions,
   incidentsGetIncidentFigures,
@@ -28,6 +29,7 @@ import type {
   IncidentFiguresDto,
   ListFilterOptionsDto,
   ObjectIdAndKey,
+  PagedResponseOfActivityLogDto,
   CreateIncidentTeamsChatRequest,
   LinkIncidentTeamsChatRequest,
   UpdateIncidentDetailsRequest,
@@ -59,6 +61,14 @@ export interface GetIncidentFilterOptionsRequest {
 // Products and releases show the incidents active against them, and an incident's
 // targets, severity or status can change which those are.
 const activeIncidentHolderTags = [QueryTags.Product, QueryTags.Release]
+
+/**
+ * The incident's Activity, which every change to it adds to. The detail page reads Activity by the
+ * incident's id.
+ */
+const incidentActivityTags = (id: string) => [
+  { type: QueryTags.ActivityLog, id },
+]
 
 export const incidentsApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
@@ -115,6 +125,7 @@ export const incidentsApi = apiSlice.injectEndpoints({
         fromApi(() => incidentsCreateTeamsChat(request.id, request)),
       invalidatesTags: unlessRefused((_result, request) => [
         { type: QueryTags.Incident, id: request.id },
+        ...incidentActivityTags(request.id),
       ]),
     }),
     linkIncidentTeamsChat: builder.mutation<void, LinkIncidentTeamsChatRequest>(
@@ -123,6 +134,7 @@ export const incidentsApi = apiSlice.injectEndpoints({
           fromApi(() => incidentsLinkTeamsChat(request.id, request)),
         invalidatesTags: unlessRefused((_result, request) => [
           { type: QueryTags.Incident, id: request.id },
+          ...incidentActivityTags(request.id),
         ]),
       },
     ),
@@ -134,6 +146,7 @@ export const incidentsApi = apiSlice.injectEndpoints({
           { type: QueryTags.Incident, id: request.id },
           { type: QueryTags.Incident, id: 'LIST' },
           ...activeIncidentHolderTags,
+          ...incidentActivityTags(request.id),
         ]),
       },
     ),
@@ -161,6 +174,7 @@ export const incidentsApi = apiSlice.injectEndpoints({
           type: QueryTags.IncidentTimelineLinkEntries,
           id: request.incidentId,
         },
+        ...incidentActivityTags(request.incidentId),
       ]),
     }),
     getIncidentTimelineNotes: builder.query<
@@ -194,6 +208,7 @@ export const incidentsApi = apiSlice.injectEndpoints({
       invalidatesTags: unlessRefused((_result, request) => [
         { type: QueryTags.IncidentTimelineNotes, id: request.incidentId },
         { type: QueryTags.Incident, id: request.incidentId },
+        ...incidentActivityTags(request.incidentId),
       ]),
     }),
     getIncidentStatusWorkflow: builder.query<StatusWorkflowDetailsDto, string>({
@@ -232,7 +247,20 @@ export const incidentsApi = apiSlice.injectEndpoints({
         { type: QueryTags.Incident, id: 'LIST' },
         { type: QueryTags.WorkflowActions, id: idOrKey },
         ...activeIncidentHolderTags,
+        ...incidentActivityTags(id),
       ]),
+    }),
+    getIncidentActivities: builder.query<
+      PagedResponseOfActivityLogDto,
+      { idOrKey: string | number; page?: number; pageSize?: number }
+    >({
+      queryFn: ({ idOrKey, page, pageSize }) =>
+        fromApi(() =>
+          incidentsGetActivities(String(idOrKey), { page, pageSize }),
+        ),
+      providesTags: (_result, _error, { idOrKey }) => [
+        { type: QueryTags.ActivityLog, id: String(idOrKey) },
+      ],
     }),
   }),
 })
@@ -252,6 +280,8 @@ export const {
   useGetIncidentStatusWorkflowQuery,
   useGetIncidentWorkflowActionsQuery,
   useApplyIncidentWorkflowActionMutation,
+  useGetIncidentActivitiesQuery,
+  useLazyGetIncidentActivitiesQuery,
 } = incidentsApi
 
 /**

@@ -1,6 +1,7 @@
 using Wayd.Common.Domain.ModuleManagement;
 using Microsoft.FeatureManagement;
 using Microsoft.FeatureManagement.Mvc;
+using Wayd.Common.Application.Activities.Dtos;
 using Wayd.Common.Application.Exceptions;
 using Wayd.Common.Application.Imports.Commands;
 using Wayd.Common.Application.Models;
@@ -102,7 +103,7 @@ public class IncidentsController(IDispatcher dispatcher, IWorkDbContext workDbCo
     [MustHavePermission(ApplicationAction.View, ApplicationResource.Incidents)]
     [EndpointSummary("Get one incident by id or key.")]
     [EndpointDescription(
-        "Accepts the incident's UUID or numeric key. Returns its details, severity, status, people, products and releases, response dates and Teams chat. Its lifecycle moves come from the workflow-actions endpoint, its timeline from timeline-notes and timeline-link-entries, and its linked work items from work-items.")]
+        "Accepts the incident's UUID or numeric key. Returns its details, severity, status, people, products and releases, response dates and Teams chat. Its lifecycle moves come from the workflow-actions endpoint, its timeline from timeline-notes and timeline-link-entries, its linked work items from work-items, and its recorded changes from activities.")]
     [McpTool("Incidents_GetIncident", "Get incident")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -111,6 +112,25 @@ public class IncidentsController(IDispatcher dispatcher, IWorkDbContext workDbCo
         var incident = await _dispatcher.Send(new GetIncidentQuery(new IdOrKey(idOrKey)), cancellationToken);
 
         return incident is not null ? Ok(incident) : NotFound();
+    }
+
+    [HttpGet("{idOrKey}/activities")]
+    [MustHavePermission(ApplicationAction.View, ApplicationResource.Incidents)]
+    [EndpointSummary(
+        "Get an incident's activity history, newest first: every change recorded on the incident — details, severity, people, products and releases, dates, status, timeline notes, links and Teams chat.")]
+    [EndpointDescription(
+        "Each entry has a `category` (Created, Updated, ScheduleChanged, StatusChanged, StateChanged, Health, Removed, Baseline), an `actorKind` (User, System, Import, Sync, Anonymous) with the acting `employee` when there is one, a `timestamp`, a one-line `summary`, and a `payload`: the event's fields as a JSON string. A change carries both ends, the value before and after. People in a payload are employee ids, not user ids. A Baseline entry marks where tracking began for a record that already existed, holding what it looked like then; nothing before it was recorded. An entry with `isRelated: true` was raised on one of the incident's web links; its `payload` holds the link's name and URL, and `raisedOn` is always null, whether or not the link still exists. Paged: the response carries `totalCount` and `hasNextPage`.")]
+    [McpTool("Incidents_GetActivities", "Get incident activity history")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(HttpValidationProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<PagedResponse<ActivityLogDto>>> GetActivities(string idOrKey, [FromQuery] int page = PageRequest.FirstPage, [FromQuery] int pageSize = PageSizes.Default, CancellationToken cancellationToken = default)
+    {
+        var result = await _dispatcher.Send(new GetIncidentActivitiesQuery(new IdOrKey(idOrKey), new PageRequest(page, pageSize)), cancellationToken);
+
+        return result.Value is not null
+            ? Ok(result.Value)
+            : NotFound();
     }
 
     [HttpGet("{idOrKey}/status-workflow")]

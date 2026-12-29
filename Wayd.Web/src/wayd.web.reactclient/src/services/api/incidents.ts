@@ -15,6 +15,7 @@ import type {
   IncidentTimelineLinkEntryDto,
   IncidentTimelineNoteDto,
   IncidentWorkflowActionDto,
+  IncidentsGetActivitiesParams,
   IncidentsGetFilterOptionsParams,
   IncidentsGetIncidentFiguresParams,
   IncidentsGetIncidentsParams,
@@ -24,6 +25,7 @@ import type {
   ListFilterOptionsDto,
   ManageIncidentWorkItemsRequest,
   ObjectIdAndKey,
+  PagedResponseOfActivityLogDto,
   PagedResponseOfIncidentSummaryDto,
   StatusWorkflowDetailsDto,
   UpdateIncidentDetailsRequest,
@@ -197,12 +199,45 @@ export const getIncidentsGetIncidentUrl = (idOrKey: string,) => {
 }
 
 /**
- * Accepts the incident's UUID or numeric key. Returns its details, severity, status, people, products and releases, response dates and Teams chat. Its lifecycle moves come from the workflow-actions endpoint, its timeline from timeline-notes and timeline-link-entries, and its linked work items from work-items.
+ * Accepts the incident's UUID or numeric key. Returns its details, severity, status, people, products and releases, response dates and Teams chat. Its lifecycle moves come from the workflow-actions endpoint, its timeline from timeline-notes and timeline-link-entries, its linked work items from work-items, and its recorded changes from activities.
  * @summary Get one incident by id or key.
  */
 export const incidentsGetIncident = async (idOrKey: string, options?: Parameters<typeof apiFetch>[1]): Promise<IncidentDto> => {
 
   return apiFetch<IncidentDto>(getIncidentsGetIncidentUrl(idOrKey),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+export const getIncidentsGetActivitiesUrl = (idOrKey: string,
+    params?: IncidentsGetActivitiesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/product-management/incidents/${encodeURIComponent(String(idOrKey))}/activities?${stringifiedParams}` : `/api/product-management/incidents/${encodeURIComponent(String(idOrKey))}/activities`
+}
+
+/**
+ * Each entry has a `category` (Created, Updated, ScheduleChanged, StatusChanged, StateChanged, Health, Removed, Baseline), an `actorKind` (User, System, Import, Sync, Anonymous) with the acting `employee` when there is one, a `timestamp`, a one-line `summary`, and a `payload`: the event's fields as a JSON string. A change carries both ends, the value before and after. People in a payload are employee ids, not user ids. A Baseline entry marks where tracking began for a record that already existed, holding what it looked like then; nothing before it was recorded. An entry with `isRelated: true` was raised on one of the incident's web links; its `payload` holds the link's name and URL, and `raisedOn` is always null, whether or not the link still exists. Paged: the response carries `totalCount` and `hasNextPage`.
+ * @summary Get an incident's activity history, newest first: every change recorded on the incident — details, severity, people, products and releases, dates, status, timeline notes, links and Teams chat.
+ */
+export const incidentsGetActivities = async (idOrKey: string,
+    params?: IncidentsGetActivitiesParams, options?: Parameters<typeof apiFetch>[1]): Promise<PagedResponseOfActivityLogDto> => {
+
+  return apiFetch<PagedResponseOfActivityLogDto>(getIncidentsGetActivitiesUrl(idOrKey,params),
   {
     ...options,
     method: 'GET'

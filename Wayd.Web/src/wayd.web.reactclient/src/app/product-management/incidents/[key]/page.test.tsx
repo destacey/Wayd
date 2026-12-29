@@ -52,6 +52,8 @@ vi.mock(import('antd'), async (importOriginal) => {
   }
 })
 
+let mockSearch = ''
+
 vi.mock(import('next/navigation'), () => ({
   notFound: vi.fn() as unknown as typeof import('next/navigation').notFound,
   usePathname: () => '/product-management/incidents/1',
@@ -60,7 +62,9 @@ vi.mock(import('next/navigation'), () => ({
     push: vi.fn(),
   })) as unknown as typeof import('next/navigation').useRouter,
   useSearchParams: (() =>
-    new URLSearchParams()) as unknown as typeof import('next/navigation').useSearchParams,
+    new URLSearchParams(
+      mockSearch,
+    )) as unknown as typeof import('next/navigation').useSearchParams,
 }))
 
 vi.mock(import('@/src/components/common'), async (importOriginal) => {
@@ -150,6 +154,25 @@ vi.mock(import('@/src/components/hoc'), () => ({
     Component) as unknown as typeof import('@/src/components/hoc').requireFeatureFlag,
 }))
 
+vi.mock(
+  import('@/src/components/common/activities'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ActivityLogTimeline: (({
+      activities,
+    }: {
+      activities: { id: number; summary: string }[]
+    }) => (
+      <div>
+        Activity timeline
+        {activities.map((activity) => (
+          <p key={activity.id}>{activity.summary}</p>
+        ))}
+      </div>
+    )) as unknown as typeof import('@/src/components/common/activities').ActivityLogTimeline,
+  }),
+)
+
 interface IncidentQueryState {
   data?: typeof incident
   error?: unknown
@@ -160,6 +183,8 @@ interface IncidentQueryState {
 let mockIncidentQuery: IncidentQueryState = { data: incident }
 const mockRefetch = vi.fn()
 const mockUpdateDetails = vi.fn()
+const mockGetActivities = vi.fn()
+let mockActivitiesQuery: Record<string, unknown> = {}
 
 vi.mock(
   import('@/src/store/features/product-management/incidents-api'),
@@ -185,6 +210,11 @@ vi.mock(
         isLoading: false,
       }),
       useGetIncidentStatusWorkflowQuery: () => ({ data: undefined }),
+      useGetIncidentActivitiesQuery: (...args: unknown[]) => {
+        mockGetActivities(...args)
+        return { isLoading: false, isFetching: false, ...mockActivitiesQuery }
+      },
+      useLazyGetIncidentActivitiesQuery: () => [vi.fn()],
     }) as unknown as typeof import('@/src/store/features/product-management/incidents-api'),
 )
 
@@ -233,7 +263,9 @@ const renderPage = () =>
 
 beforeEach(() => {
   vi.clearAllMocks()
+  mockSearch = ''
   mockIncidentQuery = { data: incident }
+  mockActivitiesQuery = {}
   mockUpdateDetails.mockReturnValue({ unwrap: () => Promise.resolve(null) })
 })
 
@@ -313,6 +345,57 @@ describe('IncidentDetailsPage loading', () => {
 
     // Assert
     expect(screen.getByText('Loading the incident')).toBeInTheDocument()
+  })
+})
+
+describe('IncidentDetailsPage activity', () => {
+  it("reads and shows the incident's activity when its section is open", async () => {
+    // Arrange
+    mockSearch = 'section=activities'
+    const page = {
+      items: [{ id: 1, summary: 'Incident Created' }],
+      totalCount: 1,
+      page: 1,
+      hasNextPage: false,
+    }
+    mockActivitiesQuery = { data: page, currentData: page }
+
+    // Act
+    await renderPage()
+
+    // Assert
+    expect(screen.getByText('Incident Created')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /export/i })).toBeInTheDocument()
+    expect(mockGetActivities).toHaveBeenLastCalledWith(
+      expect.objectContaining({ idOrKey: incident.id }),
+      { skip: false },
+    )
+  })
+
+  it('offers a retry when the activity fails to load, not an empty timeline', async () => {
+    // Arrange
+    mockSearch = 'section=activities'
+    const refetch = vi.fn()
+    mockActivitiesQuery = { error: refused({ status: 500 }), refetch }
+
+    // Act
+    await renderPage()
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
+
+    // Assert
+    expect(screen.queryByText('Activity timeline')).not.toBeInTheDocument()
+    expect(refetch).toHaveBeenCalled()
+  })
+
+  it('does not read the activity until its section is open', async () => {
+    // Act
+    await renderPage()
+
+    // Assert
+    expect(screen.queryByText('Activity timeline')).not.toBeInTheDocument()
+    expect(mockGetActivities).toHaveBeenLastCalledWith(expect.anything(), {
+      skip: true,
+    })
   })
 })
 

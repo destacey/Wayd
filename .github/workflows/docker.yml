@@ -124,7 +124,7 @@ jobs:
         needs: [changes]
         if: needs.changes.outputs.dotnet == 'true'
         strategy:
-            # A failing shard must not cancel the others: each reports suites no other job runs.
+            # A failing shard must not cancel the others: each runs suites the others do not.
             fail-fast: false
             matrix:
                 shard: [infrastructure, api, other]
@@ -191,9 +191,12 @@ jobs:
 
     # Runs the `other` integration shard again to collect its coverage. With coverage on, that shard's suites
     # intermittently stall or fail while migrating their databases (#1649), so nothing that ships waits for this
-    # job: only coverage-report needs it, and a failure costs that run its coverage report.
+    # job: only coverage-report needs it. A failure marks the run failed and costs it its coverage report.
     test-dotnet-integration-coverage:
         runs-on: ubuntu-latest
+        # Some stalls outlast the hang dump and hold the run open for most of an hour; a normal run takes about 10
+        # minutes.
+        timeout-minutes: 25
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         defaults:
             run:
@@ -488,6 +491,17 @@ jobs:
               with:
                   pattern: coverage-*
                   path: coverage
+
+            # The .NET artifacts expire after a day, so a job re-run later than that would otherwise publish its own
+            # coverage alone as the whole figure.
+            - name: Check every .NET job's coverage is present
+              run: |
+                  for part in unit infrastructure api other; do
+                      if ! compgen -G "coverage/coverage-dotnet-$part/coverage.cobertura.*.xml" > /dev/null; then
+                          echo "::error::No coverage from coverage-dotnet-$part. If it has expired, re-run all jobs."
+                          exit 1
+                      fi
+                  done
 
             - name: Install ReportGenerator
               run: dotnet tool install --global dotnet-reportgenerator-globaltool

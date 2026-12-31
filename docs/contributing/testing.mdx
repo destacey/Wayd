@@ -330,7 +330,8 @@ throws `TypeLoadException`.
 
 On `main`, the `other` integration shard runs twice: without coverage in the job a deploy waits for, and with it in
 `test-dotnet-integration-coverage`, which nothing but the coverage report waits for. That shard's suites sometimes
-stall or fail while migrating with coverage on. When that job fails, the run publishes no coverage report.
+stall or fail while migrating with coverage on. When that job fails, the run is marked failed and publishes no
+coverage report, but the deploy still goes ahead.
 
 ### Test traits
 

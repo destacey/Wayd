@@ -52,6 +52,8 @@ The **Terraform** and **Deploy** jobs run in a GitHub environment named `wayd-de
 
 Each job waits for its own approval, so a deployment is approved twice: before Terraform applies, and before the migrations run.
 
+When several runs are waiting, approve the newest and reject the rest. The Terraform job fails for a commit `main` has moved past, so an older run cannot roll the environment back. To go back to earlier code, revert it on `main`.
+
 ### Azure credential for the deploy job
 
 The workflow's **Deploy** job runs EF Core migrations from a GitHub-hosted runner, and creates the API identity as `db_owner` before that. Those runners can run on AWS as well as Azure, so the `Allow Azure Services` firewall rule does not let them in. The job signs in to Azure and adds a firewall rule for its own public IP (`gh-run-<run id>-<attempt>`). It removes the rule when the job ends, whether the job passed, failed or was cancelled.

@@ -130,6 +130,7 @@ different code; a commit cannot.
 uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 ```
 
-A merge to `main` deploys only after a reviewer approves the Terraform and Deploy jobs. The rules of their
-environment are in the
+A merge to `main` changes the Azure environment only after a reviewer approves the Terraform and Deploy
+jobs. The container images and the documentation site publish without approval. The environment's rules are
+in the
 [infrastructure README](https://github.com/destacey/Wayd/blob/main/.iac/wayd/README.md#github-environment).

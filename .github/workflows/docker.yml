@@ -35,7 +35,7 @@ jobs:
             # request reads the tree.
             - name: Checkout repository
               if: github.event_name == 'pull_request'
-              uses: actions/checkout@v4
+              uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               with:
                   fetch-depth: 2
 
@@ -65,10 +65,10 @@ jobs:
                 shell: bash
         steps:
             - name: checkout
-              uses: actions/checkout@v4
+              uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
             - name: Setup .NET
-              uses: actions/setup-dotnet@v4
+              uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
               with:
                   dotnet-version: 11.0.x
 
@@ -105,7 +105,7 @@ jobs:
             # name, so the pattern must allow for it.
             - name: Upload .NET coverage
               if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-              uses: actions/upload-artifact@v4
+              uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
               with:
                   name: coverage-dotnet-unit
                   path: TestResults/coverage.cobertura.*.xml
@@ -133,10 +133,10 @@ jobs:
                 shell: bash
         steps:
             - name: checkout
-              uses: actions/checkout@v4
+              uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
             - name: Setup .NET
-              uses: actions/setup-dotnet@v4
+              uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
               with:
                   dotnet-version: 11.0.x
 
@@ -163,7 +163,7 @@ jobs:
 
             - name: Upload API publish artifact
               if: matrix.shard == 'api' && github.event_name != 'pull_request'
-              uses: actions/upload-artifact@v4
+              uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
               with:
                   name: api-image
                   path: ${{ runner.temp }}/api-image.tar
@@ -181,7 +181,7 @@ jobs:
 
             - name: Upload .NET coverage
               if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-              uses: actions/upload-artifact@v4
+              uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
               with:
                   name: coverage-dotnet-${{ matrix.shard }}
                   path: TestResults/coverage.cobertura.*.xml
@@ -206,11 +206,11 @@ jobs:
                 working-directory: Wayd.Web/src/wayd.web.reactclient
         steps:
             - name: checkout
-              uses: actions/checkout@v4
+              uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
             # cache: npm keeps the download cache (~/.npm), not node_modules, so npm ci still installs from
             # the lock file and a stale cache can never change what is installed.
-            - uses: actions/setup-node@v4
+            - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
               with:
                   node-version: 26
                   cache: npm
@@ -233,7 +233,7 @@ jobs:
             # A lint result depends on the plugins and the config as well as the file, so both are in the
             # key; a change to either starts a cold cache rather than reusing results it would contradict.
             - name: Restore ESLint cache
-              uses: actions/cache/restore@v4
+              uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
               with:
                   path: ${{ runner.temp }}/eslintcache
                   key: eslint-${{ hashFiles('Wayd.Web/src/wayd.web.reactclient/package-lock.json', 'Wayd.Web/src/wayd.web.reactclient/eslint.config.mjs') }}-${{ github.sha }}
@@ -247,7 +247,7 @@ jobs:
 
             - name: Save ESLint cache
               if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-              uses: actions/cache/save@v4
+              uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
               with:
                   path: ${{ runner.temp }}/eslintcache
                   key: eslint-${{ hashFiles('Wayd.Web/src/wayd.web.reactclient/package-lock.json', 'Wayd.Web/src/wayd.web.reactclient/eslint.config.mjs') }}-${{ github.sha }}
@@ -255,7 +255,7 @@ jobs:
             # Holds Turbopack's persistent build cache, which Next 16 writes on every `next build` and keeps
             # when it cleans .next. Next validates each entry itself, so an older one costs a cold build at worst.
             - name: Restore Next.js build cache
-              uses: actions/cache/restore@v4
+              uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
               with:
                   path: Wayd.Web/src/wayd.web.reactclient/.next/cache
                   key: nextjs-${{ hashFiles('Wayd.Web/src/wayd.web.reactclient/package-lock.json') }}-${{ github.sha }}
@@ -274,7 +274,7 @@ jobs:
 
             - name: Save Next.js build cache
               if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-              uses: actions/cache/save@v4
+              uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
               with:
                   path: Wayd.Web/src/wayd.web.reactclient/.next/cache
                   key: nextjs-${{ hashFiles('Wayd.Web/src/wayd.web.reactclient/package-lock.json') }}-${{ github.sha }}
@@ -321,7 +321,7 @@ jobs:
                   tar -cf "$RUNNER_TEMP/client-image.tar" -C "$stage" .
 
             - name: Upload client image build
-              uses: actions/upload-artifact@v4
+              uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
               with:
                   name: client-image
                   path: ${{ runner.temp }}/client-image.tar
@@ -348,9 +348,9 @@ jobs:
                 working-directory: Wayd.Web/src/wayd.web.reactclient
         steps:
             - name: checkout
-              uses: actions/checkout@v4
+              uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-            - uses: actions/setup-node@v4
+            - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
               with:
                   node-version: 26
                   cache: npm
@@ -376,7 +376,7 @@ jobs:
 
             - name: Upload client test blob
               if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-              uses: actions/upload-artifact@v4
+              uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
               with:
                   name: vitest-blob-${{ matrix.shard }}
                   path: Wayd.Web/src/wayd.web.reactclient/.vitest/blob/
@@ -396,9 +396,9 @@ jobs:
                 working-directory: Wayd.Web/src/wayd.web.reactclient
         steps:
             - name: checkout
-              uses: actions/checkout@v4
+              uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-            - uses: actions/setup-node@v4
+            - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
               with:
                   node-version: 26
                   cache: npm
@@ -408,7 +408,7 @@ jobs:
               run: npm ci
 
             - name: Download client test blobs
-              uses: actions/download-artifact@v4
+              uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
               with:
                   pattern: vitest-blob-*
                   path: Wayd.Web/src/wayd.web.reactclient/.vitest/blob
@@ -423,7 +423,7 @@ jobs:
             # if-no-files-found: error, not warn — this job only runs on the main-branch push where the
             # shards collected coverage, so a missing file means the merge silently produced nothing.
             - name: Upload client coverage
-              uses: actions/upload-artifact@v4
+              uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
               with:
                   name: coverage-client
                   path: Wayd.Web/src/wayd.web.reactclient/coverage/lcov.info
@@ -442,17 +442,17 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         steps:
             - name: Checkout repository
-              uses: actions/checkout@v4
+              uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
             - name: Setup .NET
-              uses: actions/setup-dotnet@v4
+              uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
               with:
                   dotnet-version: 11.0.x
 
             # Every coverage artifact lands under coverage/, one subdirectory per uploading job:
             # each coverage-dotnet-* holds one .NET job's Cobertura, coverage-client holds Vitest's lcov.
             - name: Download coverage artifacts
-              uses: actions/download-artifact@v4
+              uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
               with:
                   pattern: coverage-*
                   path: coverage
@@ -504,7 +504,7 @@ jobs:
                   -reporttypes:'HtmlInline_AzurePipelines'
 
             - name: Upload coverage report
-              uses: actions/upload-artifact@v4
+              uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
               with:
                   name: coverage-report
                   path: coverage-report/
@@ -526,10 +526,10 @@ jobs:
         if: github.event_name == 'pull_request' && needs.changes.outputs.dotnet == 'true'
         steps:
             - name: Checkout repository
-              uses: actions/checkout@v4
+              uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
             - name: Setup .NET
-              uses: actions/setup-dotnet@v4
+              uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
               with:
                   dotnet-version: 11.0.x
 
@@ -539,7 +539,7 @@ jobs:
                   publish-dir: ${{ runner.temp }}/api-image
 
             - name: Build Docker image
-              uses: docker/build-push-action@v6
+              uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
               with:
                   context: ${{ runner.temp }}/api-image
                   file: ./Wayd.Web/src/Wayd.Web.Api/Dockerfile
@@ -554,10 +554,10 @@ jobs:
         needs: [check-and-build-client]
         steps:
             - name: Checkout repository
-              uses: actions/checkout@v4
+              uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
             - name: Download client image build
-              uses: actions/download-artifact@v4
+              uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
               with:
                   name: client-image
                   path: ${{ runner.temp }}
@@ -566,7 +566,7 @@ jobs:
               run: mkdir "$RUNNER_TEMP/client-image" && tar -xf "$RUNNER_TEMP/client-image.tar" -C "$RUNNER_TEMP/client-image"
 
             - name: Build Docker image
-              uses: docker/build-push-action@v6
+              uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
               with:
                   context: ${{ runner.temp }}/client-image
                   file: ./Wayd.Web/src/wayd.web.reactclient/Dockerfile
@@ -591,7 +591,7 @@ jobs:
         steps:
             # Depth 2 brings the merge commit's first parent, the base branch tip it was made from.
             - name: Checkout repository
-              uses: actions/checkout@v4
+              uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               with:
                   fetch-depth: 2
 
@@ -614,7 +614,7 @@ jobs:
             # The API's from-source build compiles in a handler tree that must already be in the build context.
             - name: Setup .NET
               if: steps.changes.outputs.build == 'true' && matrix.name == 'api'
-              uses: actions/setup-dotnet@v4
+              uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
               with:
                   dotnet-version: 11.0.x
 
@@ -630,8 +630,8 @@ jobs:
               run: docker build --file "$DOCKERFILE" --tag "$IMAGE" .
 
     # Pushes and workflow_dispatch only, after every test job has passed, so an untested image is never
-    # published. Skipped on pull requests, and a skipped job skips every job that needs it: `terraform` and
-    # `deploy` therefore can never run on a pull request, whatever their own `if:` says.
+    # published. Skipped on pull requests, and a skipped job skips every job that needs it: `deploy`
+    # therefore can never run on a pull request, whatever its own `if:` says.
     #
     # The API image copies the api shard's publish output, which holds the handler tree that shard tested; the
     # client image copies the build check-and-build-client smoke-tested.
@@ -655,10 +655,10 @@ jobs:
 
         steps:
             - name: Checkout repository
-              uses: actions/checkout@v4
+              uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
             - name: Download ${{ matrix.name }} image build
-              uses: actions/download-artifact@v4
+              uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
               with:
                   name: ${{ matrix.name }}-image
                   path: ${{ runner.temp }}
@@ -668,11 +668,10 @@ jobs:
                   IMAGE_NAME: ${{ matrix.name }}
               run: mkdir "$RUNNER_TEMP/$IMAGE_NAME-image" && tar -xf "$RUNNER_TEMP/$IMAGE_NAME-image.tar" -C "$RUNNER_TEMP/$IMAGE_NAME-image"
 
-            # workflow_dispatch MUST keep pushing even from a feature branch: `terraform apply` passes
-            # -var="docker_tag=sha-${{ github.sha }}", so a suppressed push would point the container app at
-            # a tag that was never published.
+            # Every run that reaches `deploy` must push: the apply passes -var="docker_tag=sha-${{ github.sha }}",
+            # so a suppressed push would point the container app at a tag that was never published.
             - name: Log in to the GitHub Container Registry
-              uses: docker/login-action@v3
+              uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
               with:
                   registry: ghcr.io
                   username: ${{ github.actor }}
@@ -680,7 +679,7 @@ jobs:
 
             - name: Extract metadata (tags, labels) for Docker
               id: meta
-              uses: docker/metadata-action@v5
+              uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5.10.0
               with:
                   images: ${{ matrix.image }}
                   tags: |
@@ -692,7 +691,7 @@ jobs:
                       type=ref,event=branch
 
             - name: Build and push Docker image
-              uses: docker/build-push-action@v6
+              uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
               with:
                   context: ${{ runner.temp }}/${{ matrix.name }}-image
                   file: ${{ matrix.dockerfile }}
@@ -701,27 +700,52 @@ jobs:
                   tags: ${{ steps.meta.outputs.tags }}
                   labels: ${{ steps.meta.outputs.labels }}
 
-    terraform:
-        name: "Terraform"
+    # One job, so a deployment is approved once: the apply puts the new images live, and the migrations follow it.
+    deploy:
+        name: "Deploy"
         runs-on: ubuntu-latest
         if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
         needs: [build-and-push-image]
-        defaults:
-            run:
-                working-directory: .iac/wayd
-
+        # Requires a reviewer's approval and accepts runs on main only; the rules are in the repository's settings.
+        # Azure trusts this job's token by the environment's name, so renaming it breaks the sign-in.
+        environment: wayd-dev
+        # One deployment at a time. The group does not order approvals; the first step after checkout does.
+        concurrency:
+            group: deploy-wayd-dev
+            cancel-in-progress: false
+        permissions:
+            contents: read
+            id-token: write # OIDC token for azure/login
+        env:
+            # Per run and attempt, so a rule left behind by a dead runner never clashes with a later one.
+            SQL_FIREWALL_RULE: gh-run-${{ github.run_id }}-${{ github.run_attempt }}
         steps:
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               name: Checkout
 
-            - uses: hashicorp/setup-terraform@v3
+            - name: Refuse a commit main has moved past
+              # Runs can be approved in any order, and applying an older one last would roll the images back
+              # behind a schema that is already newer.
+              run: |
+                  tip=$(git ls-remote --exit-code origin refs/heads/main | cut -f1)
+                  if [ "$tip" != "$GITHUB_SHA" ]; then
+                      echo "::error::main is at $tip, not $GITHUB_SHA. Approve the run for the newer commit instead."
+                      exit 1
+                  fi
+
+            - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
               name: Setup Terraform
               with:
                   terraform_version: "1.14.x"
-                  cli_config_credentials_token: ${{ secrets.TF_API_TOKEN }}
+                  terraform_wrapper: false # the wrapper adds its own text to captured output
 
+            # The Terraform token goes to the steps that need it, not to setup-terraform, which writes it to disk
+            # where every later step could read it.
             - name: Terraform Init
               id: init
+              working-directory: .iac/wayd
+              env:
+                  TF_TOKEN_app_terraform_io: ${{ secrets.TF_API_TOKEN }}
               run: |
                   terraform init
                   terraform workspace select -or-create wayd-dev
@@ -729,44 +753,43 @@ jobs:
 
             - name: Terraform fmt
               id: fmt
+              working-directory: .iac/wayd
               run: terraform fmt -check
               continue-on-error: true
 
             - name: Terraform Validate
               id: validate
+              working-directory: .iac/wayd
               run: terraform validate -no-color
 
             - name: Terraform Apply
               id: apply
+              working-directory: .iac/wayd
+              env:
+                  TF_TOKEN_app_terraform_io: ${{ secrets.TF_API_TOKEN }}
               run: terraform apply -auto-approve -var="docker_tag=sha-${{ github.sha }}" -var="sql_admin_pass=${{ secrets.SQL_ADMIN_PASSWORD }}" -var="local_jwt_secret=${{ secrets.LOCAL_JWT_SECRET }}" -var="dataprotection_master_key=${{ secrets.DATAPROTECTION_MASTER_KEY }}" -var="deploy_service_principal_client_id=${{ secrets.AZURE_CLIENT_ID }}"
-
-    deploy:
-        name: "Deploy"
-        runs-on: ubuntu-latest
-        if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
-        needs: [terraform]
-        permissions:
-            contents: read
-            id-token: write # OIDC token for azure/login
-        env:
-            # Per run and attempt, so overlapping deploys never remove each other's rule.
-            SQL_FIREWALL_RULE: gh-run-${{ github.run_id }}-${{ github.run_attempt }}
-        steps:
-            - uses: actions/checkout@v4
-              name: Checkout
 
             - name: Terraform Output
               id: tfoutputs
-              uses: dflook/terraform-output@v1
-              with:
-                  workspace: wayd-dev
-                  path: .iac/wayd
+              working-directory: .iac/wayd
               env:
-                  TERRAFORM_CLOUD_TOKENS: app.terraform.io=${{ secrets.TF_API_TOKEN }}
+                  TF_TOKEN_app_terraform_io: ${{ secrets.TF_API_TOKEN }}
+              run: |
+                  # Masked before anything else can print it: it holds the SQL administrator's password.
+                  connection_string=$(terraform output -raw sql_server_connection_string)
+                  echo "::add-mask::$connection_string"
+                  # A mask hides only the exact text, so the password needs its own.
+                  password=${connection_string#*;Password=}
+                  echo "::add-mask::${password%%;*}"
+                  echo "sql_server_connection_string=$connection_string" >> "$GITHUB_OUTPUT"
+                  for name in resource_group_name sql_server_name sql_server_fqdn sql_database_name api_identity_name; do
+                      value=$(terraform output -raw "$name")
+                      echo "$name=$value" >> "$GITHUB_OUTPUT"
+                  done
 
             - name: Azure Login
               id: azlogin
-              uses: azure/login@v2
+              uses: azure/login@514eba5804f0f7e4d1ff10eb33856fe14bc5f3f2 # v2.3.2
               with:
                   client-id: ${{ secrets.AZURE_CLIENT_ID }}
                   tenant-id: ${{ secrets.AZURE_TENANT_ID }}
@@ -791,7 +814,7 @@ jobs:
                       --output none
 
             - name: Setup .NET
-              uses: actions/setup-dotnet@v4
+              uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
               with:
                   dotnet-version: 11.0.x
 

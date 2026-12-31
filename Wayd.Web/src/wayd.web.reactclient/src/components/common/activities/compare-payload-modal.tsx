@@ -24,6 +24,7 @@ import {
 } from 'antd'
 import dayjs from 'dayjs'
 import { FC, useMemo, useState } from 'react'
+import { useTransientFlag } from '@/src/hooks'
 import { ActivityLogDto } from '@/src/services/api/wayd.schemas'
 
 const { Text } = Typography
@@ -206,8 +207,8 @@ export const ComparePayloadModal: FC<ComparePayloadModalProps> = ({
   const [viewMode, setViewMode] = useState<'visual' | 'raw'>('visual')
   const [showChangedOnly, setShowChangedOnly] = useState(true)
   const [includeMetadata, setIncludeMetadata] = useState(false)
-  const [copiedPrev, setCopiedPrev] = useState(false)
-  const [copiedCurr, setCopiedCurr] = useState(false)
+  const [copiedPrev, showCopiedPrev] = useTransientFlag()
+  const [copiedCurr, showCopiedCurr] = useTransientFlag()
 
   // Earlier events of the current event's type on the same record only, in any version; another type's payload
   // has a different shape.
@@ -292,11 +293,9 @@ export const ComparePayloadModal: FC<ComparePayloadModalProps> = ({
     }
     navigator.clipboard.writeText(str)
     if (isPrev) {
-      setCopiedPrev(true)
-      setTimeout(() => setCopiedPrev(false), 2000)
+      showCopiedPrev()
     } else {
-      setCopiedCurr(true)
-      setTimeout(() => setCopiedCurr(false), 2000)
+      showCopiedCurr()
     }
     messageApi.success('Payload copied to clipboard')
   }

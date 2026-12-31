@@ -120,3 +120,16 @@ These replace older scopes that meant the same thing: use `client` for `web`, `u
 
 Pull requests are merged with a merge commit, so each commit's message lands in `main` as written. Make
 every commit on the branch follow the convention rather than relying on the pull request title.
+
+## Workflow changes
+
+Pin every action in `.github/` to a full commit SHA, with its version in a comment. A tag can be moved to
+different code; a commit cannot.
+
+```yaml
+uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+```
+
+A merge to `main` deploys only after a reviewer approves the Terraform and Deploy jobs. The rules of their
+environment are in the
+[infrastructure README](https://github.com/destacey/Wayd/blob/main/.iac/wayd/README.md#github-environment).

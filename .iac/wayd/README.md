@@ -43,6 +43,15 @@ The Terraform Cloud workspace needs Azure credentials to provision resources. Cr
 
 That principal also calls Microsoft Graph. Grant these application roles and admin-consent them: `RoleManagement.ReadWrite.Directory` (the SQL server identity's Directory Readers assignment), `Application.Read.All` (look up the deploy service principal) and `GroupMember.ReadWrite.All` (add that principal to the SQL admin group). Group ownership of the SQL admin group can stand in for `GroupMember.ReadWrite.All`.
 
+### GitHub environment
+
+The **Terraform** and **Deploy** jobs run in a GitHub environment named `wayd-dev`. Create it under Settings → Environments before the first run: a job that names a missing environment creates it with no protection. Give it:
+
+- **Required reviewers**: whoever may approve a deployment. Leave **Prevent self-review** off when there is only one.
+- **Deployment branches**: selected branches, `main` only.
+
+Each job waits for its own approval, so a deployment is approved twice: before Terraform applies, and before the migrations run.
+
 ### Azure credential for the deploy job
 
 The workflow's **Deploy** job runs EF Core migrations from a GitHub-hosted runner, and creates the API identity as `db_owner` before that. Those runners can run on AWS as well as Azure, so the `Allow Azure Services` firewall rule does not let them in. The job signs in to Azure and adds a firewall rule for its own public IP (`gh-run-<run id>-<attempt>`). It removes the rule when the job ends, whether the job passed, failed or was cancelled.
@@ -77,11 +86,11 @@ The sign-in uses OIDC (workload identity federation), so GitHub stores no client
 APP_ID=$(az ad app create --display-name "wayd-dev-github-deploy" --query appId -o tsv)
 az ad sp create --id "$APP_ID"
 
-# Trust the workflow's tokens for pushes to main
+# Trust the workflow's tokens for jobs in the wayd-dev GitHub environment
 az ad app federated-credential create --id "$APP_ID" --parameters '{
-  "name": "github-main",
+  "name": "github-env-wayd-dev",
   "issuer": "https://token.actions.githubusercontent.com",
-  "subject": "repo:<owner>/<repo>:ref:refs/heads/main",
+  "subject": "repo:<owner>/<repo>:environment:wayd-dev",
   "audiences": ["api://AzureADTokenExchange"]
 }'
 
@@ -90,7 +99,7 @@ SQL_ID=$(az sql server show -g rg-wayd-dev -n sql-wayd-dev --query id -o tsv)
 az role assignment create --assignee "$APP_ID" --role "SQL Server Contributor" --scope "$SQL_ID"
 ```
 
-Then add these **repository secrets** in GitHub (Settings → Secrets and variables → Actions):
+Then add these **environment secrets** to `wayd-dev` in GitHub (Settings → Environments), beside `TF_API_TOKEN`, `SQL_ADMIN_PASSWORD`, `LOCAL_JWT_SECRET` and `DATAPROTECTION_MASTER_KEY`. A repository secret of the same name also works, but every workflow in the repository can read it:
 
 | Secret | Value |
 |---|---|
@@ -101,7 +110,7 @@ Then add these **repository secrets** in GitHub (Settings → Secrets and variab
 Notes:
 
 - In Git Bash on Windows, prefix the last two commands with `MSYS_NO_PATHCONV=1`, or MSYS rewrites the `/subscriptions/...` resource ID into a Windows path. Assigning the role needs Owner or User Access Administrator on the subscription.
-- The token's subject must match a federated credential exactly. A `workflow_dispatch` run from a branch other than `main` gets `repo:<owner>/<repo>:ref:refs/heads/<branch>`, so add a credential for that branch to run the deploy from there.
+- The token's subject must match a federated credential exactly. The job's environment sets it, whichever branch the run is on, so renaming the environment needs a new credential.
 - No secret expires, so nothing needs rotating. To revoke access, delete the federated credential or the role assignment. To recreate the identity, run the commands again and update `AZURE_CLIENT_ID`.
 - A run whose runner dies before the cleanup step can leave a `gh-run-*` rule behind. Look for them with `az sql server firewall-rule list -g rg-wayd-dev -s sql-wayd-dev -o table` and delete any whose run has finished.
 
@@ -200,7 +209,9 @@ The GitHub Actions workflow ([.github/workflows/docker.yml](../../.github/workfl
 Triggering:
 
 - Automatic on push to `main`
-- Manual via **Actions → Docker → Run workflow**
+- Manual via **Actions → Docker → Run workflow**, on `main`; the environment refuses other branches
+
+Either way, the Terraform and Deploy jobs wait for approval (see [GitHub environment](#github-environment)).
 
 ### First-time deploy (new environment)
 
@@ -209,7 +220,7 @@ For a brand-new environment:
 1. Create the TFC workspace (tag `wayd`) and set the required variables above
 2. Create the AAD SQL admin group and collect its object ID
 3. Configure the Terraform service principal on the TFC workspace, including the Graph application roles under [Azure service principal (for Terraform)](#azure-service-principal-for-terraform)
-4. Trigger the workflow via `workflow_dispatch` against your branch to verify auth
+4. Create the [GitHub environment](#github-environment) and its secrets
 5. Merge to `main` to run the first automatic apply. Its **Deploy** job fails until the deploy credential exists.
 6. Create the [deploy job's Azure credential](#azure-credential-for-the-deploy-job), set `AZURE_CLIENT_ID`, and re-run the workflow. That apply adds the principal to the SQL Entra admin group, then Deploy creates the database user.
 

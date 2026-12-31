@@ -30,7 +30,7 @@ import dayjs from 'dayjs'
 import { FC, Fragment, useMemo, useState } from 'react'
 import { PersonAvatar, PersonPopover } from '@/src/components/common'
 import EntityLink from '@/src/components/common/entity-link'
-import { useRemainingHeight } from '@/src/hooks'
+import { useRemainingHeight, useTransientFlag } from '@/src/hooks'
 import {
   ActivityCategory,
   ActivityLogDto,
@@ -397,8 +397,8 @@ export const ActivityLogTimeline: FC<ActivityLogTimelineProps> = ({
     onExportClose?.()
   }
 
-  const [copiedPayload, setCopiedPayload] = useState(false)
-  const [copiedCorrelation, setCopiedCorrelation] = useState(false)
+  const [copiedPayload, showCopiedPayload] = useTransientFlag()
+  const [copiedCorrelation, showCopiedCorrelation] = useTransientFlag()
 
   const filteredActivities = useMemo(() => {
     if (!activities) return []
@@ -441,16 +441,14 @@ export const ActivityLogTimeline: FC<ActivityLogTimelineProps> = ({
       textToCopy = rawPayload
     }
     navigator.clipboard.writeText(textToCopy)
-    setCopiedPayload(true)
+    showCopiedPayload()
     messageApi.success('Event payload copied to clipboard')
-    setTimeout(() => setCopiedPayload(false), 2000)
   }
 
   const handleCopyCorrelationId = (id: string) => {
     navigator.clipboard.writeText(id)
-    setCopiedCorrelation(true)
+    showCopiedCorrelation()
     messageApi.success('Correlation ID copied to clipboard')
-    setTimeout(() => setCopiedCorrelation(false), 2000)
   }
 
   if (isLoading) {

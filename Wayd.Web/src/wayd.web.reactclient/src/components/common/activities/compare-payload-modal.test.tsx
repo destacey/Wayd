@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react'
+import { act, render, screen, fireEvent, within } from '@testing-library/react'
 import {
   ActivityCategory,
   ActivityLogDto,
@@ -298,6 +298,74 @@ describe('ComparePayloadModal component', () => {
 
     expect(screen.getByText('Previous Event Payload')).toBeInTheDocument()
     expect(screen.getByText('Current Event Payload')).toBeInTheDocument()
+  })
+
+  describe.each([
+    { indicator: 'previous payload', buttonIndex: 0 },
+    { indicator: 'current payload', buttonIndex: 1 },
+  ])('the copied indicator of the $indicator', ({ buttonIndex }) => {
+    const renderCopyButton = () => {
+      vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined)
+      const { unmount } = render(
+        <ComparePayloadModal
+          open={true}
+          onClose={vi.fn()}
+          currentActivity={currActivity}
+          previousActivity={prevActivity}
+        />,
+      )
+      fireEvent.click(screen.getByText('Raw JSON Diff'))
+      const button = screen.getAllByRole('button', { name: /^copy/i })[
+        buttonIndex
+      ]
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      return { button, unmount }
+    }
+
+    it('resets 2 seconds after the copy', () => {
+      // Arrange
+      const { button } = renderCopyButton()
+
+      // Act
+      fireEvent.click(button)
+
+      // Assert
+      act(() => vi.advanceTimersByTime(1999))
+      expect(within(button).getByLabelText('check')).toBeInTheDocument()
+      act(() => vi.advanceTimersByTime(1))
+      expect(within(button).getByLabelText('copy')).toBeInTheDocument()
+    })
+
+    it('restarts its 2 seconds when copied again', () => {
+      // Arrange
+      const { button } = renderCopyButton()
+      fireEvent.click(button)
+      act(() => vi.advanceTimersByTime(1500))
+
+      // Act
+      fireEvent.click(button)
+
+      // Assert
+      act(() => vi.advanceTimersByTime(1999))
+      expect(within(button).getByLabelText('check')).toBeInTheDocument()
+      act(() => vi.advanceTimersByTime(1))
+      expect(within(button).getByLabelText('copy')).toBeInTheDocument()
+    })
+
+    it('leaves no timer pending after unmount', () => {
+      // Arrange
+      const { button, unmount } = renderCopyButton()
+      fireEvent.click(button)
+      // antd holds a module-level timer for 100ms after any click, which no unmount clears.
+      act(() => vi.advanceTimersByTime(100))
+      expect(vi.getTimerCount()).toBeGreaterThan(0)
+
+      // Act
+      unmount()
+
+      // Assert
+      expect(vi.getTimerCount()).toBe(0)
+    })
   })
 
   it('handles empty or malformed payload gracefully', () => {

@@ -22,6 +22,8 @@
         <PackageReference Include="Microsoft.Azure.SignalR" />
         <PackageReference Include="Microsoft.AspNetCore.Components.Authorization" />
         <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
+        <!-- SqlClient loads this by name to sign in with a managed identity; no code here references it. -->
+        <PackageReference Include="Microsoft.Data.SqlClient.Extensions.Azure" />
         <PackageReference Include="Microsoft.EntityFrameworkCore" />
         <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
             <PrivateAssets>all</PrivateAssets>

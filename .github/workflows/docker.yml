@@ -630,8 +630,8 @@ jobs:
               run: docker build --file "$DOCKERFILE" --tag "$IMAGE" .
 
     # Pushes and workflow_dispatch only, after every test job has passed, so an untested image is never
-    # published. Skipped on pull requests, and a skipped job skips every job that needs it: `terraform` and
-    # `deploy` therefore can never run on a pull request, whatever their own `if:` says.
+    # published. Skipped on pull requests, and a skipped job skips every job that needs it: `deploy`
+    # therefore can never run on a pull request, whatever its own `if:` says.
     #
     # The API image copies the api shard's publish output, which holds the handler tree that shard tested; the
     # client image copies the build check-and-build-client smoke-tested.
@@ -668,7 +668,7 @@ jobs:
                   IMAGE_NAME: ${{ matrix.name }}
               run: mkdir "$RUNNER_TEMP/$IMAGE_NAME-image" && tar -xf "$RUNNER_TEMP/$IMAGE_NAME-image.tar" -C "$RUNNER_TEMP/$IMAGE_NAME-image"
 
-            # Every run that reaches `terraform` must push: the apply passes -var="docker_tag=sha-${{ github.sha }}",
+            # Every run that reaches `deploy` must push: the apply passes -var="docker_tag=sha-${{ github.sha }}",
             # so a suppressed push would point the container app at a tag that was never published.
             - name: Log in to the GitHub Container Registry
               uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
@@ -700,21 +700,25 @@ jobs:
                   tags: ${{ steps.meta.outputs.tags }}
                   labels: ${{ steps.meta.outputs.labels }}
 
-    terraform:
-        name: "Terraform"
+    # One job, so a deployment is approved once: the apply puts the new images live, and the migrations follow it.
+    deploy:
+        name: "Deploy"
         runs-on: ubuntu-latest
         if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
         needs: [build-and-push-image]
         # Requires a reviewer's approval and accepts runs on main only; the rules are in the repository's settings.
+        # Azure trusts this job's token by the environment's name, so renaming it breaks the sign-in.
         environment: wayd-dev
-        # One apply at a time. The group does not order approvals; the first step after checkout does.
+        # One deployment at a time. The group does not order approvals; the first step after checkout does.
         concurrency:
-            group: terraform-wayd-dev
+            group: deploy-wayd-dev
             cancel-in-progress: false
-        defaults:
-            run:
-                working-directory: .iac/wayd
-
+        permissions:
+            contents: read
+            id-token: write # OIDC token for azure/login
+        env:
+            # Per run and attempt, so a rule left behind by a dead runner never clashes with a later one.
+            SQL_FIREWALL_RULE: gh-run-${{ github.run_id }}-${{ github.run_attempt }}
         steps:
             - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               name: Checkout
@@ -733,10 +737,15 @@ jobs:
               name: Setup Terraform
               with:
                   terraform_version: "1.14.x"
-                  cli_config_credentials_token: ${{ secrets.TF_API_TOKEN }}
+                  terraform_wrapper: false # the wrapper adds its own text to captured output
 
+            # The Terraform token goes to the steps that need it, not to setup-terraform, which writes it to disk
+            # where every later step could read it.
             - name: Terraform Init
               id: init
+              working-directory: .iac/wayd
+              env:
+                  TF_TOKEN_app_terraform_io: ${{ secrets.TF_API_TOKEN }}
               run: |
                   terraform init
                   terraform workspace select -or-create wayd-dev
@@ -744,53 +753,28 @@ jobs:
 
             - name: Terraform fmt
               id: fmt
+              working-directory: .iac/wayd
               run: terraform fmt -check
               continue-on-error: true
 
             - name: Terraform Validate
               id: validate
+              working-directory: .iac/wayd
               run: terraform validate -no-color
 
             - name: Terraform Apply
               id: apply
+              working-directory: .iac/wayd
+              env:
+                  TF_TOKEN_app_terraform_io: ${{ secrets.TF_API_TOKEN }}
               run: terraform apply -auto-approve -var="docker_tag=sha-${{ github.sha }}" -var="sql_admin_pass=${{ secrets.SQL_ADMIN_PASSWORD }}" -var="local_jwt_secret=${{ secrets.LOCAL_JWT_SECRET }}" -var="dataprotection_master_key=${{ secrets.DATAPROTECTION_MASTER_KEY }}" -var="deploy_service_principal_client_id=${{ secrets.AZURE_CLIENT_ID }}"
-
-    deploy:
-        name: "Deploy"
-        runs-on: ubuntu-latest
-        if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
-        needs: [terraform]
-        # Azure trusts this job's token by the environment's name, so renaming it breaks the sign-in.
-        environment: wayd-dev
-        # Apart from terraform's group, so a newer run's apply never cancels this run's waiting migrations.
-        concurrency:
-            group: deploy-wayd-dev
-            cancel-in-progress: false
-        permissions:
-            contents: read
-            id-token: write # OIDC token for azure/login
-        env:
-            # Per run and attempt, so overlapping deploys never remove each other's rule.
-            SQL_FIREWALL_RULE: gh-run-${{ github.run_id }}-${{ github.run_attempt }}
-        steps:
-            - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-              name: Checkout
-
-            - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
-              name: Setup Terraform
-              with:
-                  terraform_version: "1.14.x"
-                  terraform_wrapper: false # the wrapper adds its own text to captured output
 
             - name: Terraform Output
               id: tfoutputs
               working-directory: .iac/wayd
               env:
-                  # Not given to setup-terraform, which writes it to disk where every later step could read it.
                   TF_TOKEN_app_terraform_io: ${{ secrets.TF_API_TOKEN }}
               run: |
-                  terraform init -input=false
-                  terraform workspace select wayd-dev
                   # Masked before anything else can print it: it holds the SQL administrator's password.
                   connection_string=$(terraform output -raw sql_server_connection_string)
                   echo "::add-mask::$connection_string"

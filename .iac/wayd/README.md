@@ -45,14 +45,14 @@ That principal also calls Microsoft Graph. Grant these application roles and adm
 
 ### GitHub environment
 
-The **Terraform** and **Deploy** jobs run in a GitHub environment named `wayd-dev`. Create it under Settings → Environments before the first run: a job that names a missing environment creates it with no protection. Give it:
+The **Deploy** job runs in a GitHub environment named `wayd-dev`. Create it under Settings → Environments before the first run: a job that names a missing environment creates it with no protection. Give it:
 
 - **Required reviewers**: whoever may approve a deployment. Leave **Prevent self-review** off when there is only one.
 - **Deployment branches**: selected branches, `main` only.
 
-Each job waits for its own approval, so a deployment is approved twice: before Terraform applies, and before the migrations run.
+One approval covers the whole deployment: Terraform applies, which puts the new images live, and then the migrations run. If a later step fails, re-running the job applies Terraform again before it retries.
 
-When several runs are waiting, approve the newest and reject the rest. The Terraform job fails for a commit `main` has moved past, so an older run cannot roll the environment back. To go back to earlier code, revert it on `main`.
+When several runs are waiting, approve the newest and reject the rest. The job fails for a commit `main` has moved past, so an older run cannot roll the environment back. To go back to earlier code, revert it on `main`.
 
 ### Azure credential for the deploy job
 
@@ -213,7 +213,7 @@ Triggering:
 - Automatic on push to `main`
 - Manual via **Actions → Docker → Run workflow**, on `main`; the environment refuses other branches
 
-Either way, the Terraform and Deploy jobs wait for approval (see [GitHub environment](#github-environment)).
+Either way, the Deploy job waits for approval (see [GitHub environment](#github-environment)).
 
 ### First-time deploy (new environment)
 
@@ -223,8 +223,8 @@ For a brand-new environment:
 2. Create the AAD SQL admin group and collect its object ID
 3. Configure the Terraform service principal on the TFC workspace, including the Graph application roles under [Azure service principal (for Terraform)](#azure-service-principal-for-terraform)
 4. Create the [GitHub environment](#github-environment) and its secrets
-5. Merge to `main` to run the first automatic apply. Its **Deploy** job fails until the deploy credential exists.
-6. Create the [deploy job's Azure credential](#azure-credential-for-the-deploy-job), set `AZURE_CLIENT_ID`, and re-run the workflow. That apply adds the principal to the SQL Entra admin group, then Deploy creates the database user.
+5. Merge to `main` to run the first automatic apply. Its **Deploy** job applies Terraform, then fails at the Azure sign-in until the deploy credential exists.
+6. Create the [deploy job's Azure credential](#azure-credential-for-the-deploy-job), set `AZURE_CLIENT_ID`, and re-run the workflow. That apply adds the principal to the SQL Entra admin group, then the job creates the database user.
 
 ## How the API runs
 

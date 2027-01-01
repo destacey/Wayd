@@ -30,7 +30,7 @@ public static class TestMigrations
     /// <param name="targetMigration">The last migration to apply, by its full id; <see langword="null"/> for all.</param>
     /// <param name="cancellationToken">Cancels the migration.</param>
     /// <exception cref="InvalidOperationException">
-    /// A migration command failed and EF threw something else in its place; the command's error is the inner exception.
+    /// A migration command failed. The message names the first that did, and its error is the inner exception.
     /// </exception>
     public static async Task Apply(DbContext context, string? targetMigration = null, CancellationToken cancellationToken = default)
     {
@@ -47,20 +47,22 @@ public static class TestMigrations
         {
             await context.Database.MigrateAsync(targetMigration, cancellationToken);
         }
-        catch (Exception ex) when (firstError.Error is { } first && !ReferenceEquals(first.Exception, ex))
+        catch (Exception ex) when (firstError.Error is { } first)
         {
             throw new InvalidOperationException(
                 $"Migrating database '{context.Database.GetDbConnection().Database}' failed. The first command to fail ran for "
                 + $"{first.Duration.TotalSeconds:F1}s and threw {first.Exception.GetType().Name}: {first.Exception.Message}"
                 + $"{Environment.NewLine}Command:{Environment.NewLine}{first.Command.CommandText}"
-                + $"{Environment.NewLine}EF then threw {ex.GetType().Name}: {ex.Message}",
+                + (ReferenceEquals(first.Exception, ex) ? "" : $"{Environment.NewLine}EF then threw {ex.GetType().Name}: {ex.Message}"),
                 first.Exception);
         }
         finally
         {
             context.Database.SetCommandTimeout(previousTimeout);
-            // A failed migration can leave the connection open, and an open connection's string cannot be changed.
-            await context.Database.CloseConnectionAsync();
+            // A failed migration can leave the connection open, and changing an open connection's string throws, which
+            // would replace the migration's own error. EF's CloseConnectionAsync only undoes one open, so it can leave
+            // the connection open too.
+            await context.Database.GetDbConnection().CloseAsync();
             context.Database.SetConnectionString(previousConnectionString);
         }
     }

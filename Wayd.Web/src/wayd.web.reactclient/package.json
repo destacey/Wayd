@@ -108,7 +108,13 @@
     "react": "$react",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
-    "browserslist": "^4.29.0"
+    "browserslist": "^4.29.0",
+    "orval": {
+      "js-yaml": "^4.3.3"
+    },
+    "@serwist/build": {
+      "glob": "^15.0.14"
+    }
   },
   "allowScripts": {
     "@parcel/watcher": false,

@@ -1,0 +1,3 @@
+# The workflows and the infrastructure can reach the deployment's credentials.
+/.github/ @destacey
+/.iac/ @destacey

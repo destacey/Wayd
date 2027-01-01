@@ -8,12 +8,12 @@
     "playwright": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "@playwright/mcp@latest"]
+      "args": ["-y", "@playwright/mcp@0.0.88"]
     },
     "antd": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "@ant-design/cli", "mcp"]
+      "args": ["-y", "@ant-design/cli@6.7.5", "mcp"]
     }
   }
 }

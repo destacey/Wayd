@@ -10,6 +10,8 @@ If you encounter a bug, have a question, or want to suggest an enhancement, plea
 - Explain the issue in detail, including steps to reproduce if applicable.
 - Attach relevant screenshots or code snippets if necessary.
 
+Report a security vulnerability privately instead, as the [security policy](SECURITY.md) describes.
+
 ### 2. Suggesting Features
 We’re always looking for ways to improve Wayd. If you have an idea for a new feature:
 - Check if it’s already been suggested by browsing existing issues.

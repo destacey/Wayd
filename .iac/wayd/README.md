@@ -122,7 +122,7 @@ Docker images for the API and client must be published to a registry accessible 
 
 ## Configuration
 
-Required and optional variables are declared in [variables.tf](./variables.tf). The GitHub Actions workflow passes `sql_admin_pass`, `local_jwt_secret`, `dataprotection_master_key`, and `docker_tag` as `-var` flags on every run — you set the rest on the Terraform Cloud workspace.
+Required and optional variables are declared in [variables.tf](./variables.tf). The GitHub Actions workflow passes `sql_admin_pass`, `local_jwt_secret`, `dataprotection_master_key`, `deploy_service_principal_client_id` and `docker_tag` as `TF_VAR_*` environment variables on every run — you set the rest on the Terraform Cloud workspace.
 
 ### Required variables (no default — must be set)
 
@@ -132,7 +132,7 @@ Set these as **Terraform variables** in the TFC workspace:
 | ------------------------ | ------------- | --------------------------------- |
 | `sql_ad_admin_object_id` | `<guid>`      | AAD group object ID for SQL admin |
 
-Set these as **Terraform variables (sensitive)** in the TFC workspace (or pass them via `-var` flags as the workflow does):
+Set these as **Terraform variables (sensitive)** in the TFC workspace (or pass them as `TF_VAR_*` environment variables, as the workflow does, which keeps them off the command line):
 
 | Variable                    | Notes                                                                                                                                                                                                                                            |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

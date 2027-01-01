@@ -7,6 +7,9 @@ assignees: ''
 
 ---
 
+<!-- Is this a security vulnerability? Do not report it here: issues are public. Report it privately at
+https://github.com/destacey/Wayd/security/advisories/new -->
+
 **Describe the bug**
 A clear and concise description of what the bug is.
 

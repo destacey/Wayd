@@ -175,10 +175,76 @@ if [[ "$mode" == "integration" ]]; then
             docker rm --force --volumes "$container" > /dev/null 2>&1 || true
         }
         print_log() {
+            # An out-of-memory error is followed by a memory report far longer than the tail below.
+            echo "SQL Server errors (last 20 lines):" >&2
+            docker logs "$container" 2>&1 | grep -A1 -E 'Error: [0-9]+, Severity' | tail -n 20 >&2 || true
             echo "SQL Server log (tail):" >&2
             docker logs --tail 80 "$container" >&2 2>&1 || true
         }
-        trap remove_container EXIT
+
+        # One sample of the machine and the engine. The host half needs Linux's /proc, so Git Bash skips it.
+        sample_query="SET NOCOUNT ON;
+            SELECT CONCAT('sql: ', physical_memory_in_use_kb / 1024, ' MB in use, low=', CAST(process_physical_memory_low AS int),
+                ', idle sessions=', (SELECT COUNT(*) FROM sys.dm_exec_sessions WHERE is_user_process = 1 AND status = 'sleeping'))
+            FROM sys.dm_os_process_memory;
+            SELECT CONCAT('  ', DB_NAME(r.database_id), ' #', r.session_id, ' ', r.status, ' ', r.command, ' for ', r.total_elapsed_time,
+                ' ms, wait=', ISNULL(r.wait_type, '-'), ' ', r.wait_time, ' ms, blocked by ', r.blocking_session_id, ': ',
+                REPLACE(REPLACE(LEFT(t.text, 100), CHAR(13), ' '), CHAR(10), ' '))
+            FROM sys.dm_exec_requests r JOIN sys.dm_exec_sessions s ON s.session_id = r.session_id
+            OUTER APPLY sys.dm_exec_sql_text(r.sql_handle) t
+            WHERE s.is_user_process = 1 AND r.session_id <> @@SPID;"
+        take_sample() {
+            echo "--- $(date -u +%H:%M:%S)"
+            if [[ -r /proc/pressure/memory ]]; then
+                awk '/^(MemAvailable|SwapFree):/ { printf "%s %d MB  ", $1, $2 / 1024 } END { print "" }' /proc/meminfo
+                echo "stalled: memory $(sed -n 's/^some //p' /proc/pressure/memory), cpu $(sed -n 's/^some //p' /proc/pressure/cpu)"
+                ps -eo rss=,args= --sort=-rss | head -n 6 | awk '{ name = ""
+                    for (i = 2; i <= NF; i++) if ($i ~ /\.dll$|VBCSCompiler|sqlservr/) { n = split($i, parts, "/"); name = parts[n]; break }
+                    if (name == "") { n = split($2, parts, "/"); name = parts[n] }
+                    printf "  %d MB %s\n", $1 / 1024, name }'
+            fi
+            # Stock macOS has no timeout; sqlcmd's own limits then bound the query.
+            local limit=() code=0
+            if command -v timeout > /dev/null; then limit=(timeout 20); fi
+            "${limit[@]}" docker exec "$container" /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$password" \
+                -h -1 -W -l 15 -t 15 -Q "$sample_query" 2>&1 || code=$?
+            if [[ $code -eq 124 ]]; then
+                echo "sql: no answer within 20s"
+            elif [[ $code -ne 0 ]]; then
+                echo "sql: sampling failed (exit code $code)"
+            fi
+        }
+        samples="$(mktemp)"
+        sampler=""
+        start_sampling() {
+            (
+                set +e
+                # Ends with the script even when that was killed without running its EXIT trap.
+                while kill -0 $$ 2>/dev/null; do
+                    take_sample
+                    sleep "${SAMPLE_INTERVAL_SECONDS:-15}"
+                done
+            ) > "$samples" 2>&1 &
+            sampler=$!
+        }
+        stop_sampling() {
+            [[ -z "$sampler" ]] || kill "$sampler" 2>/dev/null || true
+            sampler=""
+        }
+        print_samples() {
+            echo "Machine and SQL Server during the run (last 600 lines):" >&2
+            tail -n 600 "$samples" >&2
+            if [[ "${CI:-}" == "true" ]]; then
+                echo "Processes the kernel killed for memory:" >&2
+                local kernel_log
+                if kernel_log="$(sudo -n dmesg 2>/dev/null)"; then
+                    grep -iE 'out of memory|oom-kill' <<< "$kernel_log" >&2 || echo "  none found" >&2
+                else
+                    echo "  could not read the kernel log" >&2
+                fi
+            fi
+        }
+        trap 'stop_sampling; rm -f "$samples"; remove_container' EXIT
 
         # Git Bash rewrites an argument that looks like a POSIX path into a Windows one, which would send docker
         # exec a sqlcmd path that does not exist in the container.
@@ -240,6 +306,7 @@ if [[ "$mode" == "integration" ]]; then
             exit 1
         fi
         export WAYD_TEST_SQLSERVER="Server=127.0.0.1,$port;User Id=sa;Password=$password;TrustServerCertificate=True;Encrypt=True"
+        start_sampling
         echo "SQL Server ready on 127.0.0.1:$port after ${SECONDS}s of the run"
     else
         echo "Using the SQL Server in WAYD_TEST_SQLSERVER"
@@ -268,18 +335,42 @@ if [[ "$collect_coverage" == "true" ]]; then
     echo "Collecting coverage (testconfig.json)"
 fi
 
+# The build servers outlive the build, and the C# compiler's holds several GB, which the suites and SQL Server need on a hosted
+# runner. Only in CI: on a developer's machine the same servers are working for other checkouts and the IDE.
+build_args=()
+if [[ "$mode" == "integration" && "${CI:-}" == "true" ]]; then
+    dotnet build "$filter" -c Release
+    dotnet build-server shutdown || echo "Could not stop the build servers; continuing." >&2
+    build_args=(--no-build)
+fi
+
 # --hangdump aborts with a dump, and lists the tests still running, instead of burning the job's full
-# time budget, which is how a container that never becomes ready would otherwise present.
+# time budget, which is how a container that never becomes ready would otherwise present. The timeout leaves room for
+# TestMigrations to report a stalled engine itself (see its CommandTimeout).
+#
+# TEST_RUN_TIMEOUT (a duration for timeout(1), such as 18m) ends a stall that outlasts even the hang dump, so the
+# diagnostics below are still printed; a job that reaches its own time limit is stopped without them.
+limit_args=()
+if [[ -n "${TEST_RUN_TIMEOUT:-}" ]]; then
+    limit_args=(timeout --kill-after=30s "$TEST_RUN_TIMEOUT")
+fi
 status=0
-dotnet test --solution "$filter" \
+"${limit_args[@]}" dotnet test --solution "$filter" \
     -c Release \
+    "${build_args[@]}" \
     --results-directory TestResults \
-    --hangdump --hangdump-timeout 5m \
+    --hangdump --hangdump-timeout 10m \
     "${parallel_args[@]}" \
     "${coverage_args[@]}" || status=$?
 
+if [[ ${#limit_args[@]} -gt 0 && ( $status -eq 124 || $status -eq 137 ) ]]; then
+    echo "The test run was stopped after $TEST_RUN_TIMEOUT." >&2
+fi
+
 # A failure that came from the engine shows up in its log, not the tests' output.
 if [[ $status -ne 0 && -n "${container:-}" ]]; then
+    stop_sampling
+    print_samples
     print_log
 fi
 exit $status

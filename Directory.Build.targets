@@ -57,7 +57,9 @@
 
         The excludes keep the percentage about hand-written code: without them the Wolverine handler tree
         (hundreds of generated files, regenerated on every handler change) swamps the number. EF migrations
-        carry no [GeneratedCode] attribute, so they are excluded by path.
+        carry no [GeneratedCode] attribute, so their assembly is excluded. Keep that an assembly filter, not a
+        file one: coverlet loads an assembly before it applies file filters, and loading this one takes each
+        test process to about 2.4 GB, which starves the SQL Server the integration suites share.
 
         A project with its own testconfig.json keeps it instead: MTP copies that one itself, and linking
         the shared file as well would put two files on the same output path.

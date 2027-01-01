@@ -146,7 +146,13 @@ the test process shares (`SqlServerTestServer`), started from the image pinned o
 Migrate it with `TestMigrations.Apply(context)`, not `Database.MigrateAsync()`. Suites migrate side by side on one
 engine, so it gives each statement minutes rather than SqlClient's 30 seconds. It also stops SqlClient from silently
 reconnecting a broken session, which would lose EF's migration lock and leave only the lock's release error
-("not currently held"). A failure names the first command that failed, with its error and how long it ran.
+("not currently held"). A commit gets the same minutes, through the connect timeout, which is the one SqlClient applies
+to it. A failure names the first command, commit or connection attempt that failed, with its error and how
+long it ran, then the migration under way, the slowest operations, and when the connection opened and closed.
+
+When an integration run fails on an engine `dotnet-test-projects.sh` started itself, the script also prints what it
+sampled every 15 seconds: free memory, memory and CPU pressure, the largest processes (Linux only), SQL Server's
+memory, and each active request with what it waits on and who blocks it.
 
 A migration test needs a database migrated only as far as the migration before the one it tests, so it cannot
 use the collection's. In `Wayd.Infrastructure.IntegrationTests`, such a class takes
@@ -326,7 +332,9 @@ coverage with coverlet (`--coverlet`) into `TestResults/coverage.cobertura.<time
 root. The include and exclude rules live in the root `testconfig.json`, which every test project gets
 next to its assembly as `<Assembly>.testconfig.json`. A project can replace it with its own `testconfig.json`;
 `Wayd.ArchitectureTests` does, to exclude everything, because reflecting over instrumented assemblies
-throws `TypeLoadException`.
+throws `TypeLoadException`. The migrations are excluded as a whole assembly rather than by file: coverlet loads an
+assembly before it applies file filters, and loading that one takes each test process to about 2.4 GB. For the same
+reason, in CI the script stops the build servers, whose C# compiler holds several GB, before the integration suites start.
 
 On `main`, the `other` integration shard runs twice: without coverage in the job a deploy waits for, and with it in
 `test-dotnet-integration-coverage`, which nothing but the coverage report waits for. That shard's suites sometimes

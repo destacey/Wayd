@@ -171,11 +171,12 @@ jobs:
                   # Long enough to re-run build-and-push-image a day or two after the tests passed.
                   retention-days: 3
 
-            # In the api shard, dotnet test rebuilds the API with the tree generated above compiled in. The `other`
+            # In the api shard, the script rebuilds the API with the tree generated above compiled in. The `other`
             # shard never collects coverage here; test-dotnet-integration-coverage does it.
             - name: Test (integration, ${{ matrix.shard }})
               env:
                   COLLECT_COVERAGE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.shard != 'other' }}
+                  TEST_RUN_TIMEOUT: 18m
                   WAYD_TEST_SHARD_INDEX: ${{ strategy.job-index }}
                   WAYD_TEST_SHARD_COUNT: ${{ strategy.job-total }}
               run: bash .github/scripts/dotnet-test-projects.sh integration ${{ matrix.shard }}
@@ -213,6 +214,8 @@ jobs:
             - name: Test with coverage (integration, other)
               env:
                   COLLECT_COVERAGE: true
+                  # Ends before this job's own limit, which would stop the script before it prints its diagnostics.
+                  TEST_RUN_TIMEOUT: 18m
               run: bash .github/scripts/dotnet-test-projects.sh integration other
 
             - name: Upload .NET coverage

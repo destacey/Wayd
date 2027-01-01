@@ -43,6 +43,18 @@ describe('MarkdownRenderer', () => {
     expect(screen.getByText('overlay')).toBeInTheDocument()
   })
 
+  it.each([
+    ['plain text', 'Before \uDC00\uDC00 after'],
+    ['inline HTML', 'Before <u title="\uDC00\uDC00">\uDC00\uDC00</u> after'],
+    ['an HTML block', '<div>\nBefore \uDC00\uDC00 after\n</div>'],
+  ])('renders text with unpaired surrogates in %s', (_, markdown) => {
+    // Arrange / Act
+    const { container } = render(<MarkdownRenderer markdown={markdown} />)
+
+    // Assert
+    expect(container).toHaveTextContent(/Before .* after/)
+  })
+
   it('shows an image as a link to it when imagesAsLinks is set', () => {
     // Arrange
     const markdown =

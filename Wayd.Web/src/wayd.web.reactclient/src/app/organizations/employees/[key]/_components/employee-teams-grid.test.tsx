@@ -44,21 +44,33 @@ const allocations = [
 
 const memberships = [{ employee: { id: 'employee-1' }, team: cards, roles: [] }]
 
-vi.mock('@/src/store/features/organization/employee-allocations-api', () => ({
-  useGetEmployeeAllocationsQuery: () => ({ data: allocations }),
-}))
+vi.mock(
+  import('@/src/store/features/organization/employee-allocations-api'),
+  () =>
+    ({
+      useGetEmployeeAllocationsQuery: () => ({ data: allocations }),
+    }) as unknown as typeof import('@/src/store/features/organization/employee-allocations-api'),
+)
 
-vi.mock('@/src/store/features/organization/team-members-api', () => ({
-  useGetEmployeeTeamMembershipsQuery: () => ({
-    data: memberships,
-    isLoading: false,
-    refetch: vi.fn(),
-  }),
-}))
+vi.mock(
+  import('@/src/store/features/organization/team-members-api'),
+  () =>
+    ({
+      useGetEmployeeTeamMembershipsQuery: () => ({
+        data: memberships,
+        isLoading: false,
+        refetch: vi.fn(),
+      }),
+    }) as unknown as typeof import('@/src/store/features/organization/team-members-api'),
+)
 
-vi.mock('@/src/store/features/organization/team-member-roles-api', () => ({
-  useGetTeamMemberRolesQuery: () => ({ data: [] }),
-}))
+vi.mock(
+  import('@/src/store/features/organization/team-member-roles-api'),
+  () =>
+    ({
+      useGetTeamMemberRolesQuery: () => ({ data: [] }),
+    }) as unknown as typeof import('@/src/store/features/organization/team-member-roles-api'),
+)
 
 describe('EmployeeTeamsGrid', () => {
   afterEach(() => {

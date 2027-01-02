@@ -6,17 +6,25 @@ import {
 import { asCalendarDate } from '@/src/utils/calendar-date'
 import EmployeeCapacity from './employee-capacity'
 
-vi.mock('@/src/components/contexts/auth', () => ({
-  default: () => ({ hasPermissionClaim: () => false }),
-}))
+vi.mock(
+  import('@/src/components/contexts/auth'),
+  () =>
+    ({
+      default: () => ({ hasPermissionClaim: () => false }),
+    }) as unknown as typeof import('@/src/components/contexts/auth'),
+)
 
 const mockTimeline = vi.fn()
-vi.mock('@/src/components/common/timeline', () => ({
-  WaydTimeline: (props: unknown) => {
-    mockTimeline(props)
-    return null
-  },
-}))
+vi.mock(
+  import('@/src/components/common/timeline'),
+  () =>
+    ({
+      WaydTimeline: (props: unknown) => {
+        mockTimeline(props)
+        return null
+      },
+    }) as unknown as typeof import('@/src/components/common/timeline'),
+)
 
 vi.mock(
   import('@/src/components/common/wayd-grid'),
@@ -27,7 +35,13 @@ vi.mock(
     }) as unknown as typeof import('@/src/components/common/wayd-grid'),
 )
 
-vi.mock('./employee-time-away', () => ({ default: () => null }))
+vi.mock(
+  import('./employee-time-away'),
+  () =>
+    ({
+      default: () => null,
+    }) as unknown as typeof import('./employee-time-away'),
+)
 
 const cards = {
   id: 'team-1',
@@ -48,29 +62,43 @@ const allocations = [
   },
 ]
 
-vi.mock('@/src/store/features/organization/employee-allocations-api', () => ({
-  useGetEmployeeAllocationsQuery: () => ({
-    data: allocations,
-    isLoading: false,
-    refetch: vi.fn(),
-  }),
-}))
-
-vi.mock('@/src/store/features/organization/employee-time-away-api', () => ({
-  useGetEmployeeTimeAwayQuery: () => ({
-    data: { entries: [], workingDayHours: 8 },
-    isLoading: false,
-    refetch: vi.fn(),
-  }),
-}))
+vi.mock(
+  import('@/src/store/features/organization/employee-allocations-api'),
+  () =>
+    ({
+      useGetEmployeeAllocationsQuery: () => ({
+        data: allocations,
+        isLoading: false,
+        refetch: vi.fn(),
+      }),
+    }) as unknown as typeof import('@/src/store/features/organization/employee-allocations-api'),
+)
 
 vi.mock(
-  '@/src/app/organizations/_components/allocations/change-allocation-form',
-  () => ({ default: () => null }),
+  import('@/src/store/features/organization/employee-time-away-api'),
+  () =>
+    ({
+      useGetEmployeeTimeAwayQuery: () => ({
+        data: { entries: [], workingDayHours: 8 },
+        isLoading: false,
+        refetch: vi.fn(),
+      }),
+    }) as unknown as typeof import('@/src/store/features/organization/employee-time-away-api'),
+)
+
+vi.mock(
+  import('@/src/app/organizations/_components/allocations/change-allocation-form'),
+  () =>
+    ({
+      default: () => null,
+    }) as unknown as typeof import('@/src/app/organizations/_components/allocations/change-allocation-form'),
 )
 vi.mock(
-  '@/src/app/organizations/_components/allocations/move-allocation-form',
-  () => ({ default: () => null }),
+  import('@/src/app/organizations/_components/allocations/move-allocation-form'),
+  () =>
+    ({
+      default: () => null,
+    }) as unknown as typeof import('@/src/app/organizations/_components/allocations/move-allocation-form'),
 )
 
 const allocatedToday = () =>

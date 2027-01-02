@@ -66,18 +66,22 @@ vi.mock(
   () => ({ default: () => false }),
 )
 
-const { Zone } = vi.hoisted(() => ({
-  Zone: ({ timeZone }: { timeZone?: string }) => (
-    <div>{`Capacity in ${timeZone ?? "the viewer's zone"}`}</div>
-  ),
-}))
+// Both read their zone once, as the real ones do for the range they open on.
+const mockZone = vi.hoisted(() => async () => {
+  const { useState } = await vi.importActual<typeof import('react')>('react')
+  const Zone = ({ timeZone }: { timeZone?: string }) => {
+    const [openedIn] = useState(timeZone)
+    return <div>{`Capacity in ${openedIn ?? "the viewer's zone"}`}</div>
+  }
+  return { default: Zone }
+})
 vi.mock(
-  '@/src/app/organizations/_components/team-capacity/team-capacity',
-  () => ({ default: Zone }),
+  import('@/src/app/organizations/_components/team-capacity/team-capacity'),
+  () => mockZone(),
 )
-vi.mock('@/src/app/organizations/_components/capacity-report', () => ({
-  default: Zone,
-}))
+vi.mock(import('@/src/app/organizations/_components/capacity-report'), () =>
+  mockZone(),
+)
 
 const mockTeam = vi.hoisted(() => vi.fn())
 const mockOperatingModels = vi.hoisted(() => vi.fn())
@@ -111,13 +115,13 @@ const renderPage = async (owner: unknown) => {
     status: 'fulfilled',
     value: { key: '14' },
   })
-  await act(async () => {
-    render(
-      <Suspense fallback={null}>
-        <TeamOfTeamsDetailsPage params={params} />
-      </Suspense>,
-    )
-  })
+  const page = () => (
+    <Suspense fallback={null}>
+      <TeamOfTeamsDetailsPage params={params} />
+    </Suspense>
+  )
+  const { rerender } = await act(async () => render(page()))
+  return { rerender: () => act(async () => rerender(page())) }
 }
 
 beforeEach(() => {
@@ -201,6 +205,26 @@ describe.each(['capacity', 'capacity-report'])(
       expect(mockOperatingModels).toHaveBeenLastCalledWith('team-1', {
         skip: false,
       })
+    })
+
+    it('opens afresh when the time zone changes', async () => {
+      // Arrange
+      const inZone = (timeZone: string) => ({
+        data: [{ isCurrent: true, timeZone }],
+        isLoading: false,
+      })
+      mockOperatingModels.mockReturnValue(inZone('America/Chicago'))
+      const { rerender } = await renderPage(null)
+      await screen.findByText('Capacity in America/Chicago')
+
+      // Act
+      mockOperatingModels.mockReturnValue(inZone('Pacific/Auckland'))
+      await rerender()
+
+      // Assert
+      expect(
+        await screen.findByText('Capacity in Pacific/Auckland'),
+      ).toBeInTheDocument()
     })
 
     it('waits for the time zone, which decides the range it opens on', async () => {

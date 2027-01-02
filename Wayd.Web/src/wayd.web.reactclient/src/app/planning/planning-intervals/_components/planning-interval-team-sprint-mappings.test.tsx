@@ -7,17 +7,29 @@ import {
 import { asCalendarDate } from '@/src/utils/calendar-date'
 import PlanningIntervalTeamSprintMappings from './planning-interval-team-sprint-mappings'
 
-vi.mock('@/src/components/contexts/auth', () => ({
-  default: () => ({ hasPermissionClaim: () => false }),
-}))
+vi.mock(
+  import('@/src/components/contexts/auth'),
+  () =>
+    ({
+      default: () => ({ hasPermissionClaim: () => false }),
+    }) as unknown as typeof import('@/src/components/contexts/auth'),
+)
 
-vi.mock('@/src/components/contexts/theme', () => ({
-  default: () => ({ token: { colorPrimary: 'red' } }),
-}))
+vi.mock(
+  import('@/src/components/contexts/theme'),
+  () =>
+    ({
+      default: () => ({ token: { colorPrimary: 'red' } }),
+    }) as unknown as typeof import('@/src/components/contexts/theme'),
+)
 
-vi.mock('./configure-team-sprint-mappings-form', () => ({
-  default: () => null,
-}))
+vi.mock(
+  import('./configure-team-sprint-mappings-form'),
+  () =>
+    ({
+      default: () => null,
+    }) as unknown as typeof import('./configure-team-sprint-mappings-form'),
+)
 
 const teams = [
   { id: 'team-1', key: 1, name: 'Cards', code: 'CARDS', type: 'Team' },
@@ -40,10 +52,20 @@ const iterations = [
   },
 ]
 
-vi.mock('@/src/store/features/planning/planning-interval-api', () => ({
-  useGetPlanningIntervalTeamsQuery: () => ({ data: teams, isLoading: false }),
-  useGetIterationSprintsQuery: () => ({ data: iterations, isLoading: false }),
-}))
+vi.mock(
+  import('@/src/store/features/planning/planning-interval-api'),
+  () =>
+    ({
+      useGetPlanningIntervalTeamsQuery: () => ({
+        data: teams,
+        isLoading: false,
+      }),
+      useGetIterationSprintsQuery: () => ({
+        data: iterations,
+        isLoading: false,
+      }),
+    }) as unknown as typeof import('@/src/store/features/planning/planning-interval-api'),
+)
 
 const isHighlighted = (name: RegExp) =>
   screen

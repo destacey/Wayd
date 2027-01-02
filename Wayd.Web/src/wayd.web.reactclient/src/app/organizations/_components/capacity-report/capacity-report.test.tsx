@@ -1,5 +1,6 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { passMidnight, startClockAt } from '@/src/hooks/use-today-test-utils'
 import CapacityReport from './capacity-report'
 import { asCalendarDate } from '@/src/utils/calendar-date'
 
@@ -123,13 +124,7 @@ describe('CapacityReport', () => {
   it('moves its shortcuts, but not the range, once midnight passes in the team time zone', async () => {
     // Arrange
     // 10:59:30 UTC is half a minute before April in Auckland (UTC+13).
-    vi.useFakeTimers({
-      now: new Date('2026-03-31T10:59:30Z'),
-      toFake: ['Date', 'setInterval', 'clearInterval'],
-    })
-    onTestFinished(() => {
-      vi.useRealTimers()
-    })
+    startClockAt(new Date('2026-03-31T10:59:30Z'))
     render(
       <CapacityReport
         teamId="cards"
@@ -139,7 +134,7 @@ describe('CapacityReport', () => {
     )
 
     // Act
-    act(() => vi.advanceTimersByTime(60_000))
+    passMidnight()
     const afterMidnight = lastArgs()
     await userEvent.click(screen.getAllByRole('textbox')[0])
     await userEvent.click(await screen.findByText('This month'))

@@ -1,7 +1,8 @@
-import { act, render, screen } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { calendarDaysBetween, todayCalendarDate } from '@/src/utils'
 import type { ApiResponseError } from '@/src/services/api-response-error'
+import { passMidnight, startClockAt } from '@/src/hooks/use-today-test-utils'
 import TeamCapacity from './team-capacity'
 import { asCalendarDate } from '@/src/utils/calendar-date'
 
@@ -290,13 +291,7 @@ describe('TeamCapacity', () => {
     async ({ shortcut, cadence, shown, next }) => {
       // Arrange
       // 10:59:30 UTC is half a minute before April in Auckland (UTC+13).
-      vi.useFakeTimers({
-        now: new Date('2026-03-31T10:59:30Z'),
-        toFake: ['Date', 'setInterval', 'clearInterval'],
-      })
-      onTestFinished(() => {
-        vi.useRealTimers()
-      })
+      startClockAt(new Date('2026-03-31T10:59:30Z'))
       render(
         <TeamCapacity
           team={team}
@@ -307,7 +302,7 @@ describe('TeamCapacity', () => {
       )
 
       // Act
-      act(() => vi.advanceTimersByTime(60_000))
+      passMidnight()
       const afterMidnight = mockCapacityArgs.mock.calls.at(-1)![0]
       await userEvent.click(screen.getAllByLabelText('Capacity date range')[0])
       await userEvent.click(await screen.findByText(shortcut))

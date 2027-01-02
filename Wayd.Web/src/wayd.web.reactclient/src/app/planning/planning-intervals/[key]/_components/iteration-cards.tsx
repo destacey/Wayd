@@ -1,6 +1,7 @@
 'use client'
 
 import { useGetPlanningIntervalIterationsQuery } from '@/src/store/features/planning/planning-interval-api'
+import { useToday } from '@/src/hooks'
 import { Card, Flex, Skeleton, Typography } from 'antd'
 import {
   calendarDaysBetween,
@@ -21,10 +22,14 @@ const formatRange = (start: CalendarDate, end: CalendarDate) => {
 
 // Inclusive day counts so an iteration that starts and ends on the same day
 // reads as "Day 1 / 1" rather than "Day 0 / 0".
-const activeDayInfo = (start: CalendarDate, end: CalendarDate) => {
+const activeDayInfo = (
+  start: CalendarDate,
+  end: CalendarDate,
+  today: CalendarDate,
+) => {
   const totalDays = calendarDaysBetween(start, end) + 1
   const currentDay = Math.min(
-    Math.max(calendarDaysBetween(start, new Date()) + 1, 1),
+    Math.max(calendarDaysBetween(start, today) + 1, 1),
     totalDays,
   )
   return { currentDay, totalDays }
@@ -33,6 +38,7 @@ const activeDayInfo = (start: CalendarDate, end: CalendarDate) => {
 const IterationCards = ({ piKey }: { piKey: number }) => {
   const { data: iterations, isLoading } =
     useGetPlanningIntervalIterationsQuery(piKey)
+  const today = useToday()
 
   if (isLoading) {
     return <Skeleton active paragraph={{ rows: 2 }} />
@@ -55,7 +61,7 @@ const IterationCards = ({ piKey }: { piKey: number }) => {
             iteration.category.name === 'IP' ||
             /innovation/i.test(iteration.category.name)
           const dayInfo = isActive
-            ? activeDayInfo(iteration.start, iteration.end)
+            ? activeDayInfo(iteration.start, iteration.end, today)
             : null
 
           const accentBg = isActive

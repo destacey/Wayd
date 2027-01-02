@@ -16,12 +16,12 @@ import {
 import WaydEmpty from '@/src/components/common/wayd-empty'
 import useTheme from '@/src/components/contexts/theme'
 import useAuth from '@/src/components/contexts/auth'
+import { useToday } from '@/src/hooks'
 import ConfigureTeamSprintMappingsForm from './configure-team-sprint-mappings-form'
 import {
   CalendarDate,
   compareCalendarDates,
   formatCalendarDate,
-  todayCalendarDate,
 } from '@/src/utils'
 
 const { Text } = Typography
@@ -44,13 +44,13 @@ const formatDateRange = (start: CalendarDate, end: CalendarDate): string => {
   return `${formatCalendarDate(start, 'MMM D')} - ${formatCalendarDate(end, 'MMM D')}`
 }
 
-const isActiveIteration = (start: CalendarDate, end: CalendarDate): boolean => {
-  const today = todayCalendarDate()
-  return (
-    compareCalendarDates(start, today) <= 0 &&
-    compareCalendarDates(today, end) <= 0
-  )
-}
+const isActiveIteration = (
+  start: CalendarDate,
+  end: CalendarDate,
+  today: CalendarDate,
+): boolean =>
+  compareCalendarDates(start, today) <= 0 &&
+  compareCalendarDates(today, end) <= 0
 
 interface SprintCellProps {
   sprint: PlanningSprintListDto | null
@@ -81,6 +81,7 @@ export const PlanningIntervalTeamSprintMappings = ({
   planningInterval,
 }: PlanningIntervalTeamSprintMappingsProps) => {
   const { token } = useTheme()
+  const today = useToday()
 
   const { hasPermissionClaim } = useAuth()
   const canUpdatePlanningInterval = hasPermissionClaim(
@@ -201,7 +202,11 @@ export const PlanningIntervalTeamSprintMappings = ({
       const totalRows = teamsData?.length ?? 0
 
       iterationSprintsData.forEach((iteration) => {
-        const isActive = isActiveIteration(iteration.start, iteration.end)
+        const isActive = isActiveIteration(
+          iteration.start,
+          iteration.end,
+          today,
+        )
         const borderColor = token.colorPrimary
         const borderWidth = '2px'
 

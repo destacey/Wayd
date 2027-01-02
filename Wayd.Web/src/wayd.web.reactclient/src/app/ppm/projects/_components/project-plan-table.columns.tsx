@@ -26,6 +26,7 @@ import {
 import {
   getPlanScheduleLabel,
   isPlanItemOverdue,
+  scheduleNowOf,
 } from './project-plan-schedule'
 import {
   isMilestoneRow,
@@ -466,7 +467,7 @@ export const getProjectPlanTableColumns = ({
     },
     {
       id: 'schedule',
-      accessorFn: (row) => getPlanScheduleLabel(row) ?? '',
+      accessorFn: (row) => getPlanScheduleLabel(row, scheduleNowOf(row)) ?? '',
       header: 'Schedule',
       size: 120,
       enableGlobalFilter: true,
@@ -512,7 +513,8 @@ export const getProjectPlanTableColumns = ({
         const value = (info.getValue() as string) ?? ''
         // A milestone's due date lives here, so it carries the overdue
         // treatment that the Planned End column gives every other item.
-        return isMilestoneRow(task) && isPlanItemOverdue(task) ? (
+        return isMilestoneRow(task) &&
+          isPlanItemOverdue(task, scheduleNowOf(task)) ? (
           <span style={overdueDateStyle}>{value}</span>
         ) : (
           value
@@ -535,7 +537,7 @@ export const getProjectPlanTableColumns = ({
       cell: (info) => {
         const task = info.row.original as ProjectPlanNodeDto
         const value = (info.getValue() as string) ?? ''
-        return isPlanItemOverdue(task) ? (
+        return isPlanItemOverdue(task, scheduleNowOf(task)) ? (
           <span style={overdueDateStyle}>{value}</span>
         ) : (
           value

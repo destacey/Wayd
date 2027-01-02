@@ -9,6 +9,10 @@ import {
   StatusCategory,
 } from '@/src/services/api/wayd.schemas'
 import { renderReportingWidget } from '../widget-display-test-utils'
+import {
+  passMidnight,
+  startJustBeforeMidnight,
+} from '@/src/hooks/use-today-test-utils'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
@@ -16,11 +20,6 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('@/src/store/features/ppm/project-deliverables-api', () => ({
   useGetMyProjectDeliverablesQuery: vi.fn(),
-}))
-
-vi.mock(import('@/src/utils'), async (importOriginal) => ({
-  ...(await importOriginal()),
-  todayCalendarDate: () => asCalendarDate('2026-11-11'),
 }))
 
 import { useGetMyProjectDeliverablesQuery } from '@/src/store/features/ppm/project-deliverables-api'
@@ -54,6 +53,14 @@ const loaded = (data: MyProjectDeliverableDto[]) => ({
 
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.useFakeTimers({
+    now: new Date(2026, 10, 11, 12),
+    toFake: ['Date'],
+  })
+})
+
+afterEach(() => {
+  vi.useRealTimers()
 })
 
 describe('deliverablesDueSoon', () => {
@@ -294,5 +301,24 @@ describe('MyDeliverablesWidget', () => {
       // Assert
       expect(reportedState()).toBe('rows')
     })
+  })
+})
+
+describe('MyDeliverablesWidget past midnight', () => {
+  it('marks a deliverable past target once its target day is over', () => {
+    // Arrange
+    startJustBeforeMidnight(2026, 11, 11)
+    mockDeliverables.mockReturnValue(
+      loaded([deliverable(1, 'Pilot', asCalendarDate('2026-11-11'))]),
+    )
+    render(<MyDeliverablesWidget title="Deliverables I own" />)
+    const before = screen.getByRole('listitem').textContent
+
+    // Act
+    passMidnight()
+
+    // Assert
+    expect(before).not.toContain('past target')
+    expect(screen.getByRole('listitem')).toHaveTextContent('past target')
   })
 })

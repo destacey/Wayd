@@ -4,13 +4,13 @@ import { WaydList } from '@/src/components/common'
 import EntityLink from '@/src/components/common/entity-link'
 import { caseInsensitiveCompare } from '@/src/components/common/wayd-grid'
 import useAuth from '@/src/components/contexts/auth'
+import { useToday } from '@/src/hooks'
 import { RiskListDto } from '@/src/services/api/wayd.schemas'
 import { useGetMyRisksQuery } from '@/src/store/features/planning/risks-api'
 import {
   CalendarDate,
   compareCalendarDates,
   formatCalendarDate,
-  todayCalendarDate,
 } from '@/src/utils'
 import { Typography } from 'antd'
 import { FC } from 'react'
@@ -77,7 +77,7 @@ const FollowUp: FC<{ risk: RiskListDto; today: CalendarDate }> = ({
 /** The open risks assigned to the caller, with when each needs following up. */
 const MyRisksWidget: FC<HomeWidgetProps> = ({ title }) => {
   const { data: risks, isLoading, isError } = useMyRisks()
-  const today = todayCalendarDate()
+  const today = useToday()
 
   const body = () => {
     if (isError) return <WidgetError message="Could not load your risks." />
@@ -121,9 +121,8 @@ const MyRisksWidget: FC<HomeWidgetProps> = ({ title }) => {
 /** Risks assigned to the caller whose follow-up is due today or past. */
 export const RiskFollowUpsTile: FC<HomeTileProps> = ({ title }) => {
   const { data: risks, isLoading, isError } = useMyRisks()
-  const value = isError
-    ? undefined
-    : countFollowUpsDue(risks ?? [], todayCalendarDate())
+  const today = useToday()
+  const value = isError ? undefined : countFollowUpsDue(risks ?? [], today)
   return (
     <AttentionTile
       title={title}

@@ -15,8 +15,7 @@ import {
 } from '@/src/store/features/organization/team-members-api'
 import { useGetTeamMemberRolesQuery } from '@/src/store/features/organization/team-member-roles-api'
 import { useGetEmployeeAllocationsQuery } from '@/src/store/features/organization/employee-allocations-api'
-import { useFeatureFlag } from '@/src/hooks'
-import { todayCalendarDate } from '@/src/utils'
+import { useFeatureFlag, useToday } from '@/src/hooks'
 import { allocatedOn } from './allocation-periods'
 
 interface Props {
@@ -65,11 +64,11 @@ const EmployeeTeamsGrid = ({ employeeId }: Props) => {
       .map((name) => ({ label: name, value: name }))
   }, [memberships])
 
+  const today = useToday()
   // The allocation is part of each row, not read by the column from the
   // allocations query: the grid keeps a row's cell values until its data
   // changes, so a column reading a query that loads later would stay at 0%.
   const rows = useMemo<TeamRow[]>(() => {
-    const today = todayCalendarDate()
     return (memberships ?? []).map((membership) => ({
       ...membership,
       allocation: allocatedOn(
@@ -77,7 +76,7 @@ const EmployeeTeamsGrid = ({ employeeId }: Props) => {
         today,
       ),
     }))
-  }, [memberships, allocations])
+  }, [memberships, allocations, today])
 
   const columns = useMemo<ColumnDef<TeamRow, any>[]>(
     () => [

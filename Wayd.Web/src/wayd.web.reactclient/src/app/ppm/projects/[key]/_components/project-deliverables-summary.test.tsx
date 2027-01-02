@@ -4,14 +4,13 @@ import {
   ProjectDeliverableDto,
   StatusCategory,
 } from '@/src/services/api/wayd.schemas'
+import {
+  passMidnight,
+  startJustBeforeMidnight,
+} from '@/src/hooks/use-today-test-utils'
 import ProjectDeliverablesSummary from './project-deliverables-summary'
 import { asCalendarDate } from '@/src/utils/calendar-date'
 import { asInstant } from '@/src/utils/instant'
-
-vi.mock(import('@/src/utils/calendar-date'), async (importOriginal) => ({
-  ...(await importOriginal()),
-  todayCalendarDate: () => asCalendarDate('2026-11-06'),
-}))
 
 const mockQuery = vi.fn()
 vi.mock('@/src/store/features/ppm/project-deliverables-api', () => ({
@@ -44,6 +43,34 @@ const deliverable = (
 describe('ProjectDeliverablesSummary', () => {
   beforeEach(() => {
     mockQuery.mockReset()
+    vi.useFakeTimers({ now: new Date(2026, 10, 6, 12), toFake: ['Date'] })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('marks a deliverable overdue once its target day is over', () => {
+    // Arrange
+    startJustBeforeMidnight(2026, 11, 6)
+    mockQuery.mockReturnValue({
+      data: [
+        deliverable(
+          'Data migration',
+          StatusCategory.Active,
+          asCalendarDate('2026-11-06'),
+        ),
+      ],
+    })
+    render(<ProjectDeliverablesSummary projectId="p-1" projectKey="CPM" />)
+    const before = screen.queryByText('Overdue')
+
+    // Act
+    passMidnight()
+
+    // Assert
+    expect(before).toBeNull()
+    expect(screen.getByText('Overdue')).toBeInTheDocument()
   })
 
   it('counts accepted against the deliverables still in scope and lists the open ones', () => {

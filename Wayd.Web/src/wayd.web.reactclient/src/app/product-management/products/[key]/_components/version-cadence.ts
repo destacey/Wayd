@@ -1,8 +1,9 @@
 import { VersionDto } from '@/src/services/api/wayd.schemas'
+import { type CalendarDate, parseCalendarDate } from '@/src/utils/calendar-date'
 import dayjs from 'dayjs'
 
 /**
- * How many of these versions shipped within the last `days`.
+ * How many of these versions shipped within the last `days` before `today`.
  *
  * Counted on the released date, so a version planned or cut but not yet shipped does not — cadence
  * is about what reached people, not what was intended to.
@@ -13,8 +14,9 @@ import dayjs from 'dayjs'
 export const countReleasedWithin = (
   versions: VersionDto[] | undefined,
   days: number,
+  today: CalendarDate,
 ): number => {
-  const windowStart = dayjs().startOf('day').subtract(days, 'day')
+  const windowStart = parseCalendarDate(today).subtract(days, 'day')
 
   return (versions ?? []).filter(
     (version) =>

@@ -2,6 +2,7 @@ import type { Mock } from 'vitest'
 import React from 'react'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { passMidnight, startClockAt } from '@/src/hooks/use-today-test-utils'
 import TeamOverview from './team-overview'
 import { TeamDetailsDto } from '@/src/services/api/wayd.schemas'
 import {
@@ -207,6 +208,95 @@ describe('TeamOverview', () => {
       to: '2026-03-11',
     })
     expect(options.skip).toBe(false)
+  })
+
+  it("asks for the new day's capacity once midnight passes in the team's time zone", () => {
+    // Arrange
+    // 10:59:30 UTC is half a minute before midnight in Auckland (UTC+13).
+    startClockAt(new Date('2026-03-10T10:59:30Z'))
+    renderOverview(true, {
+      ...team,
+      operatingModel: { timeZone: 'Pacific/Auckland' },
+    } as TeamDetailsDto)
+    const before = mockCapacity.mock.calls.at(-1)![0]
+
+    // Act
+    passMidnight()
+
+    // Assert
+    expect(before).toMatchObject({ from: '2026-03-10', to: '2026-03-10' })
+    expect(mockCapacity.mock.calls.at(-1)![0]).toMatchObject({
+      from: '2026-03-11',
+      to: '2026-03-11',
+    })
+  })
+
+  it("offers a retry when the new day's capacity fails to load", async () => {
+    // Arrange
+    // 10:59:30 UTC is half a minute before midnight in Auckland (UTC+13).
+    startClockAt(new Date('2026-03-10T10:59:30Z'))
+    const refetch = vi.fn()
+    mockCapacity.mockImplementation(({ from }: { from: string }) =>
+      from === '2026-03-10'
+        ? { currentData: { people: [person(100)] }, isFetching: false }
+        : {
+            currentData: undefined,
+            isFetching: false,
+            error: { kind: 'network', message: 'Failed to fetch' },
+            refetch,
+          },
+    )
+    renderOverview(true, {
+      ...team,
+      operatingModel: { timeZone: 'Pacific/Auckland' },
+    } as TeamDetailsDto)
+    const before = screen.queryByRole('button', { name: 'Capacity' })
+
+    // Act
+    passMidnight()
+    await userEvent.click(screen.getByRole('button', { name: /Retry/ }))
+
+    // Assert
+    expect(before).not.toBeNull()
+    expect(screen.getByText('Failed to load the capacity.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Capacity' })).toBeNull()
+    expect(refetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the capacity error up, without a loading tile, while a retry runs', () => {
+    // Arrange
+    mockCapacity.mockReturnValue({
+      currentData: undefined,
+      isFetching: true,
+      error: { kind: 'network', message: 'Failed to fetch' },
+      refetch: vi.fn(),
+    })
+
+    // Act
+    renderOverview()
+
+    // Assert
+    expect(screen.getByText('Failed to load the capacity.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Capacity' })).toBeNull()
+  })
+
+  it('keeps the tile, with no error, when a later refetch fails', () => {
+    // Arrange
+    mockCapacity.mockReturnValue({
+      currentData: { people: [person(100)] },
+      isFetching: false,
+      error: { kind: 'network', message: 'Failed to fetch' },
+      refetch: vi.fn(),
+    })
+
+    // Act
+    renderOverview()
+
+    // Assert
+    expect(screen.getByRole('button', { name: 'Capacity' })).toHaveTextContent(
+      'FTE',
+    )
+    expect(screen.queryByText('Failed to load the capacity.')).toBeNull()
   })
 
   it('shows a skeleton while the capacity loads', () => {

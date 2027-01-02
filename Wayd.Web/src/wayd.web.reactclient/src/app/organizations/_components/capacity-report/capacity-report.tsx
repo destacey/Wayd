@@ -18,7 +18,7 @@ import {
   Tabs,
   Typography,
 } from 'antd'
-import { useLocalStorageState } from '@/src/hooks'
+import { useLocalStorageState, useToday } from '@/src/hooks'
 import { WaydGrid } from '@/src/components/common/wayd-grid'
 import type { ColumnDef } from '@/src/components/common/wayd-grid-core'
 import treeGridStyles from '@/src/components/common/wayd-grid/wayd-grid.module.css'
@@ -39,7 +39,6 @@ import {
   calendarDaysBetween,
   formatCalendarDate,
   parseCalendarDate,
-  todayInZone,
   toCalendarDate,
 } from '@/src/utils'
 import { toApiResponseError } from '@/src/utils/problem-details'
@@ -98,7 +97,7 @@ const CapacityReport = ({
   cadence,
   hasSprints = false,
 }: CapacityReportProps) => {
-  const today = todayInZone(timeZone)
+  const today = useToday(timeZone)
 
   const [range, setRange] = useState<CapacityRange>(() => monthOf(today))
   const [grouping, setGrouping] = useState<CapacityReportGrouping>('team')

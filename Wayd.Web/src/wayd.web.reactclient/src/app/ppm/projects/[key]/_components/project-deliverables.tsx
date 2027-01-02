@@ -42,6 +42,7 @@ import {
 import { useGetProjectPlanTreeQuery } from '@/src/store/features/ppm/projects-api'
 import { useGetProjectIntakeRequestsQuery } from '@/src/store/features/demand-management/demand-management-api'
 import { requestHref } from '@/src/app/demand-management/_components/intake-requests-grid'
+import { useToday } from '@/src/hooks'
 import { apiErrorMessage } from '@/src/utils'
 import { formatCalendarDate } from '@/src/utils/calendar-date'
 import { Card, Flex, Switch, Tag, Typography } from 'antd'
@@ -84,8 +85,14 @@ const canDelete = (
 
 type Dialog = 'edit' | 'status' | 'delete' | 'tasks'
 
-/** A grid row: the deliverable, with how many of the intake requests the reader can see it serves. */
-type DeliverableRow = ProjectDeliverableDto & { requestCount: number }
+/**
+ * A grid row: the deliverable, with how many of the intake requests the reader can see it serves, and
+ * whether it is overdue today.
+ */
+type DeliverableRow = ProjectDeliverableDto & {
+  requestCount: number
+  overdue: boolean
+}
 
 const Count = ({
   label,
@@ -135,6 +142,7 @@ const ProjectDeliverables = ({
   showIntakeRequests = false,
 }: ProjectDeliverablesProps) => {
   const messageApi = useMessage()
+  const today = useToday()
   const { selectedId, select, clear } = useSelectedRecord()
 
   // Demand Management decides which requests the reader may see, so one on a private desk is simply absent.
@@ -172,15 +180,19 @@ const ProjectDeliverables = ({
     (d) => d.status.category === StatusCategory.Done,
   )
   const open = deliverables.filter((d) => d.isOpen)
-  const overdue = open.filter(isOverdue)
+  const overdue = open.filter((d) => isOverdue(d, today))
 
-  // The count rides on the row data: the grid caches each row's column values until its data changes, so a
-  // column reading the separately fetched requests would keep the count it first saw.
+  // The count and the overdue mark ride on the row data: the grid caches each row's column values until its
+  // data changes, so a column reading the separately fetched requests would keep the count it first saw.
   const rows: DeliverableRow[] = (
     showDescoped
       ? deliverables
       : deliverables.filter((d) => d.status.category !== StatusCategory.Removed)
-  ).map((d) => ({ ...d, requestCount: requestsServedBy(d.id).length }))
+  ).map((d) => ({
+    ...d,
+    requestCount: requestsServedBy(d.id).length,
+    overdue: isOverdue(d, today),
+  }))
 
   const selected = deliverables.find((d) => d.id === selectedId) ?? null
   const selectedTasks = selected ? linkedTasks(plan, selected.id) : []
@@ -327,7 +339,7 @@ const ProjectDeliverables = ({
       cell: ({ row }) => (
         <Flex gap={6} align="center">
           {formatCalendarDate(row.original.targetDate)}
-          {isOverdue(row.original) && <Tag color="warning">Overdue</Tag>}
+          {row.original.overdue && <Tag color="warning">Overdue</Tag>}
         </Flex>
       ),
     },
@@ -358,7 +370,7 @@ const ProjectDeliverables = ({
           status={selected.status}
           onOpenHistory={() => setHistoryFor(showHistory ? null : selected.id)}
         />
-        {isOverdue(selected) && <Tag color="warning">Overdue</Tag>}
+        {isOverdue(selected, today) && <Tag color="warning">Overdue</Tag>}
       </Flex>
       <LabeledContent label="Progress">
         <DeliverableProgress progress={selected.progress} width={200} />

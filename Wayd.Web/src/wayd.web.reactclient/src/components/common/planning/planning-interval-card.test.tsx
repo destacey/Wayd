@@ -2,6 +2,10 @@ import type { Mock } from 'vitest'
 import React from 'react'
 import { render, screen } from '@testing-library/react'
 import { IterationState } from '../../types'
+import {
+  passMidnight,
+  startJustBeforeMidnight,
+} from '@/src/hooks/use-today-test-utils'
 import PlanningIntervalCard from './planning-interval-card'
 import { useGetPlanningIntervalIterationsQuery } from '@/src/store/features/planning/planning-interval-api'
 import { asCalendarDate } from '@/src/utils/calendar-date'
@@ -64,6 +68,35 @@ describe('PlanningIntervalCard', () => {
       screen.queryByRole('link', { name: 'Details' }),
     ).not.toBeInTheDocument()
   })
+
+  it.each([
+    ['Future', IterationState.Future, 'days until start'],
+    ['Active', IterationState.Active, 'days remaining'],
+  ])(
+    'counts a day fewer for a %s planning interval once midnight passes',
+    (name, id, label) => {
+      // Arrange
+      startJustBeforeMidnight(2026, 3, 10)
+      const day = asCalendarDate('2026-03-20')
+      render(
+        <PlanningIntervalCard
+          planningInterval={createPlanningInterval({
+            state: { id, name },
+            start: day,
+            end: day,
+          })}
+        />,
+      )
+      const before = screen.queryByText(`(10 ${label})`)
+
+      // Act
+      passMidnight()
+
+      // Assert
+      expect(before).not.toBeNull()
+      expect(screen.getByText(`(9 ${label})`)).toBeInTheDocument()
+    },
+  )
 
   it('links Plan Review to the section rather than a page', () => {
     // Arrange / Act

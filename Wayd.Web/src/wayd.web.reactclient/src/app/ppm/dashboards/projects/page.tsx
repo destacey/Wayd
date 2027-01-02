@@ -10,10 +10,11 @@ import {
   useLinkedEmployee,
   useLocalStorageState,
   useRemainingHeight,
+  useToday,
 } from '@/src/hooks'
+import { parseCalendarDate } from '@/src/utils/calendar-date'
 import ProjectDrawer from '@/src/app/ppm/_components/project-drawer'
 import { Grid } from 'antd'
-import dayjs from 'dayjs'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { FC, useEffect, useState } from 'react'
 import AttentionTiles from './_components/attention-tiles'
@@ -118,7 +119,7 @@ const ProjectsDashboardPage: FC = () => {
     }
   }, [error, messageApi])
 
-  const today = dayjs()
+  const today = parseCalendarDate(useToday())
   const inScope = projects ?? []
   const counts = computeAttention(inScope, planSummaries, today)
   // The grid searches for itself; the dashboard's search box narrows only the

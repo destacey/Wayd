@@ -16,12 +16,12 @@ import {
 import { WaydGrid } from '@/src/components/common/wayd-grid'
 import type { ColumnDef } from '@/src/components/common/wayd-grid-core'
 import useAuth from '@/src/components/contexts/auth'
+import { useToday } from '@/src/hooks'
 import {
   formatCalendarDate,
   formErrorFeedback,
   parseCalendarDate,
   toCalendarDate,
-  todayInZone,
 } from '@/src/utils'
 import {
   CapacityTeamType,
@@ -89,7 +89,7 @@ type OpenForm =
  * read-only, and its totals include them.
  */
 const TeamCapacity = ({ team, teamType, cadence, timeZone }: Props) => {
-  const today = todayInZone(timeZone)
+  const today = useToday(timeZone)
   const currentMonth = monthOf(today)
   const currentPeriod = cadence ? cadencePeriodOf(today, cadence) : undefined
   const [range, setRange] = useState<CapacityRange>(

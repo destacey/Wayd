@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { passMidnight, startClockAt } from '@/src/hooks/use-today-test-utils'
 import CapacityReport from './capacity-report'
 import { asCalendarDate } from '@/src/utils/calendar-date'
 
@@ -118,6 +119,32 @@ describe('CapacityReport', () => {
     ).toHaveTextContent('4.5')
     expect(lastGridProps().csvFileName).toBe('capacity-report-by-team')
     expect(lastGridProps().data[0].name).toBe('Cards')
+  })
+
+  it('moves its shortcuts, but not the range, once midnight passes in the team time zone', async () => {
+    // Arrange
+    // 10:59:30 UTC is half a minute before April in Auckland (UTC+13).
+    startClockAt(new Date('2026-03-31T10:59:30Z'))
+    render(
+      <CapacityReport
+        teamId="cards"
+        teamType="Team"
+        timeZone="Pacific/Auckland"
+      />,
+    )
+
+    // Act
+    passMidnight()
+    const afterMidnight = lastArgs()
+    await userEvent.click(screen.getAllByRole('textbox')[0])
+    await userEvent.click(await screen.findByText('This month'))
+
+    // Assert
+    expect(afterMidnight).toMatchObject({
+      from: '2026-03-01',
+      to: '2026-03-31',
+    })
+    expect(lastArgs()).toMatchObject({ from: '2026-04-01', to: '2026-04-30' })
   })
 
   it('groups by person with their time outside the report as columns', async () => {

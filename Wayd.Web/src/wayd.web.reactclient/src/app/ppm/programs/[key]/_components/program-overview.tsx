@@ -6,9 +6,9 @@ import {
   ProgramDetailsDto,
   ProjectListDto,
 } from '@/src/services/api/wayd.schemas'
+import { useToday } from '@/src/hooks'
 import { parseCalendarDate } from '@/src/utils'
 import { Card, Col, Flex, Row, theme } from 'antd'
-import dayjs from 'dayjs'
 import BreakdownPie from '../../../_components/breakdown-pie'
 import ProjectsNeedingAttentionCard from '../../../_components/projects-needing-attention-card'
 import {
@@ -43,6 +43,7 @@ const ProgramOverview = ({
   onNavigateToSection,
 }: ProgramOverviewProps) => {
   const { token } = theme.useToken()
+  const today = useToday()
 
   const themeBreakdown = getThemeBreakdown(projects)
   const statusBreakdown = getStatusBreakdown(projects, token)
@@ -51,7 +52,7 @@ const ProgramOverview = ({
   const timelineFormat =
     program.start &&
     program.end &&
-    parseCalendarDate(program.start).isSame(dayjs(), 'year')
+    parseCalendarDate(program.start).isSame(today, 'year')
       ? 'MMM D'
       : 'MMM D, YYYY'
 

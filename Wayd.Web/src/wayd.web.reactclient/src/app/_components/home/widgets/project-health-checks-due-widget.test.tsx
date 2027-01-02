@@ -14,6 +14,7 @@ import {
 } from '@/src/services/api/wayd.schemas'
 import { tileValueStyle } from '../attention-tile-test-utils'
 import { homeContext } from '../home-context-test-utils'
+import { startClockAt } from '@/src/hooks/use-today-test-utils'
 import { renderReportingWidget } from '../widget-display-test-utils'
 
 const mockHome: { context?: HomeContextResponse } = {}
@@ -409,5 +410,24 @@ describe('ProjectHealthChecksDueTile', () => {
         name: 'Health checks due on projects you lead: unavailable',
       }),
     ).toBeInTheDocument()
+  })
+})
+
+describe('ProjectHealthChecksDueTile with the page left open', () => {
+  it('counts a check once it lapses', () => {
+    // Arrange
+    startClockAt(new Date(2026, 10, 11, 11, 59, 30))
+    mockProjects.mockReturnValue(
+      loaded([project('APOLLO', 'Apollo', new Date(2026, 10, 11, 12))]),
+    )
+    render(<ProjectHealthChecksDueTile title="Health checks due" />)
+    const before = screen.getByRole('button').getAttribute('aria-label')
+
+    // Act
+    act(() => vi.advanceTimersByTime(60_000))
+
+    // Assert
+    expect(before).toMatch(/: 0$/)
+    expect(screen.getByRole('button')).toHaveAccessibleName(/: 1$/)
   })
 })

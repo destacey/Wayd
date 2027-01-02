@@ -119,6 +119,10 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import dayjs from 'dayjs'
 import type { ApiResponseError } from '@/src/services/api-fetch'
 import type { ProjectPlanNodeDto } from '@/src/services/api/wayd.schemas'
+import {
+  passMidnight,
+  startJustBeforeMidnight,
+} from '@/src/hooks/use-today-test-utils'
 import ProjectPlanTable from './project-plan-table'
 import { asCalendarDate } from '@/src/utils/calendar-date'
 
@@ -1311,5 +1315,52 @@ describe('ProjectPlanTable cell editing', () => {
       expect(screen.queryByText('Ctrl + Delete')).not.toBeInTheDocument()
       expect(screen.getByText('Ctrl + Shift + Enter')).toBeInTheDocument()
     })
+  })
+})
+
+describe('ProjectPlanTable past midnight', () => {
+  it('marks a task and a milestone overdue once their day is over', () => {
+    // Arrange
+    startJustBeforeMidnight(2026, 3, 25)
+    const due = asCalendarDate('2026-03-25')
+    renderPlan(true, false, [
+      task({
+        id: 's1',
+        nodeType: 'Stage',
+        name: 'Build',
+        children: [
+          task({ id: 't1', name: 'Design', end: due }),
+          task({
+            id: 'm1',
+            name: 'Go live',
+            order: 2,
+            type: { id: 2, name: 'Milestone' },
+            plannedDate: due,
+          }),
+        ],
+      }),
+    ])
+    const schedules = () =>
+      bodyCells('schedule').map((cell) => cell.textContent)
+    const isMarked = (row: number, columnId: string) =>
+      cellAt(row, columnId).querySelector('span[style*="color"]') !== null
+    const before = {
+      schedules: schedules(),
+      marked: [isMarked(1, 'plannedEnd'), isMarked(2, 'plannedStart')],
+    }
+
+    // Act
+    passMidnight()
+
+    // Assert
+    expect(before).toEqual({
+      schedules: ['', 'Due This Week', 'Due This Week'],
+      marked: [false, false],
+    })
+    expect(schedules()).toEqual(['', 'Overdue', 'Overdue'])
+    expect([isMarked(1, 'plannedEnd'), isMarked(2, 'plannedStart')]).toEqual([
+      true,
+      true,
+    ])
   })
 })

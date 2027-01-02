@@ -1,6 +1,7 @@
 'use client'
 
 import { PlanningIntervalListDto } from '@/src/services/api/wayd.schemas'
+import { useToday } from '@/src/hooks'
 import { daysRemaining, formatCalendarDate } from '@/src/utils'
 import { Card, Space, Typography } from 'antd'
 import Link from 'next/link'
@@ -18,13 +19,21 @@ const DaysCountdownLabel = ({
 }: {
   planningInterval: PlanningIntervalListDto
 }) => {
+  const today = useToday()
+
   switch (planningInterval.state.id as IterationState) {
     case IterationState.Future:
       return (
-        <Text>({daysRemaining(planningInterval.start)} days until start)</Text>
+        <Text>
+          ({daysRemaining(planningInterval.start, today)} days until start)
+        </Text>
       )
     case IterationState.Active:
-      return <Text>({daysRemaining(planningInterval.end)} days remaining)</Text>
+      return (
+        <Text>
+          ({daysRemaining(planningInterval.end, today)} days remaining)
+        </Text>
+      )
     default:
       return null
   }

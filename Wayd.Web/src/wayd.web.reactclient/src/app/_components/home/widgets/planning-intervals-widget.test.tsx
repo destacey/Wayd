@@ -7,6 +7,10 @@ import PlanningIntervalsWidget, {
 import { PlanningIntervalListDto } from '@/src/services/api/wayd.schemas'
 import { IterationState } from '@/src/components/types'
 import { renderReportingWidget } from '../widget-display-test-utils'
+import {
+  passMidnight,
+  startJustBeforeMidnight,
+} from '@/src/hooks/use-today-test-utils'
 
 vi.mock('@/src/store/features/planning/planning-interval-api', () => ({
   useGetPlanningIntervalsQuery: vi.fn(),
@@ -283,5 +287,37 @@ describe('PlanningIntervalsWidget', () => {
 
     // Assert
     expect(reportedState()).toBe(expected)
+  })
+})
+
+describe('PlanningIntervalsWidget past midnight', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('counts a day fewer left once the day is over', () => {
+    // Arrange
+    startJustBeforeMidnight(2026, 11, 8)
+    mockPlanningIntervals.mockReturnValue({
+      data: [
+        pi(
+          7,
+          IterationState.Active,
+          asCalendarDate('2026-08-02'),
+          asCalendarDate('2026-11-10'),
+        ),
+      ],
+      isLoading: false,
+      isError: false,
+    })
+    render(<PlanningIntervalsWidget title="Planning intervals" />)
+    const before = screen.getByRole('listitem').textContent
+
+    // Act
+    passMidnight()
+
+    // Assert
+    expect(before).toContain('3 days left')
+    expect(screen.getByRole('listitem')).toHaveTextContent('2 days left')
   })
 })

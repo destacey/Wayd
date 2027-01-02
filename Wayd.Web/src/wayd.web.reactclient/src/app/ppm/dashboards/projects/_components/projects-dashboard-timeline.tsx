@@ -23,7 +23,7 @@ import {
 import type { SemanticColorTokens } from '@/src/utils/color-helper'
 import { Flex, theme } from 'antd'
 import dayjs, { Dayjs } from 'dayjs'
-import { FC } from 'react'
+import { FC, useState } from 'react'
 import { healthName, PlanSummaries, ProjectGroup } from './dashboard-model'
 import styles from '../projects-dashboard.module.css'
 
@@ -270,6 +270,8 @@ const ProjectsDashboardTimeline: FC<ProjectsDashboardTimelineProps> = ({
   height,
 }) => {
   const { token } = theme.useToken()
+  // The window opens around this day and stays there, so midnight never moves the dates being read.
+  const [openedOn] = useState(today)
 
   if (!isLoading && groups.length === 0) {
     return (
@@ -279,7 +281,7 @@ const ProjectsDashboardTimeline: FC<ProjectsDashboardTimelineProps> = ({
     )
   }
 
-  const model = buildTimelineModel(isLoading ? [] : groups, today, token)
+  const model = buildTimelineModel(isLoading ? [] : groups, openedOn, token)
 
   return (
     <WaydTimeline<BarPayload, RowPayload>

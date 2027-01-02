@@ -5,6 +5,10 @@ vi.mock('../../../utils', () => ({
 
 import type { MockedFunction } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import {
+  passMidnight,
+  startJustBeforeMidnight,
+} from '@/src/hooks/use-today-test-utils'
 import DaysCountdownMetric from './days-countdown-metric'
 import { daysRemaining, percentageElapsed } from '../../../utils'
 import { IterationState } from '../../types'
@@ -23,6 +27,7 @@ describe('DaysCountdownMetric', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.useFakeTimers({ now: new Date(2025, 5, 1, 12), toFake: ['Date'] })
   })
 
   it('renders "Days Until Start" for future state', () => {
@@ -39,7 +44,7 @@ describe('DaysCountdownMetric', () => {
     expect(screen.getByText('Days Until Start')).toBeInTheDocument()
     expect(screen.getByText('30')).toBeInTheDocument()
     expect(screen.getByText('days')).toBeInTheDocument()
-    expect(mockedDaysRemaining).toHaveBeenCalledWith(futureDate)
+    expect(mockedDaysRemaining).toHaveBeenCalledWith(futureDate, '2025-06-01')
   })
 
   it('renders "Days Remaining" for active state', () => {
@@ -57,8 +62,40 @@ describe('DaysCountdownMetric', () => {
     expect(screen.getByText('Days Remaining')).toBeInTheDocument()
     expect(screen.getByText('15')).toBeInTheDocument()
     expect(screen.getByText('days')).toBeInTheDocument()
-    expect(mockedDaysRemaining).toHaveBeenCalledWith(futureDate)
-    expect(mockedPercentageElapsed).toHaveBeenCalledWith(pastDate, futureDate)
+    expect(mockedDaysRemaining).toHaveBeenCalledWith(futureDate, '2025-06-01')
+    expect(mockedPercentageElapsed).toHaveBeenCalledWith(
+      pastDate,
+      futureDate,
+      '2025-06-01',
+    )
+  })
+
+  it('counts from the new day once midnight passes', () => {
+    // Arrange
+    startJustBeforeMidnight(2025, 6, 1)
+    mockedDaysRemaining.mockReturnValue(15)
+    mockedPercentageElapsed.mockReturnValue(50)
+    render(
+      <DaysCountdownMetric
+        state={IterationState.Active}
+        startDate={pastDate}
+        endDate={futureDate}
+      />,
+    )
+
+    // Act
+    passMidnight()
+
+    // Assert
+    expect(mockedDaysRemaining).toHaveBeenLastCalledWith(
+      futureDate,
+      '2025-06-02',
+    )
+    expect(mockedPercentageElapsed).toHaveBeenLastCalledWith(
+      pastDate,
+      futureDate,
+      '2025-06-02',
+    )
   })
 
   it('renders nothing for completed state', () => {
@@ -153,7 +190,11 @@ describe('DaysCountdownMetric', () => {
       expect(screen.getByText('Days Remaining')).toBeInTheDocument()
       expect(screen.getByText('7')).toBeInTheDocument()
       expect(screen.getByText('50%')).toBeInTheDocument()
-      expect(mockedPercentageElapsed).toHaveBeenCalledWith(startDate, endDate)
+      expect(mockedPercentageElapsed).toHaveBeenCalledWith(
+        startDate,
+        endDate,
+        '2025-06-01',
+      )
     })
 
     it('does not display percentage for future state', () => {

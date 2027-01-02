@@ -1,5 +1,9 @@
 import type { MockedFunction } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import {
+  passMidnight,
+  startJustBeforeMidnight,
+} from '@/src/hooks/use-today-test-utils'
 import TimelineProgress from './timeline-progress'
 import { asCalendarDate } from '@/src/utils/calendar-date'
 
@@ -62,6 +66,20 @@ describe('TimelineProgress', () => {
     expect(screen.getByText('Oct 26')).toBeInTheDocument()
     expect(screen.getByText('Nov 8')).toBeInTheDocument()
     expect(screen.getByText('Day 7 of 14 (50%)')).toBeInTheDocument()
+  })
+
+  it('moves to the next day once midnight passes', () => {
+    // Arrange
+    startJustBeforeMidnight(2025, 11, 1)
+    render(<TimelineProgress start={startDate} end={endDate} />)
+    const before = screen.getByText(/^Day /).textContent
+
+    // Act
+    passMidnight()
+
+    // Assert
+    expect(before).toBe('Day 7 of 14 (50%)')
+    expect(screen.getByText('Day 8 of 14 (57%)')).toBeInTheDocument()
   })
 
   it('renders progress bar', () => {

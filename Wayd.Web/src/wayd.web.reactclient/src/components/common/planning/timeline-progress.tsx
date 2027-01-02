@@ -2,11 +2,11 @@
 
 import { CSSProperties, FC } from 'react'
 import { Card, Flex, Grid, Progress, Typography } from 'antd'
+import { useToday } from '@/src/hooks'
 import {
   calendarDaysBetween,
   CalendarDate,
   parseCalendarDate,
-  todayCalendarDate,
 } from '@/src/utils/calendar-date'
 import { dayOfPeriod, percentageElapsed } from '@/src/utils/dates'
 
@@ -32,6 +32,7 @@ const TimelineProgress: FC<TimelineProgressProps> = ({
   style,
   dateFormat = DATE_FORMAT,
 }: TimelineProgressProps) => {
+  const today = useToday()
   const screens = useBreakpoint()
   const isMobile = !screens.md // Mobile/tablet when viewport is below the md breakpoint (< 768px)
 
@@ -40,14 +41,11 @@ const TimelineProgress: FC<TimelineProgressProps> = ({
   const startDay = parseCalendarDate(start)
   const endDay = parseCalendarDate(end)
 
-  const daysUntilStart = Math.max(
-    calendarDaysBetween(todayCalendarDate(), start),
-    0,
-  )
+  const daysUntilStart = Math.max(calendarDaysBetween(today, start), 0)
   const isFuture = daysUntilStart > 0
 
-  const { currentDay, totalDays } = dayOfPeriod(start, end)
-  const progressPercent = Math.round(percentageElapsed(start, end))
+  const { currentDay, totalDays } = dayOfPeriod(start, end, today)
+  const progressPercent = Math.round(percentageElapsed(start, end, today))
 
   const fontSize = size === 'small' ? 11 : 12
 

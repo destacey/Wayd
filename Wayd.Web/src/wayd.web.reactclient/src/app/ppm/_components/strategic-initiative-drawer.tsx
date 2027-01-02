@@ -12,6 +12,7 @@ import TimelineProgress from '@/src/components/common/planning/timeline-progress
 import { RecordFactsGroup } from '@/src/components/common/record'
 import useAuth from '@/src/components/contexts/auth'
 import { useMessage } from '@/src/components/contexts/messaging'
+import { useToday } from '@/src/hooks'
 import { useGetStrategicInitiativeQuery } from '@/src/store/features/ppm/strategic-initiatives-api'
 import {
   apiErrorMessage,
@@ -19,7 +20,6 @@ import {
   parseCalendarDate,
 } from '@/src/utils'
 import { Divider, Drawer, Flex } from 'antd'
-import dayjs from 'dayjs'
 import Link from 'next/link'
 import RecordRoleList from '@/src/app/ppm/_components/record-role-list'
 import { FC, useEffect, useState } from 'react'
@@ -69,14 +69,15 @@ const StrategicInitiativeDrawer: FC<StrategicInitiativeDrawerProps> = ({
     }
   }, [error, messageApi])
 
+  const today = useToday()
   const hasStarted =
     strategicInitiativeData?.start &&
-    parseCalendarDate(strategicInitiativeData.start).isBefore(dayjs(), 'day')
+    parseCalendarDate(strategicInitiativeData.start).isBefore(today, 'day')
 
   const timelineFormat =
     strategicInitiativeData?.start &&
     strategicInitiativeData.end &&
-    parseCalendarDate(strategicInitiativeData.start).isSame(dayjs(), 'year')
+    parseCalendarDate(strategicInitiativeData.start).isSame(today, 'year')
       ? 'MMM D'
       : 'MMM D, YYYY'
 

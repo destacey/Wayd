@@ -182,13 +182,15 @@ const TeamOfTeamsDetailsPage = (props: {
   )
   const [fetchActivityLogPage] = useLazyGetTeamOfTeamsActivitiesQuery()
 
-  // The date reports default to today in the team of teams' own time zone.
+  // Capacity and the date reports count today in the team of teams' own time zone.
   const operatingModelsQuery = useGetTeamOfTeamsOperatingModelsQuery(
     team?.id ?? '',
     {
       skip:
         !team?.id ||
-        (activeTab !== TeamOfTeamsTabs.WorkDistribution &&
+        (activeTab !== TeamOfTeamsTabs.Capacity &&
+          activeTab !== TeamOfTeamsTabs.CapacityReport &&
+          activeTab !== TeamOfTeamsTabs.WorkDistribution &&
           activeTab !== TeamOfTeamsTabs.DependencyAnalysis),
     },
   )
@@ -327,17 +329,23 @@ const TeamOfTeamsDetailsPage = (props: {
         return (
           <TeamMembersGrid teamId={team?.id ?? ''} teamType="TeamOfTeams" />
         )
+      // Like the reports below, it reads its default range once, so it waits for the zone.
       case TeamOfTeamsTabs.Capacity:
-        return capacityEnabled ? (
+        if (!capacityEnabled) return null
+        return operatingModelsQuery.isLoading ? (
+          <Spin />
+        ) : (
           <TeamCapacity
+            key={currentTimeZone}
             team={{
               id: team!.id,
               name: team!.name,
               isActive: team!.isActive,
             }}
             teamType="TeamOfTeams"
+            timeZone={currentTimeZone}
           />
-        ) : null
+        )
       case TeamOfTeamsTabs.Activities:
         return <ActivityLogTimeline {...activityLog.timelineProps} />
       case TeamOfTeamsTabs.OperatingModelHistory:
@@ -371,9 +379,17 @@ const TeamOfTeamsDetailsPage = (props: {
           />
         )
       case TeamOfTeamsTabs.CapacityReport:
-        return capacityEnabled ? (
-          <CapacityReport teamId={team!.id} teamType="TeamOfTeams" />
-        ) : null
+        if (!capacityEnabled) return null
+        return operatingModelsQuery.isLoading ? (
+          <Spin />
+        ) : (
+          <CapacityReport
+            key={currentTimeZone}
+            teamId={team!.id}
+            teamType="TeamOfTeams"
+            timeZone={currentTimeZone}
+          />
+        )
       default:
         return null
     }

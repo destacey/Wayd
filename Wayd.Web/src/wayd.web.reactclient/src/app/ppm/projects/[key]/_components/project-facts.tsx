@@ -12,9 +12,9 @@ import {
 import { caseInsensitiveCompare } from '@/src/components/common/wayd-grid'
 import { ProjectDetailsDto } from '@/src/services/api/wayd.schemas'
 import { Divider, Flex } from 'antd'
-import dayjs from 'dayjs'
 import Link from 'next/link'
 import ProjectScoreCard from '@/src/app/ppm/projects/_components/scoring/project-score-card'
+import { useToday } from '@/src/hooks'
 import { parseCalendarDate } from '@/src/utils'
 import RecordRoleList from '../../../_components/record-role-list'
 
@@ -39,13 +39,14 @@ const ProjectFacts = ({ project }: ProjectFactsProps) => {
     (a, b) => caseInsensitiveCompare(a.name, b.name),
   )
 
+  const today = useToday()
   const hasStarted =
-    project.start && parseCalendarDate(project.start).isBefore(dayjs(), 'day')
+    project.start && parseCalendarDate(project.start).isBefore(today, 'day')
 
   const timelineFormat =
     project.start &&
     project.end &&
-    parseCalendarDate(project.start).isSame(dayjs(), 'year')
+    parseCalendarDate(project.start).isSame(today, 'year')
       ? 'MMM D'
       : 'MMM D, YYYY'
 

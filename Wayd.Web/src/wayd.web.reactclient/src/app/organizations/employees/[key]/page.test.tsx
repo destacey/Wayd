@@ -125,6 +125,11 @@ vi.mock(import('@/src/hooks'), async () => {
   const { useState } = await vi.importActual<typeof import('react')>('react')
   return {
     useAppDispatch: () => vi.fn(),
+    useToday: (
+      await vi.importActual<typeof import('@/src/hooks/use-today')>(
+        '@/src/hooks/use-today',
+      )
+    ).useToday,
     useFeatureFlag: () => ({ isEnabled: false, isLoading: false }),
     // The facts rail remembers whether it is hidden. This mock replaces the
     // whole hooks barrel, so a plain state hook stands in for the real one.

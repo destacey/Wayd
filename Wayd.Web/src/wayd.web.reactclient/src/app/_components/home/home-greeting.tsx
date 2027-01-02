@@ -1,9 +1,10 @@
 'use client'
 
 import useAuth from '@/src/components/contexts/auth'
-import { formatCalendarDate, todayCalendarDate } from '@/src/utils'
+import { useNow, useToday } from '@/src/hooks'
+import { formatCalendarDate } from '@/src/utils'
 import { Typography } from 'antd'
-import { FC, useState } from 'react'
+import { FC } from 'react'
 import styles from './home.module.css'
 
 const { Title, Text } = Typography
@@ -19,7 +20,8 @@ export const firstName = (name: string | undefined): string =>
 /** "Good morning, Alex" with today's date beneath it. */
 const HomeGreeting: FC = () => {
   const { user } = useAuth()
-  const [greeting] = useState(() => greetingFor(new Date().getHours()))
+  const greeting = greetingFor(useNow().getHours())
+  const today = useToday()
   const name = firstName(user?.name)
 
   return (
@@ -28,7 +30,7 @@ const HomeGreeting: FC = () => {
         {name ? `${greeting}, ${name}` : greeting}
       </Title>
       <Text type="secondary">
-        {formatCalendarDate(todayCalendarDate(), 'dddd, MMMM D, YYYY')}
+        {formatCalendarDate(today, 'dddd, MMMM D, YYYY')}
       </Text>
     </div>
   )

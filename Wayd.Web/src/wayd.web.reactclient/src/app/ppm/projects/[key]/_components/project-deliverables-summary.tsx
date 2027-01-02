@@ -10,6 +10,7 @@ import {
   compareCalendarDates,
   formatCalendarDate,
 } from '@/src/utils/calendar-date'
+import { useToday } from '@/src/hooks'
 import ViewAllLink from '@/src/components/common/view-all-link'
 import { Card, Flex, Progress, Tag, Typography } from 'antd'
 import dayjs from 'dayjs'
@@ -67,6 +68,7 @@ const ProjectDeliverablesSummary = ({
   style,
 }: ProjectDeliverablesSummaryProps) => {
   const { data } = useGetProjectDeliverablesQuery(projectId)
+  const today = useToday()
 
   const inScope = (data ?? []).filter(
     (d) => d.status.category !== StatusCategory.Removed,
@@ -90,7 +92,9 @@ const ProjectDeliverablesSummary = ({
       title="Deliverables"
       style={style}
       extra={
-        <ViewAllLink href={`/ppm/projects/${projectKey}?section=deliverables`} />
+        <ViewAllLink
+          href={`/ppm/projects/${projectKey}?section=deliverables`}
+        />
       }
     >
       <Flex gap="large" align="center" wrap>
@@ -148,7 +152,7 @@ const ProjectDeliverablesSummary = ({
                 <Text type="secondary" style={{ whiteSpace: 'nowrap' }}>
                   {d.targetDate ? formatCalendarDate(d.targetDate) : 'No date'}
                 </Text>
-                {isOverdue(d) && (
+                {isOverdue(d, today) && (
                   <Tag color="warning" style={{ marginInlineEnd: 0 }}>
                     Overdue
                   </Tag>

@@ -30,6 +30,10 @@ import {
   useGetPlanningIntervalIterationsQuery,
   useGetPlanningIntervalIterationMetricsQuery,
 } from '@/src/store/features/planning/planning-interval-api'
+import {
+  passMidnight,
+  startJustBeforeMidnight,
+} from '@/src/hooks/use-today-test-utils'
 import IterationsCards from './iteration-cards'
 import { asCalendarDate } from '@/src/utils/calendar-date'
 
@@ -81,6 +85,32 @@ describe('IterationCards', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+  })
+
+  it('counts the next day once midnight passes', () => {
+    // Arrange
+    startJustBeforeMidnight(2026, 3, 10)
+    mockQuery.mockReturnValue({
+      data: [
+        mkIteration({
+          key: 1,
+          name: '26.1.1',
+          start: asCalendarDate('2026-03-08'),
+          end: asCalendarDate('2026-03-21'),
+          state: 'Active',
+        }),
+      ],
+      isLoading: false,
+    })
+    render(<IterationsCards piKey={1} />)
+    const before = screen.queryByText(/Day 3\/14/)
+
+    // Act
+    passMidnight()
+
+    // Assert
+    expect(before).not.toBeNull()
+    expect(screen.getByText(/Day 4\/14/)).toBeInTheDocument()
   })
 
   it('shows a loading skeleton while the query is pending', () => {

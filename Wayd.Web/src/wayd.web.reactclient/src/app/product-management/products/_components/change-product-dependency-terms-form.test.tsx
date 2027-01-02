@@ -5,6 +5,10 @@ import {
   ProductDependencyDto,
 } from '@/src/services/api/wayd.schemas'
 import { todayCalendarDate } from '@/src/utils'
+import {
+  passMidnight,
+  startJustBeforeMidnight,
+} from '@/src/hooks/use-today-test-utils'
 import ChangeProductDependencyTermsForm from './change-product-dependency-terms-form'
 import type { FormInstance } from 'antd'
 import type { UseModalFormOptions } from '@/src/hooks'
@@ -29,6 +33,11 @@ let formInstance: FormInstance | undefined
 vi.mock(import('@/src/hooks'), async () => {
   const { Form } = await vi.importActual<typeof import('antd')>('antd')
   return {
+    useToday: (
+      await vi.importActual<typeof import('@/src/hooks/use-today')>(
+        '@/src/hooks/use-today',
+      )
+    ).useToday,
     useModalForm: <TValues,>({ onSubmit }: UseModalFormOptions<TValues>) => {
       const [form] = Form.useForm<TValues>()
       formInstance = form
@@ -194,6 +203,30 @@ describe('ChangeProductDependencyTermsForm', () => {
       screen.getByText('This dependency started today'),
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Change' })).toBeDisabled()
+  })
+
+  it('allows the change once midnight passes on the day a dependency started', async () => {
+    // Arrange
+    startJustBeforeMidnight(2026, 3, 10)
+    render(
+      <ChangeProductDependencyTermsForm
+        dependency={{ ...dependency, startsOn: asCalendarDate('2026-03-10') }}
+        onFormComplete={() => {}}
+        onFormCancel={() => {}}
+      />,
+    )
+    await act(async () => {
+      fireEvent.click(screen.getByRole('radio', { name: /^Hard/ }))
+    })
+    const before = screen.queryByText('This dependency started today')
+
+    // Act
+    passMidnight()
+
+    // Assert
+    expect(before).not.toBeNull()
+    expect(screen.queryByText('This dependency started today')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Change' })).toBeEnabled()
   })
 
   it('does not warn about a dependency that started before today', () => {

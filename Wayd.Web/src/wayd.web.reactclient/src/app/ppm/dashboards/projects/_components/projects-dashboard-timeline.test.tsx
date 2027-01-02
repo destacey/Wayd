@@ -220,3 +220,29 @@ describe('ProjectsDashboardTimeline', () => {
     expect(screen.queryByTestId('timeline')).not.toBeInTheDocument()
   })
 })
+
+describe('ProjectsDashboardTimeline when the day changes', () => {
+  it('keeps the window it opened with', () => {
+    // Arrange
+    const timeline = (day: dayjs.Dayjs) => (
+      <ProjectsDashboardTimeline
+        groups={groups}
+        planSummaries={{}}
+        employeeId={null}
+        selectedProjectKey={null}
+        onSelectProject={vi.fn()}
+        isLoading={false}
+        today={day}
+      />
+    )
+    const { rerender } = render(timeline(today))
+    const before = captured.props!.windowStart
+
+    // Act
+    rerender(timeline(today.add(1, 'day')))
+
+    // Assert
+    expect(before).toBe(today.subtract(3, 'month').valueOf())
+    expect(captured.props!.windowStart).toBe(before)
+  })
+})

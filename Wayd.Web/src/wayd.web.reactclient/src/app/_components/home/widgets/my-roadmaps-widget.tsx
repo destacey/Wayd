@@ -3,13 +3,13 @@
 import { WaydList } from '@/src/components/common'
 import EntityLink from '@/src/components/common/entity-link'
 import { caseInsensitiveCompare } from '@/src/components/common/wayd-grid'
+import { useToday } from '@/src/hooks'
 import { RoadmapListDto, RoadmapState } from '@/src/services/api/wayd.schemas'
 import { useGetRoadmapsQuery } from '@/src/store/features/planning/roadmaps-api'
 import {
   CalendarDate,
   compareCalendarDates,
   formatCalendarDate,
-  todayCalendarDate,
 } from '@/src/utils'
 import { Tag, Typography } from 'antd'
 import { FC } from 'react'
@@ -52,7 +52,7 @@ const MyRoadmapsWidget: FC<HomeWidgetProps> = ({ title, settings }) => {
     isLoading,
     isError,
   } = useGetRoadmapsQuery({ state: [RoadmapState.Active], ownedByMe: true })
-  const today = todayCalendarDate()
+  const today = useToday()
 
   const body = () => {
     if (isError) return <WidgetError message="Could not load your roadmaps." />

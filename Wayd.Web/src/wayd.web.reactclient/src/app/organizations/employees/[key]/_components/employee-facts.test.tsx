@@ -1,4 +1,9 @@
 import { render, screen, within } from '@testing-library/react'
+import {
+  passMidnight,
+  startJustBeforeMidnight,
+} from '@/src/hooks/use-today-test-utils'
+import { asCalendarDate } from '@/src/utils/calendar-date'
 import EmployeeFacts from './employee-facts'
 
 const mockDirectReports = vi.fn()
@@ -36,6 +41,24 @@ describe('EmployeeFacts', () => {
     // Assert
     expect(screen.getByText('Manager')).toBeInTheDocument()
     expect(screen.getByText('No manager assigned')).toBeInTheDocument()
+  })
+
+  it('adds a month of tenure once midnight passes into it', () => {
+    // Arrange
+    startJustBeforeMidnight(2026, 3, 10)
+    render(
+      <EmployeeFacts
+        employee={{ ...employee, hireDate: asCalendarDate('2025-03-11') }}
+      />,
+    )
+    const before = screen.queryByText(/11m/)
+
+    // Act
+    passMidnight()
+
+    // Assert
+    expect(before).not.toBeNull()
+    expect(screen.getByText(/1y 0m/)).toBeInTheDocument()
   })
 
   it('links to the manager when there is one', () => {

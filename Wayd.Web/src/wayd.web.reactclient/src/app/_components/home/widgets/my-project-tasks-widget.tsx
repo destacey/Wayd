@@ -2,6 +2,7 @@
 
 import { WaydList } from '@/src/components/common'
 import EntityLink from '@/src/components/common/entity-link'
+import { useToday } from '@/src/hooks'
 import {
   MyProjectTaskDto,
   ProjectStatus,
@@ -13,7 +14,6 @@ import {
   compareCalendarDates,
   formatCalendarDate,
   parseCalendarDate,
-  todayCalendarDate,
 } from '@/src/utils'
 import { Typography } from 'antd'
 import Link from 'next/link'
@@ -210,7 +210,7 @@ const MyProjectTasksWidget: FC<HomeWidgetProps> = ({ title, settings }) => {
   // Said apart from having none, since the Overdue and Due this week counts still include the milestones.
   const onlyMilestones =
     !!allTasks && allTasks.length > 0 && !!tasks && tasks.length === 0
-  const today = todayCalendarDate()
+  const today = useToday()
 
   const body = () => {
     if (isError) return <WidgetError message="Could not load your tasks." />
@@ -291,11 +291,12 @@ const MyProjectTasksWidget: FC<HomeWidgetProps> = ({ title, settings }) => {
 /** The tiles' count: zero when there is known to be nothing, none when it failed. */
 const useTaskCounts = () => {
   const { data, isLoading, isError, hasNoProjects } = useMyTasks()
+  const today = useToday()
   // A failed refetch keeps the last good data; showing it would pass off an old count as current.
   const counts =
     isError || (!data && !hasNoProjects)
       ? undefined
-      : countTasksDue(data ?? [], todayCalendarDate())
+      : countTasksDue(data ?? [], today)
   return { counts, isLoading }
 }
 

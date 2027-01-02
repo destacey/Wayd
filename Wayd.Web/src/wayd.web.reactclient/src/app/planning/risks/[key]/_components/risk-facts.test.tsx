@@ -1,6 +1,10 @@
 import { render, screen } from '@testing-library/react'
+import {
+  passMidnight,
+  startJustBeforeMidnight,
+} from '@/src/hooks/use-today-test-utils'
 import RiskFacts from './risk-facts'
-import { asInstant } from '@/src/utils/instant'
+import { asInstant, toInstant } from '@/src/utils/instant'
 import { asCalendarDate } from '@/src/utils/calendar-date'
 
 vi.mock('@/src/components/common/links/links-card', () => {
@@ -31,6 +35,33 @@ describe('RiskFacts', () => {
     // Assert
     expect(screen.queryByText('Impact')).toBeNull()
     expect(screen.queryByText('Likelihood')).toBeNull()
+  })
+
+  it("counts the risk's age and follow-up from the new day once midnight passes", () => {
+    // Arrange
+    startJustBeforeMidnight(2026, 3, 10)
+    render(
+      <RiskFacts
+        risk={{
+          ...risk,
+          reportedOn: toInstant(new Date(2026, 2, 9, 12)),
+          followUpDate: asCalendarDate('2026-03-10'),
+        }}
+      />,
+    )
+    const before = {
+      age: screen.queryByText('Open 1 day'),
+      followUp: screen.queryByText('Due today'),
+    }
+
+    // Act
+    passMidnight()
+
+    // Assert
+    expect(before.age).not.toBeNull()
+    expect(before.followUp).not.toBeNull()
+    expect(screen.getByText('Open 2 days')).toBeInTheDocument()
+    expect(screen.getByText('Overdue by 1 day')).toBeInTheDocument()
   })
 
   it('leaves status to the identity bar', () => {

@@ -12,6 +12,10 @@ import {
 import { tileValueStyle } from '../attention-tile-test-utils'
 import { homeContext } from '../home-context-test-utils'
 import { renderReportingWidget } from '../widget-display-test-utils'
+import {
+  passMidnight,
+  startJustBeforeMidnight,
+} from '@/src/hooks/use-today-test-utils'
 
 const mockHome: { context?: HomeContextResponse } = {}
 
@@ -29,11 +33,6 @@ vi.mock('@/src/components/contexts/auth', () => ({
 
 vi.mock('@/src/store/features/planning/risks-api', () => ({
   useGetMyRisksQuery: vi.fn(),
-}))
-
-vi.mock(import('@/src/utils'), async (importOriginal) => ({
-  ...(await importOriginal()),
-  todayCalendarDate: () => asCalendarDate('2026-11-08'),
 }))
 
 import { useGetMyRisksQuery } from '@/src/store/features/planning/risks-api'
@@ -61,6 +60,17 @@ const loaded = (risks: RiskListDto[]) => ({
   data: risks,
   isLoading: false,
   isError: false,
+})
+
+beforeEach(() => {
+  vi.useFakeTimers({
+    now: new Date(2026, 10, 8, 12),
+    toFake: ['Date'],
+  })
+})
+
+afterEach(() => {
+  vi.useRealTimers()
 })
 
 describe('countFollowUpsDue', () => {
@@ -313,5 +323,40 @@ describe('RiskFollowUpsTile', () => {
       screen.getByRole('button', { name: 'Risk follow-ups: 0' }),
     ).toBeInTheDocument()
     expect(tileValueStyle(container)).not.toContain('var(--ant-color')
+  })
+})
+
+describe('risks past midnight', () => {
+  beforeEach(() => {
+    startJustBeforeMidnight(2026, 11, 8)
+    mockRisks.mockReturnValue(
+      loaded([risk(1, 'Licensing', asCalendarDate('2026-11-09'))]),
+    )
+  })
+
+  it('marks a follow-up as today once its day begins', () => {
+    // Arrange
+    render(<MyRisksWidget title="My risks" />)
+    const before = screen.getByRole('listitem').textContent
+
+    // Act
+    passMidnight()
+
+    // Assert
+    expect(before).not.toContain('(today)')
+    expect(screen.getByRole('listitem')).toHaveTextContent('(today)')
+  })
+
+  it('counts a follow-up as due once its day begins', () => {
+    // Arrange
+    render(<RiskFollowUpsTile title="Risk follow-ups" />)
+    const before = screen.getByRole('button').getAttribute('aria-label')
+
+    // Act
+    passMidnight()
+
+    // Assert
+    expect(before).toMatch(/: 0$/)
+    expect(screen.getByRole('button')).toHaveAccessibleName(/: 1$/)
   })
 })

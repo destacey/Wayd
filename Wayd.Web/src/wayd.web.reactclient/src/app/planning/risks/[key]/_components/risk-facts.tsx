@@ -8,6 +8,7 @@ import {
   RecordPersonLink,
 } from '@/src/components/common/record'
 import { RiskDetailsDto } from '@/src/services/api/wayd.schemas'
+import { useToday } from '@/src/hooks'
 import { Divider, Flex, Typography } from 'antd'
 import {
   calendarDaysBetween,
@@ -42,9 +43,10 @@ export interface RiskFactsProps {
  */
 const ageOf = (
   reportedOn: Date | Instant,
+  today: CalendarDate,
   closedDate?: Date | Instant | null,
 ) => {
-  const days = calendarDaysBetween(reportedOn, closedDate ?? new Date())
+  const days = calendarDaysBetween(reportedOn, closedDate ?? today)
   if (days < 0) return null
 
   const span =
@@ -69,12 +71,13 @@ const ageOf = (
  */
 const followUpStatus = (
   followUpDate: CalendarDate,
+  today: CalendarDate,
   closedDate?: Date | Instant | null,
 ) => {
   // A closed risk is not chased, so its follow-up date is just history.
   if (closedDate) return null
 
-  const days = daysRemaining(followUpDate)
+  const days = daysRemaining(followUpDate, today)
 
   if (days < 0) {
     const overdue = Math.abs(days)
@@ -91,9 +94,10 @@ const followUpStatus = (
 }
 
 const RiskFacts = ({ risk }: RiskFactsProps) => {
-  const ageLabel = ageOf(risk.reportedOn, risk.closedDate)
+  const today = useToday()
+  const ageLabel = ageOf(risk.reportedOn, today, risk.closedDate)
   const followUp = risk.followUpDate
-    ? followUpStatus(risk.followUpDate, risk.closedDate)
+    ? followUpStatus(risk.followUpDate, today, risk.closedDate)
     : null
 
   const teamHref =

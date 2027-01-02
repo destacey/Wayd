@@ -3,8 +3,17 @@
 import { Checkbox, Modal } from 'antd'
 import { useState } from 'react'
 import { useMessage } from '@/src/components/contexts/messaging'
-import { SubmitStepError, useConfirmModal, useFeatureFlag } from '@/src/hooks'
-import { todayCalendarDate } from '@/src/utils'
+import {
+  SubmitStepError,
+  useConfirmModal,
+  useFeatureFlag,
+  useToday,
+} from '@/src/hooks'
+import {
+  CalendarDate,
+  formatCalendarDate,
+  todayCalendarDate,
+} from '@/src/utils/calendar-date'
 import {
   TeamMemberDto,
   useRemoveTeamMemberMutation,
@@ -22,6 +31,9 @@ interface Props {
   onFormComplete: () => void
   onFormCancel: () => void
 }
+
+const endedMessage = (from: CalendarDate) =>
+  `Their allocation to this team was ended from ${formatCalendarDate(from)}.`
 
 const RemoveTeamMemberForm = ({
   teamId,
@@ -47,25 +59,34 @@ const RemoveTeamMemberForm = ({
   )
   const [changeAllocations] = useChangeEmployeeAllocationsMutation()
   const [endAllocation, setEndAllocation] = useState(true)
-  // Set once the allocation has ended, so a retry after a failed removal
-  // only retries the removal.
-  const [allocationEnded, setAllocationEnded] = useState(false)
+  // The day the allocation was ended from, set once it has ended, so a retry
+  // after a failed removal only retries the removal.
+  const [endedFrom, setEndedFrom] = useState<CalendarDate>()
 
-  const today = todayCalendarDate()
-  const openAllocations = (allocations ?? []).filter(
-    (a) => a.team.id === teamId && a.canManage && (!a.end || a.end >= today),
-  )
-  const canEndAllocation = capacityEnabled && openAllocations.length > 0
+  const openAllocationsOn = (day: CalendarDate) =>
+    (allocations ?? []).filter(
+      (a) => a.team.id === teamId && a.canManage && (!a.end || a.end >= day),
+    )
+  const canEndAllocation =
+    openAllocationsOn(useToday()).length > 0 && capacityEnabled
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      let endedNow = false
+      // Read here, as the day on screen can lag midnight by a minute.
+      const today = todayCalendarDate()
+      const openAllocations = openAllocationsOn(today)
+      let ended = endedFrom
 
       // Before the removal: changing a team's allocations needs membership of
       // it, which someone removing themselves no longer has afterwards.
-      if (canEndAllocation && endAllocation && !allocationEnded) {
+      if (
+        capacityEnabled &&
+        openAllocations.length > 0 &&
+        endAllocation &&
+        !ended
+      ) {
         const roleIds = [...new Set(openAllocations.map((a) => a.role?.id))]
-        const ended = await changeAllocations({
+        const change = await changeAllocations({
           employeeId: member.employee.id,
           request: {
             changes: roleIds.map((roleId) => ({
@@ -76,14 +97,14 @@ const RemoveTeamMemberForm = ({
             })),
           },
         })
-        if (ended.error) {
+        if (change.error) {
           throw new SubmitStepError(
-            ended.error,
+            change.error,
             'Could not end the allocation, so the member was not removed.',
           )
         }
-        endedNow = true
-        setAllocationEnded(true)
+        ended = today
+        setEndedFrom(today)
       }
 
       const response = await removeMember({
@@ -94,9 +115,7 @@ const RemoveTeamMemberForm = ({
         throw new SubmitStepError(
           response.error,
           'Failed to remove team member.',
-          endedNow || allocationEnded
-            ? 'Their allocation to this team was ended from today.'
-            : undefined,
+          ended && endedMessage(ended),
         )
       }
       messageApi.success(`${member.employee.name} removed from team.`)
@@ -123,8 +142,8 @@ const RemoveTeamMemberForm = ({
       <p>
         Remove <strong>{member.employee.name}</strong> from this team?
       </p>
-      {allocationEnded ? (
-        <p>Their allocation to this team was ended from today.</p>
+      {endedFrom ? (
+        <p>{endedMessage(endedFrom)}</p>
       ) : (
         canEndAllocation && (
           <Checkbox

@@ -21,16 +21,21 @@ vi.mock('@/src/components/contexts/auth', () => ({
   }),
 }))
 
-vi.mock('@/src/hooks', () => ({
-  useLinkedEmployee: () => ({
-    employeeId: mockAuth.employeeId,
-    hasLinkedEmployee: mockAuth.employeeId !== null,
-  }),
-  useFeatureFlags: () => ({
-    isEnabled: (name: string) => mockAuth.flags.has(name),
-    isLoading: mockAuth.flagsLoading,
-  }),
-}))
+vi.mock(
+  import('@/src/hooks'),
+  async (importOriginal) =>
+    ({
+      ...(await importOriginal()),
+      useLinkedEmployee: () => ({
+        employeeId: mockAuth.employeeId,
+        hasLinkedEmployee: mockAuth.employeeId !== null,
+      }),
+      useFeatureFlags: () => ({
+        isEnabled: (name: string) => mockAuth.flags.has(name),
+        isLoading: mockAuth.flagsLoading,
+      }),
+    }) as unknown as typeof import('@/src/hooks'),
+)
 
 vi.mock('@/src/hooks/use-document-title', () => ({
   useDocumentTitle: vi.fn(),

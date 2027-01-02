@@ -1,4 +1,5 @@
 import { ProjectPlanNodeDto } from '@/src/services/api/wayd.schemas'
+import { type CalendarDate, parseCalendarDate } from '@/src/utils/calendar-date'
 
 const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})/
 
@@ -9,6 +10,30 @@ type PlanScheduleNode = Pick<ProjectPlanNodeDto, 'status'> & {
   end?: Date | string | undefined | null
   plannedDate?: Date | string | undefined | null
 }
+
+/** A plan row with the day its schedule is read on. A draft row has none and reads the current day. */
+export type ScheduledPlanNode = ProjectPlanNodeDto & {
+  scheduleDay?: CalendarDate
+}
+
+/**
+ * The plan with `today` on every row. The day rides on the row data because the grid caches each row's
+ * column values until its data changes, so a schedule column would otherwise keep the labels of the day
+ * it first rendered.
+ */
+export const scheduledOn = (
+  nodes: ProjectPlanNodeDto[],
+  today: CalendarDate,
+): ScheduledPlanNode[] =>
+  nodes.map((node) => ({
+    ...node,
+    scheduleDay: today,
+    children: scheduledOn(node.children ?? [], today),
+  }))
+
+/** The moment to read a row's schedule at. */
+export const scheduleNowOf = (row: ScheduledPlanNode): Date =>
+  row.scheduleDay ? parseCalendarDate(row.scheduleDay).toDate() : new Date()
 
 /**
  * Resolves a plan date to a calendar day number (YYYYMMDD) for comparison.

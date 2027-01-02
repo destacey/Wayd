@@ -8,6 +8,7 @@ import {
 import { EmployeeDetailsDto } from '@/src/services/api/wayd.schemas'
 import { useGetDirectReportsQuery } from '@/src/store/features/organizations/employee-api'
 import { caseInsensitiveCompare } from '@/src/components/common/wayd-grid'
+import { useToday } from '@/src/hooks'
 import { formatCalendarDate } from '@/src/utils'
 import { Divider, Flex, Typography } from 'antd'
 import dayjs from 'dayjs'
@@ -47,8 +48,9 @@ const EmployeeFacts = ({ employee }: EmployeeFactsProps) => {
     .filter((e) => !e.isPrimary)
     .map((e) => e.email)
 
+  const today = useToday()
   const tenure = employee.hireDate
-    ? dayjs().diff(dayjs(employee.hireDate), 'month')
+    ? dayjs(today).diff(dayjs(employee.hireDate), 'month')
     : null
 
   const tenureLabel =

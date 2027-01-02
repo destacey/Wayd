@@ -1044,6 +1044,7 @@ describe('WysiwygMarkdownEditor', () => {
         width: 1,
         height: 1,
       })
+      URL.createObjectURL = vi.fn(() => 'blob:local')
       const onChange = vi.fn()
       render(
         <WysiwygMarkdownEditor

@@ -21,7 +21,8 @@ vi.mock('@/src/components/contexts/auth', () => ({
   }),
 }))
 
-vi.mock('@/src/hooks', () => ({
+vi.mock('@/src/hooks', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/src/hooks')>()),
   useLinkedEmployee: () => ({
     employeeId: mockAuth.employeeId,
     hasLinkedEmployee: mockAuth.employeeId !== null,

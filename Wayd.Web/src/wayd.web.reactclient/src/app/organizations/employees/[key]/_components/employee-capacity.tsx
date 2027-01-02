@@ -6,6 +6,7 @@ import { WaydGrid, renderTeamLink } from '@/src/components/common/wayd-grid'
 import { WaydTimeline } from '@/src/components/common/timeline'
 import type { ColumnDef } from '@/src/components/common/wayd-grid-core'
 import useAuth from '@/src/components/contexts/auth'
+import { useToday } from '@/src/hooks'
 import { formatCalendarDate, todayCalendarDate } from '@/src/utils'
 import {
   EmployeeAllocationDto,
@@ -60,14 +61,15 @@ const EmployeeCapacity = ({ employeeId, isActive }: Props) => {
     refetch: refetchTimeAway,
   } = useGetEmployeeTimeAwayQuery({ employeeId }, { skip: !employeeId })
 
-  const today = todayCalendarDate()
-  const allocatedToday = allocatedOn(allocations, today)
+  const allocatedToday = allocatedOn(allocations, useToday())
+  // The timeline opens around this day and stays there, so midnight never moves the dates being read.
+  const [openedOn] = useState(todayCalendarDate)
   // The timeline takes colors as values, so the tokens are read here.
   const { token } = theme.useToken()
   const timeline = allocationTimelineData(
     allocations,
     timeAway?.entries ?? [],
-    today,
+    openedOn,
     {
       allocation: token.colorPrimary,
       partTotal: token.colorInfo,

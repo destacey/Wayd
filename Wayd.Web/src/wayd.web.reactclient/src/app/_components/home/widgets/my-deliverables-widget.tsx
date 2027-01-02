@@ -3,6 +3,7 @@
 import { WaydList } from '@/src/components/common'
 import EntityLink from '@/src/components/common/entity-link'
 import { WorkflowStatusTag } from '@/src/components/common/status-workflows'
+import { useToday } from '@/src/hooks'
 import { MyProjectDeliverableDto } from '@/src/services/api/wayd.schemas'
 import { useGetMyProjectDeliverablesQuery } from '@/src/store/features/ppm/project-deliverables-api'
 import {
@@ -10,7 +11,6 @@ import {
   CalendarDate,
   compareCalendarDates,
   formatCalendarDate,
-  todayCalendarDate,
 } from '@/src/utils'
 import { Typography } from 'antd'
 import Link from 'next/link'
@@ -91,7 +91,7 @@ const MyDeliverablesWidget: FC<HomeWidgetProps> = ({ title, settings }) => {
     isLoading,
     isError,
   } = useGetMyProjectDeliverablesQuery()
-  const today = todayCalendarDate()
+  const today = useToday()
 
   const body = () => {
     if (isError)

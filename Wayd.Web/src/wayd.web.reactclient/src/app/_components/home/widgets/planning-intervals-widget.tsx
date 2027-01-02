@@ -3,6 +3,7 @@
 import { WaydList } from '@/src/components/common'
 import EntityLink from '@/src/components/common/entity-link'
 import { IterationState } from '@/src/components/types'
+import { useToday } from '@/src/hooks'
 import { PlanningIntervalListDto } from '@/src/services/api/wayd.schemas'
 import {
   useGetPlanningIntervalIterationsQuery,
@@ -13,7 +14,6 @@ import {
   CalendarDate,
   compareCalendarDates,
   formatCalendarDate,
-  todayCalendarDate,
 } from '@/src/utils'
 import { Typography } from 'antd'
 import Link from 'next/link'
@@ -114,7 +114,7 @@ const PlanningIntervalsWidget: FC<HomeWidgetProps> = ({ title, settings }) => {
     UPCOMING_WINDOW_DAYS,
   )
   const { data, isLoading, isError } = useGetPlanningIntervalsQuery()
-  const today = todayCalendarDate()
+  const today = useToday()
   const planningIntervals = currentPlanningIntervals(
     data ?? [],
     today,

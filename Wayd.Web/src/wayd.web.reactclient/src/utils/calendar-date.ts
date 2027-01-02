@@ -69,7 +69,7 @@ export function calendarDateInZone(
   }).format(new Date(instant)) as CalendarDate
 }
 
-/** Today in the viewer's calendar. */
+/** Today in the viewer's calendar. During render use the `useToday` hook, as for {@link todayInZone}. */
 export function todayCalendarDate(): CalendarDate {
   return toCalendarDate(new Date())
 }

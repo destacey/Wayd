@@ -3,8 +3,12 @@
 import { Checkbox, Modal } from 'antd'
 import { useState } from 'react'
 import { useMessage } from '@/src/components/contexts/messaging'
-import { SubmitStepError, useConfirmModal, useFeatureFlag } from '@/src/hooks'
-import { todayCalendarDate } from '@/src/utils'
+import {
+  SubmitStepError,
+  useConfirmModal,
+  useFeatureFlag,
+  useToday,
+} from '@/src/hooks'
 import {
   TeamMemberDto,
   useRemoveTeamMemberMutation,
@@ -51,7 +55,7 @@ const RemoveTeamMemberForm = ({
   // only retries the removal.
   const [allocationEnded, setAllocationEnded] = useState(false)
 
-  const today = todayCalendarDate()
+  const today = useToday()
   const openAllocations = (allocations ?? []).filter(
     (a) => a.team.id === teamId && a.canManage && (!a.end || a.end >= today),
   )

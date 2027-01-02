@@ -1,6 +1,10 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ApiResponseError } from '@/src/services/api-response-error'
+import {
+  passMidnight,
+  startJustBeforeMidnight,
+} from '@/src/hooks/use-today-test-utils'
 import RemoveTeamMemberForm from './remove-team-member-form'
 import { asCalendarDate } from '@/src/utils/calendar-date'
 
@@ -158,6 +162,25 @@ describe('RemoveTeamMemberForm', () => {
     ])
     expect(request.changes[0].start).toMatch(/^\d{4}-\d{2}-\d{2}$/)
     expect(request.changes[0].end).toBeUndefined()
+  })
+
+  it('ends the allocation from the new day when confirmed after midnight', async () => {
+    // Arrange
+    startJustBeforeMidnight(2026, 3, 10)
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    mockAllocations = [allocation()]
+    renderForm()
+
+    // Act
+    passMidnight()
+    await userEvent.click(screen.getByRole('button', { name: 'Remove' }))
+
+    // Assert
+    expect(mockChangeAllocations.mock.calls[0][0].request.changes).toEqual([
+      expect.objectContaining({ start: '2026-03-11' }),
+    ])
   })
 
   it('ends the allocation before removing the member, while the caller is still one', async () => {

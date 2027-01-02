@@ -6,6 +6,10 @@ import MyRoadmapsWidget, {
 } from './my-roadmaps-widget'
 import { RoadmapListDto, RoadmapState } from '@/src/services/api/wayd.schemas'
 import { renderReportingWidget } from '../widget-display-test-utils'
+import {
+  passMidnight,
+  startJustBeforeMidnight,
+} from '@/src/hooks/use-today-test-utils'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
@@ -13,11 +17,6 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('@/src/store/features/planning/roadmaps-api', () => ({
   useGetRoadmapsQuery: vi.fn(),
-}))
-
-vi.mock(import('@/src/utils'), async (importOriginal) => ({
-  ...(await importOriginal()),
-  todayCalendarDate: () => asCalendarDate('2026-11-11'),
 }))
 
 import { useGetRoadmapsQuery } from '@/src/store/features/planning/roadmaps-api'
@@ -50,6 +49,14 @@ const loaded = (data: RoadmapListDto[]) => ({
 
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.useFakeTimers({
+    now: new Date(2026, 10, 11, 12),
+    toFake: ['Date'],
+  })
+})
+
+afterEach(() => {
+  vi.useRealTimers()
 })
 
 describe('sortRoadmaps', () => {
@@ -239,5 +246,31 @@ describe('MyRoadmapsWidget', () => {
 
     // Assert
     expect(reportedState()).toBe(expected)
+  })
+})
+
+describe('MyRoadmapsWidget past midnight', () => {
+  it('flags a roadmap once its last day is over', () => {
+    // Arrange
+    startJustBeforeMidnight(2026, 11, 11)
+    mockRoadmaps.mockReturnValue(
+      loaded([
+        roadmap(
+          1,
+          'Ending',
+          asCalendarDate('2026-01-01'),
+          asCalendarDate('2026-11-11'),
+        ),
+      ]),
+    )
+    render(<MyRoadmapsWidget title="My roadmaps" />)
+    const before = screen.getByRole('listitem').textContent
+
+    // Act
+    passMidnight()
+
+    // Assert
+    expect(before).not.toContain('past end date')
+    expect(screen.getByRole('listitem')).toHaveTextContent('past end date')
   })
 })

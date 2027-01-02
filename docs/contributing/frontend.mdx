@@ -185,7 +185,7 @@ calendar date is not a moment and must never be treated as one. Use the helpers 
 - `formatCalendarDate(value, format?)` to show one, as written, with no zone conversion (`MMM D, YYYY` by default).
 - `parseCalendarDate(value)` for date math or a `DatePicker`; it is local midnight of that day.
 - `toCalendarDate(dayjsOrDate)` to send a picked day back to the API, and `todayCalendarDate()` for today.
-- `useToday(timeZone)` (`@/src/hooks`) for today during render. The React Compiler may cache `todayInZone()` or `new Date()` there, which keeps yesterday on a page left open past midnight.
+- `useToday(timeZone?)` (`@/src/hooks`) for today during render, in a zone or the viewer's. The React Compiler may cache `todayCalendarDate()`, `todayInZone()` or `new Date()` there, which keeps yesterday on a page left open past midnight. A helper called during render takes today as an argument.
 - `compareCalendarDates` to sort, `calendarDaysBetween` to count days, and `addCalendarDays` to step.
 - `calendarDateInZone(instant, timeZone)` for the day an instant falls on in a team's zone.
 - `startOfCalendarDate(value)` for epoch milliseconds on a time axis, such as the timeline.

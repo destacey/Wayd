@@ -17,6 +17,10 @@ import {
 import { tileValueStyle } from '../attention-tile-test-utils'
 import { homeContext } from '../home-context-test-utils'
 import { renderReportingWidget } from '../widget-display-test-utils'
+import {
+  passMidnight,
+  startJustBeforeMidnight,
+} from '@/src/hooks/use-today-test-utils'
 
 const mockHome: { context?: HomeContextResponse } = {}
 
@@ -32,16 +36,11 @@ vi.mock('@/src/store/features/ppm/projects-api', () => ({
   useGetMyProjectTasksQuery: vi.fn(),
 }))
 
-// A Wednesday: the week ends on Saturday 2026-11-14.
-const TODAY = asCalendarDate('2026-11-11')
-
-vi.mock(import('@/src/utils'), async (importOriginal) => ({
-  ...(await importOriginal()),
-  todayCalendarDate: () => TODAY,
-}))
-
 import { useGetMyProjectTasksQuery } from '@/src/store/features/ppm/projects-api'
 import { asCalendarDate, type CalendarDate } from '@/src/utils/calendar-date'
+
+// A Wednesday: the week ends on Saturday 2026-11-14.
+const TODAY = asCalendarDate('2026-11-11')
 
 const mockTasks = useGetMyProjectTasksQuery as Mock
 
@@ -70,6 +69,14 @@ const loaded = (tasks: MyProjectTaskDto[], isError = false) => ({
 beforeEach(() => {
   vi.clearAllMocks()
   mockHome.context = undefined
+  vi.useFakeTimers({
+    now: new Date(2026, 10, 11, 12), // TODAY
+    toFake: ['Date'],
+  })
+})
+
+afterEach(() => {
+  vi.useRealTimers()
 })
 
 describe('endOfWeek', () => {
@@ -590,5 +597,42 @@ describe('DueThisWeekTile', () => {
       screen.getByRole('button', { name: 'Due this week assigned to you: 2' }),
     ).toBeInTheDocument()
     expect(tileValueStyle(container)).toContain('var(--ant-color-warning)')
+  })
+})
+
+describe('project tasks past midnight', () => {
+  beforeEach(() => {
+    startJustBeforeMidnight(2026, 11, 11)
+    mockTasks.mockReturnValue(
+      loaded([task(1, 'Due Wednesday', asCalendarDate('2026-11-11'))]),
+    )
+  })
+
+  it('marks a listed task overdue once its due day is over', () => {
+    // Arrange
+    render(<MyProjectTasksWidget title="My project tasks" />)
+    const before = screen.getByRole('listitem').textContent
+
+    // Act
+    passMidnight()
+
+    // Assert
+    expect(before).not.toContain('overdue')
+    expect(screen.getByRole('listitem')).toHaveTextContent('overdue')
+  })
+
+  it('counts a task as overdue once its due day is over', () => {
+    // Arrange
+    render(<OverdueTasksTile title="Overdue tasks" />)
+    const before = screen.getByRole('button').getAttribute('aria-label')
+
+    // Act
+    passMidnight()
+
+    // Assert
+    expect(before).toBe('Overdue tasks assigned to you: 0')
+    expect(screen.getByRole('button')).toHaveAccessibleName(
+      'Overdue tasks assigned to you: 1',
+    )
   })
 })

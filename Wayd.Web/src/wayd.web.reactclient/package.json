@@ -43,7 +43,7 @@
     "hast-util-from-html": "^2.1.0",
     "hast-util-to-html": "^9.0.7",
     "jsdom": "31.3.0",
-    "orval": "8.52.0",
+    "orval": "8.56.0",
     "prettier": "3.10.3",
     "rehype-stringify": "^10.0.1",
     "serwist": "^9.6.0",

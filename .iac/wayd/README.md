@@ -41,6 +41,8 @@ An AAD group that will be set as the Azure AD administrator on the SQL Server. M
 
 The Terraform Cloud workspace needs Azure credentials to provision resources. Create a service principal with `Contributor` role on the subscription (or tighter — scope it to the resource group after first apply). Collect: client ID, client secret, subscription ID, tenant ID.
 
+Terraform does not register Azure resource providers. On a new subscription, register `Microsoft.App`, `Microsoft.KeyVault`, `Microsoft.ManagedIdentity`, `Microsoft.OperationalInsights`, `Microsoft.SignalRService` and `Microsoft.Sql` before the first apply (`az provider register --namespace <name>`).
+
 That principal also calls Microsoft Graph. Grant these application roles and admin-consent them: `RoleManagement.ReadWrite.Directory` (the SQL server identity's Directory Readers assignment), `Application.Read.All` (look up the deploy service principal) and `GroupMember.ReadWrite.All` (add that principal to the SQL admin group). Group ownership of the SQL admin group can stand in for `GroupMember.ReadWrite.All`.
 
 ### GitHub environment
@@ -202,6 +204,8 @@ Most Azure resources are named using the pattern `<prefix>-${project}-${environm
 
 ## Deploying
 
+A pull request that changes this folder runs `terraform validate` and `terraform fmt -check` ([.github/workflows/ci-terraform.yml](../../.github/workflows/ci-terraform.yml)). It shows no plan.
+
 The GitHub Actions workflow ([.github/workflows/docker.yml](../../.github/workflows/docker.yml)) handles the full deploy:
 
 1. Build + push container images to GHCR (tagged with the commit SHA)
@@ -244,7 +248,7 @@ You typically don't need to run Terraform locally — the workflow handles every
 
 ```bash
 cd .iac/wayd
-terraform init                  # authenticates to TFC, requires TF_TOKEN env var
+terraform init                  # authenticates to TFC, requires TF_TOKEN env var; -backend=false skips TFC, enough for validate
 terraform validate              # syntax + types
 terraform fmt -check -diff      # formatting
 terraform plan                  # dry-run; requires variables set on the workspace

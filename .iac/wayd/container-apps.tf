@@ -13,6 +13,7 @@ resource "azurerm_container_app_environment" "wayd_cae" {
   name                       = "cae-${local.name_stem}"
   resource_group_name        = azurerm_resource_group.wayd_dev_rg.name
   location                   = azurerm_resource_group.wayd_dev_rg.location
+  logs_destination           = "log-analytics"
   log_analytics_workspace_id = azurerm_log_analytics_workspace.wayd.id
 
   tags = local.common_tags

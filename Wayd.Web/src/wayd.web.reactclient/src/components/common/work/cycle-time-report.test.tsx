@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ApiResponseError } from '@/src/services/api-response-error'
 import {
@@ -6,6 +6,7 @@ import {
   metricSet,
 } from '@/src/components/common/metrics/metric-set/test-data'
 import type { MetricSetDto } from '@/src/services/api/wayd.schemas'
+import { asCalendarDate } from '@/src/utils/calendar-date'
 import { CycleTimeReport, EmployeeCycleTimeReport } from './cycle-time-report'
 
 // The chart and grid have their own suites; this one is about the controls and
@@ -188,6 +189,49 @@ describe('CycleTimeReport', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it("moves its shortcuts, but not the range, once midnight passes in the report's zone", async () => {
+    // Arrange
+    // 10:59:30 UTC is half a minute before 11 March in Auckland (UTC+13).
+    vi.useFakeTimers({
+      now: new Date('2026-03-10T10:59:30Z'),
+      toFake: ['Date', 'setInterval', 'clearInterval'],
+    })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    mockData = {
+      workItems: [],
+      from: '2026-02-08',
+      to: '2026-03-10',
+      timeZone: 'Pacific/Auckland',
+    }
+    render(
+      <CycleTimeReport
+        teamCode="ATL"
+        teamId="team-1"
+        start={{
+          range: [asCalendarDate('2026-02-08'), asCalendarDate('2026-03-10')],
+        }}
+      />,
+    )
+
+    // Act
+    act(() => vi.advanceTimersByTime(60_000))
+    const afterMidnight = mockTeamQueryArgs
+    await userEvent.click(screen.getAllByRole('textbox')[0])
+    await userEvent.click(await screen.findByText('Last 30 Days'))
+
+    // Assert
+    expect(afterMidnight).toMatchObject({
+      from: '2026-02-08',
+      to: '2026-03-10',
+    })
+    expect(mockTeamQueryArgs).toMatchObject({
+      from: '2026-02-09',
+      to: '2026-03-11',
+    })
   })
 
   it('leaves the range to the API for a team with no time zone', () => {

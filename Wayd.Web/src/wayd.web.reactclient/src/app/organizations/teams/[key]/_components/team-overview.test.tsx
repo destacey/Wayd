@@ -1,6 +1,6 @@
 import type { Mock } from 'vitest'
 import React from 'react'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import TeamOverview from './team-overview'
 import { TeamDetailsDto } from '@/src/services/api/wayd.schemas'
@@ -207,6 +207,33 @@ describe('TeamOverview', () => {
       to: '2026-03-11',
     })
     expect(options.skip).toBe(false)
+  })
+
+  it("asks for the new day's capacity once midnight passes in the team's time zone", () => {
+    // Arrange
+    // 10:59:30 UTC is half a minute before midnight in Auckland (UTC+13).
+    vi.useFakeTimers({
+      now: new Date('2026-03-10T10:59:30Z'),
+      toFake: ['Date', 'setInterval', 'clearInterval'],
+    })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    renderOverview(true, {
+      ...team,
+      operatingModel: { timeZone: 'Pacific/Auckland' },
+    } as TeamDetailsDto)
+    const before = mockCapacity.mock.calls.at(-1)![0]
+
+    // Act
+    act(() => vi.advanceTimersByTime(60_000))
+
+    // Assert
+    expect(before).toMatchObject({ from: '2026-03-10', to: '2026-03-10' })
+    expect(mockCapacity.mock.calls.at(-1)![0]).toMatchObject({
+      from: '2026-03-11',
+      to: '2026-03-11',
+    })
   })
 
   it('shows a skeleton while the capacity loads', () => {

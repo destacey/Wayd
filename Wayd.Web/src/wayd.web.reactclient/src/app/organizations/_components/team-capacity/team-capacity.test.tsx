@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { calendarDaysBetween, todayCalendarDate } from '@/src/utils'
 import type { ApiResponseError } from '@/src/services/api-response-error'
@@ -271,6 +271,52 @@ describe('TeamCapacity', () => {
       vi.useRealTimers()
     }
   })
+
+  it.each([
+    {
+      shortcut: 'This month',
+      cadence: undefined,
+      shown: { from: '2026-03-01', to: '2026-03-31' },
+      next: { from: '2026-04-01', to: '2026-04-30' },
+    },
+    {
+      shortcut: 'This period',
+      cadence: { weeks: 2, anchor: asCalendarDate('2026-04-01') },
+      shown: { from: '2026-03-18', to: '2026-03-31' },
+      next: { from: '2026-04-01', to: '2026-04-14' },
+    },
+  ])(
+    "moves '$shortcut', but not the range, once midnight passes in the team's zone",
+    async ({ shortcut, cadence, shown, next }) => {
+      // Arrange
+      // 10:59:30 UTC is half a minute before April in Auckland (UTC+13).
+      vi.useFakeTimers({
+        now: new Date('2026-03-31T10:59:30Z'),
+        toFake: ['Date', 'setInterval', 'clearInterval'],
+      })
+      onTestFinished(() => {
+        vi.useRealTimers()
+      })
+      render(
+        <TeamCapacity
+          team={team}
+          teamType="Team"
+          cadence={cadence}
+          timeZone="Pacific/Auckland"
+        />,
+      )
+
+      // Act
+      act(() => vi.advanceTimersByTime(60_000))
+      const afterMidnight = mockCapacityArgs.mock.calls.at(-1)![0]
+      await userEvent.click(screen.getAllByLabelText('Capacity date range')[0])
+      await userEvent.click(await screen.findByText(shortcut))
+
+      // Assert
+      expect(afterMidnight).toMatchObject(shown)
+      expect(mockCapacityArgs.mock.calls.at(-1)![0]).toMatchObject(next)
+    },
+  )
 
   it('lists each allocation and capacity by role with a non-delivery line', () => {
     renderSection()

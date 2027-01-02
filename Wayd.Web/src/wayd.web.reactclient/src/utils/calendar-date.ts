@@ -74,11 +74,15 @@ export function todayCalendarDate(): CalendarDate {
   return toCalendarDate(new Date())
 }
 
-/** Today in `timeZone`, an IANA id such as a team's; the viewer's today when absent. */
-export function todayInZone(timeZone: string | undefined): CalendarDate {
-  return timeZone
-    ? calendarDateInZone(new Date(), timeZone)
-    : todayCalendarDate()
+/**
+ * Today in `timeZone`, an IANA id such as a team's; the viewer's today when absent. During render use the
+ * `useToday` hook: the React Compiler may cache this call, which then keeps yesterday after midnight.
+ */
+export function todayInZone(
+  timeZone: string | undefined,
+  now: Date = new Date(),
+): CalendarDate {
+  return timeZone ? calendarDateInZone(now, timeZone) : toCalendarDate(now)
 }
 
 /**

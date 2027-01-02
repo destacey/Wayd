@@ -15,7 +15,7 @@ import {
 import { useGetTeamCycleTimeWorkItemsQuery } from '@/src/store/features/organizations/team-api'
 import { useGetEmployeeCycleTimeWorkItemsQuery } from '@/src/store/features/organizations/employee-api'
 import { WorkItemListDto } from '@/src/services/api/wayd.schemas'
-import { useDebounce } from '@/src/hooks'
+import { useDebounce, useToday } from '@/src/hooks'
 import { formErrorFeedback } from '@/src/utils/problem-details'
 import {
   MetricSubjectTypes,
@@ -131,7 +131,7 @@ const CycleTimeReportContent: FC<CycleTimeReportContentProps> = ({
   const { data: report, isFetching, error, refetch } = activeQuery
   const workItemsData = report?.workItems
 
-  const today = todayInZone(report?.timeZone)
+  const today = useToday(report?.timeZone)
   const shownRange = pickedRange ?? (report && [report.from, report.to])
   const donePresets = [30, 60, 90, 120, 180].map((days) => ({
     label: `Last ${days} Days`,

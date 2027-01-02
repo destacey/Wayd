@@ -110,6 +110,8 @@
     <PackageVersion Include="WolverineFx.FluentValidation" Version="7.0.1" />
     <PackageVersion Include="WolverineFx.RuntimeCompilation" Version="7.0.1" />
     <PackageVersion Include="WolverineFx.SqlServer" Version="7.0.1" />
+    <!-- Not referenced directly: Aspire.Hosting would otherwise bring in a copy GHSA-r5w3-c3gf-w53h affects. -->
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
     <!-- Test packages -->
     <PackageVersion Include="AwesomeAssertions" Version="9.6.0" />
     <PackageVersion Include="Bogus" Version="35.6.5" />

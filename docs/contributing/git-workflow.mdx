@@ -32,8 +32,11 @@ choose for themselves. A cloud agent works on GitHub's side and never runs the h
 change their prefix, so rename such a branch before it is merged. Pushing to a Copilot pull request's branch
 needs `git push --no-verify`.
 
-The one exception is `changeset-release/main`, the release pull request the Changesets workflow opens under
-a name it fixes. Only that exact branch is allowed, not the `changeset-release/` prefix.
+There are two exceptions:
+
+- `changeset-release/main`, the release pull request the Changesets workflow opens under a name it fixes.
+  Only that exact branch is allowed, not the `changeset-release/` prefix.
+- `dependabot/`, the branches Dependabot opens.
 
 ## Commit messages
 
@@ -120,6 +123,25 @@ These replace older scopes that meant the same thing: use `client` for `web`, `u
 
 Pull requests are merged with a merge commit, so each commit's message lands in `main` as written. Make
 every commit on the branch follow the convention rather than relying on the pull request title.
+
+## Dependency updates
+
+Dependabot opens version updates weekly, as configured in `.github/dependabot.yml`: one pull request for an
+ecosystem's minor and patch updates, and separate ones for major versions. GitHub Actions updates all arrive
+together. Dependabot writes its own commit subjects, which may pass 72 characters. Some updates need work
+before they merge:
+
+- **Kiota** or **Orval** — regenerate the client it produces and commit it to the pull request's branch.
+- **EF Core** — set `Microsoft.Data.SqlClient.Extensions.Azure` to the `Microsoft.Data.SqlClient` version EF Core
+  brings in. Dependabot leaves that package alone.
+- **xunit.v3** — set `Microsoft.Testing.Extensions.HangDump` to the Microsoft.Testing.Platform version xunit
+  depends on. Dependabot leaves that package alone.
+- **`docs-site`** — run `npm run build` there; no pull request check builds the site.
+- **Terraform providers** — review the provider's changelog; nothing plans the change before Deploy applies it.
+- **Node image** — change `node-version` in the workflows to match.
+
+The file also lists what Dependabot does not update. For some .NET packages it opens no security pull request
+either, so check the repository's Dependabot alerts.
 
 ## Workflow changes
 

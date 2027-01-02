@@ -112,6 +112,7 @@ const endAllocationLabel = 'Also end their allocation to this team from today'
 describe('RemoveTeamMemberForm', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.useFakeTimers({ now: new Date(2026, 2, 10, 12), toFake: ['Date'] })
     mockCapacityEnabled = true
     mockAllocations = []
     mockRemoveTeamMember.mockResolvedValue({ data: undefined })
@@ -167,9 +168,6 @@ describe('RemoveTeamMemberForm', () => {
   it('ends the allocation from the new day when confirmed after midnight', async () => {
     // Arrange
     startJustBeforeMidnight(2026, 3, 10)
-    onTestFinished(() => {
-      vi.useRealTimers()
-    })
     mockAllocations = [allocation()]
     renderForm()
 
@@ -181,6 +179,50 @@ describe('RemoveTeamMemberForm', () => {
     expect(mockChangeAllocations.mock.calls[0][0].request.changes).toEqual([
       expect.objectContaining({ start: '2026-03-11' }),
     ])
+  })
+
+  it('ends the allocation from the new day when confirmed before the page has moved to it', async () => {
+    // Arrange
+    startJustBeforeMidnight(2026, 3, 10)
+    mockAllocations = [allocation()]
+    renderForm()
+
+    // Act
+    vi.setSystemTime(new Date(2026, 2, 11, 0, 0, 10))
+    await userEvent.click(screen.getByRole('button', { name: 'Remove' }))
+
+    // Assert
+    expect(mockChangeAllocations.mock.calls[0][0].request.changes).toEqual([
+      expect.objectContaining({ start: '2026-03-11' }),
+    ])
+  })
+
+  it('still names the day the allocation ended when the removal is retried after midnight', async () => {
+    // Arrange
+    startJustBeforeMidnight(2026, 3, 10)
+    mockAllocations = [allocation()]
+    mockRemoveTeamMember.mockResolvedValue({
+      error: refused(500, 'NullReferenceException'),
+    })
+    const shown =
+      'Failed to remove team member. Their allocation to this team was ended from Mar 10, 2026.'
+    renderForm()
+    await userEvent.click(screen.getByRole('button', { name: 'Remove' }))
+    await waitFor(() => expect(mockMessageError).toHaveBeenCalledWith(shown))
+
+    // Act
+    passMidnight()
+    await userEvent.click(screen.getByRole('button', { name: 'Remove' }))
+
+    // Assert
+    await waitFor(() => expect(mockMessageError).toHaveBeenCalledTimes(2))
+    expect(mockMessageError).toHaveBeenLastCalledWith(shown)
+    expect(mockChangeAllocations).toHaveBeenCalledTimes(1)
+    expect(
+      screen.getByText(
+        'Their allocation to this team was ended from Mar 10, 2026.',
+      ),
+    ).toBeInTheDocument()
   })
 
   it('ends the allocation before removing the member, while the caller is still one', async () => {
@@ -255,17 +297,17 @@ describe('RemoveTeamMemberForm', () => {
     [
       "a 500 shows the form's message",
       refused(500, 'NullReferenceException'),
-      'Failed to remove team member. Their allocation to this team was ended from today.',
+      'Failed to remove team member. Their allocation to this team was ended from Mar 10, 2026.',
     ],
     [
       'a 409 shows its detail',
       refused(409, 'The member was already removed.'),
-      'The member was already removed. Their allocation to this team was ended from today.',
+      'The member was already removed. Their allocation to this team was ended from Mar 10, 2026.',
     ],
     [
       'a detail without a full stop gets one',
       refused(409, 'The member was already removed'),
-      'The member was already removed. Their allocation to this team was ended from today.',
+      'The member was already removed. Their allocation to this team was ended from Mar 10, 2026.',
     ],
   ])(
     'says the allocation was ended when the removal then fails: %s',
@@ -285,7 +327,9 @@ describe('RemoveTeamMemberForm', () => {
       expect(mockMessageSuccess).not.toHaveBeenCalled()
       expect(onFormComplete).not.toHaveBeenCalled()
       expect(
-        screen.getByText('Their allocation to this team was ended from today.'),
+        screen.getByText(
+          'Their allocation to this team was ended from Mar 10, 2026.',
+        ),
       ).toBeInTheDocument()
       expect(screen.queryByText(endAllocationLabel)).not.toBeInTheDocument()
     },

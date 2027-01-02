@@ -54,6 +54,7 @@ export default function MermaidDiagram({ chart }: MermaidDiagramProps) {
       noteBkgColor: token.colorWarningBg,
       noteBorderColor: token.colorWarningBorder,
       noteTextColor: token.colorText,
+      erMarkerFill: token.colorBgContainer,
     },
   } satisfies MermaidConfig)
 

@@ -1,5 +1,4 @@
 ﻿using Wayd.Common.Application.Dtos;
-using Wayd.Common.Domain.Enums.Planning;
 using Wayd.Work.Application.Iterations.Dtos;
 using Wayd.Work.Application.WorkTeams.Dtos;
 
@@ -57,7 +56,7 @@ public sealed record WorkItemDetailsNavigationDto : IMapFrom<WorkItem>
             .Map(dest => dest.Type, src => src.Type.Name)
             .Map(dest => dest.Status, src => src.StatusName)
             .Map(dest => dest.StatusCategory, src => SimpleNavigationDto.FromEnum(src.StatusCategory))
-            .Map(dest => dest.Sprint, src => src.Iteration != null && src.Iteration.Type == IterationType.Sprint ? src.Iteration : null)
+            .Map(dest => dest.Sprint, WorkItemProjections.Sprint)
             .Map(dest => dest.SourceLink, src => src.Workspace.SourceSystem == null ? null : SourceLinkDto.Create(src.Workspace.SourceSystem.WorkItemUrlTemplate, src.Workspace.SourceSystem.SystemName, src.ExternalId));
     }
 }

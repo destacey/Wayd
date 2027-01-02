@@ -19,7 +19,7 @@ public sealed class GetProjectWorkItemsQueryHandler(IWorkDbContext workDbContext
             // Stable, so an MCP caller's offset slices the same list on every call.
             .OrderBy(i => i.StackRank)
             .ThenBy(i => i.Id)
-            .ProjectToType<WorkItemListDto>()
+            .ProjectWorkItemsTo<WorkItemListDto>()
             .ToListAsync(cancellationToken);
     }
 }

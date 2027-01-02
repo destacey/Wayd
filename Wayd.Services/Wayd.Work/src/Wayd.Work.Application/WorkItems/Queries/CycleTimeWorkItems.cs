@@ -51,6 +51,6 @@ internal static class CycleTimeWorkItems
         Completed(scope, start, end)
             .OrderBy(w => w.StackRank)
             .ThenBy(w => w.Id)
-            .ProjectToType<WorkItemListDto>()
+            .ProjectWorkItemsTo<WorkItemListDto>()
             .ToListAsync(cancellationToken);
 }

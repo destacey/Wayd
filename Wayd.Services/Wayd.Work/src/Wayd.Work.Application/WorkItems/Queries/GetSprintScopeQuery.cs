@@ -50,7 +50,7 @@ public sealed class GetSprintScopeQueryHandler(
         var workItemIds = report.Items.Select(i => i.WorkItemId).ToList();
         var workItems = await _workDbContext.WorkItems
             .Where(w => workItemIds.Contains(w.Id))
-            .ProjectToType<SprintBacklogItemDto>()
+            .ProjectWorkItemsTo<SprintBacklogItemDto>()
             .ToDictionaryAsync(w => w.Id, cancellationToken);
 
         // An item deleted between the two reads is left out of the totals too, so they add up to the rows.

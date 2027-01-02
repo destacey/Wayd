@@ -50,6 +50,6 @@ public sealed class GetWorkItemQueryHandler(IWorkDbContext workDbContext, ILogge
             return Result.Failure<WorkItemDetailsDto?>("No valid workspace id or key provided.");
         }
 
-        return await query.ProjectToType<WorkItemDetailsDto>().FirstOrDefaultAsync(cancellationToken);
+        return await query.ProjectWorkItemsTo<WorkItemDetailsDto>().FirstOrDefaultAsync(cancellationToken);
     }
 }

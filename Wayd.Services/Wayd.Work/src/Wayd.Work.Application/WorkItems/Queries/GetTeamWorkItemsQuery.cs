@@ -54,7 +54,7 @@ public sealed class GetTeamWorkItemsQueryHandler(
         var workItems = await query
             .OrderBy(item => item.StackRank)
             .ThenBy(item => item.Id)
-            .ProjectToType<WorkItemListDto>()
+            .ProjectWorkItemsTo<WorkItemListDto>()
             .ToListAsync(cancellationToken);
 
         return workItems;

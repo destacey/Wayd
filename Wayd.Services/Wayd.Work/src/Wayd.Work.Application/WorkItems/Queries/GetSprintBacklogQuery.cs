@@ -37,7 +37,7 @@ public sealed class GetSprintBacklogQueryHandler(IWorkDbContext workDbContext, I
 
         var workItems = await _workDbContext.WorkItems
             .Where(w => w.IterationId == sprintId.Value)
-            .ProjectToType<SprintBacklogItemDto>()
+            .ProjectWorkItemsTo<SprintBacklogItemDto>()
             .ToListAsync(cancellationToken);
 
         if (workItems.Count == 0)

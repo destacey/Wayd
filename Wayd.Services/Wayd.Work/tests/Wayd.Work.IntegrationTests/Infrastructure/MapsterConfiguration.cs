@@ -1,5 +1,6 @@
 ﻿using Mapster;
 using Mapster.Utils;
+using Wayd.Common.Application.Employees.Dtos;
 using Wayd.Work.Application.WorkTeams.Dtos;
 
 namespace Wayd.Work.IntegrationTests.Infrastructure;
@@ -12,9 +13,13 @@ internal static class MapsterConfiguration
 {
     private static readonly Lazy<bool> _initialized = new(() =>
     {
-        var assembly = typeof(TeamBacklogHealthDto).Assembly;
-        TypeAdapterConfig.GlobalSettings.Scan(assembly);
-        TypeAdapterConfig.GlobalSettings.ScanInheritedTypes(assembly);
+        // Common as well as Work: a work item maps its people through EmployeeNavigationDto's own configuration.
+        foreach (var assembly in new[] { typeof(EmployeeNavigationDto).Assembly, typeof(TeamBacklogHealthDto).Assembly })
+        {
+            TypeAdapterConfig.GlobalSettings.Scan(assembly);
+            TypeAdapterConfig.GlobalSettings.ScanInheritedTypes(assembly);
+        }
+
         return true;
     });
 

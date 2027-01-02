@@ -23,7 +23,7 @@ public sealed class GetTeamBacklogQueryHandler(IWorkDbContext workDbContext) : I
     public async Task<Result<List<WorkItemBacklogItemDto>>> Handle(GetTeamBacklogQuery request, CancellationToken cancellationToken)
     {
         var workItems = await OpenWorkItems.In(_workDbContext.WorkItems.Where(request.TeamFilter))
-            .ProjectToType<WorkItemBacklogItemDto>()
+            .ProjectWorkItemsTo<WorkItemBacklogItemDto>()
             .ToListAsync(cancellationToken);
 
         workItems.Sort((a, b) =>

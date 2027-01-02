@@ -41,7 +41,7 @@ public sealed class SearchWorkItemsQueryHandler(IWorkDbContext workDbContext) : 
     public async Task<Result<IReadOnlyCollection<WorkItemListDto>>> Handle(SearchWorkItemsQuery request, CancellationToken cancellationToken)
     {
         return await _workDbContext.SearchWorkItems(request.SearchTerm, request.Tier, request.Top)
-            .ProjectToType<WorkItemListDto>()
+            .ProjectWorkItemsTo<WorkItemListDto>()
             .ToArrayAsync(cancellationToken);
     }
 }

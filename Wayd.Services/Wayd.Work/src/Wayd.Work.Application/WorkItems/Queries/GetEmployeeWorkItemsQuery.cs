@@ -23,7 +23,7 @@ public sealed class GetEmployeeWorkItemsQueryHandler(
             .Matching(_workDbContext.WorkItems, request.EmployeeId, request.StatusCategories, request.DoneFrom, request.DoneTo)
             .OrderBy(item => item.StackRank)
             .ThenBy(item => item.Id)
-            .ProjectToType<WorkItemListDto>()
+            .ProjectWorkItemsTo<WorkItemListDto>()
             .ToListAsync(cancellationToken);
     }
 }

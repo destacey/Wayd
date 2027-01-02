@@ -1,5 +1,5 @@
 import type { Mock } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import ProjectHealthChecksDueWidget, {
   EXPIRING_SOON_DAYS,
   HEALTH_CHECKS_DUE_LIMIT,
@@ -204,7 +204,7 @@ describe('ProjectHealthChecksDueWidget', () => {
     expect(screen.getByText('Expires today')).toBeInTheDocument()
   })
 
-  it('shows a check that lapsed while the page was open as expired', () => {
+  it('shows a check that lapsed after the list was read as expired', () => {
     // Arrange
     mockProjects.mockReturnValue(
       loaded([project('APOLLO', 'Apollo', new Date(2026, 10, 11, 9))]),
@@ -214,6 +214,24 @@ describe('ProjectHealthChecksDueWidget', () => {
     render(<ProjectHealthChecksDueWidget title="Project health checks due" />)
 
     // Assert
+    expect(screen.getByText('Health check expired')).toBeInTheDocument()
+  })
+
+  it('marks a current check as expired once it lapses with the page left open', () => {
+    // Arrange
+    vi.useFakeTimers()
+    vi.setSystemTime(NOW)
+    mockProjects.mockReturnValue(
+      loaded([project('APOLLO', 'Apollo', new Date(2026, 10, 11, 12, 30))]),
+    )
+    render(<ProjectHealthChecksDueWidget title="Project health checks due" />)
+    const before = screen.queryByText('Health check expired')
+
+    // Act
+    act(() => vi.advanceTimersByTime(31 * 60_000))
+
+    // Assert
+    expect(before).not.toBeInTheDocument()
     expect(screen.getByText('Health check expired')).toBeInTheDocument()
   })
 

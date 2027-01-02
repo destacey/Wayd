@@ -4,6 +4,7 @@ import { WaydList } from '@/src/components/common'
 import EntityLink from '@/src/components/common/entity-link'
 import HealthCheckTag from '@/src/components/common/health-check/health-check-tag'
 import { caseInsensitiveCompare } from '@/src/components/common/wayd-grid'
+import { useNow } from '@/src/hooks'
 import {
   ProjectListDto,
   ProjectMemberRole,
@@ -137,7 +138,7 @@ const ProjectHealthChecksDueWidget: FC<HomeWidgetProps> = ({
     EXPIRING_SOON_DAYS,
   )
   const { data: projects, isLoading, isError } = useLedProjects()
-  const now = new Date()
+  const now = useNow()
 
   const body = () => {
     if (isError)

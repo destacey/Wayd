@@ -8,6 +8,7 @@ import { InfoCircleOutlined } from '@ant-design/icons'
 import { Alert, Card, Divider, Flex, Typography } from 'antd'
 import dayjs from 'dayjs'
 import Link from 'next/link'
+import { isLockedOut } from '../../_components/is-locked-out'
 import UserIdentityHistory from '../../_components/user-identity-history'
 import styles from './user-overview.module.css'
 
@@ -27,7 +28,7 @@ export interface UserOverviewProps {
  * material beside content, but an account's own fields *are* the content.
  */
 const UserOverview = ({ user }: UserOverviewProps) => {
-  const isLockedOut = !!user.lockoutEnd && new Date(user.lockoutEnd) > new Date()
+  const lockedOut = isLockedOut(user)
 
   const roles = [...(user.roles ?? [])].sort((a, b) =>
     caseInsensitiveCompare(a.name, b.name),
@@ -38,7 +39,7 @@ const UserOverview = ({ user }: UserOverviewProps) => {
       <Flex gap="middle" wrap align="flex-start">
         <Card size="small" title="Account" style={{ flex: '1 1 380px' }}>
           <Flex vertical gap={16}>
-            {isLockedOut && (
+            {lockedOut && (
               <Alert
                 type="error"
                 showIcon

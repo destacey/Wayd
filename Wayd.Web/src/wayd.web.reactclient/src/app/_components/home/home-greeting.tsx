@@ -3,7 +3,7 @@
 import useAuth from '@/src/components/contexts/auth'
 import { formatCalendarDate, todayCalendarDate } from '@/src/utils'
 import { Typography } from 'antd'
-import { FC } from 'react'
+import { FC, useState } from 'react'
 import styles from './home.module.css'
 
 const { Title, Text } = Typography
@@ -19,7 +19,7 @@ export const firstName = (name: string | undefined): string =>
 /** "Good morning, Alex" with today's date beneath it. */
 const HomeGreeting: FC = () => {
   const { user } = useAuth()
-  const greeting = greetingFor(new Date().getHours())
+  const [greeting] = useState(() => greetingFor(new Date().getHours()))
   const name = firstName(user?.name)
 
   return (

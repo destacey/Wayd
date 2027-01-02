@@ -36,11 +36,10 @@ import {
   useGetPlanningIntervalsQuery,
 } from '@/src/store/features/planning/planning-interval-api'
 import {
-  calendarDateInZone,
   calendarDaysBetween,
   formatCalendarDate,
   parseCalendarDate,
-  todayCalendarDate,
+  todayInZone,
   toCalendarDate,
 } from '@/src/utils'
 import { toApiResponseError } from '@/src/utils/problem-details'
@@ -99,9 +98,7 @@ const CapacityReport = ({
   cadence,
   hasSprints = false,
 }: CapacityReportProps) => {
-  const today = timeZone
-    ? calendarDateInZone(new Date(), timeZone)
-    : todayCalendarDate()
+  const today = todayInZone(timeZone)
 
   const [range, setRange] = useState<CapacityRange>(() => monthOf(today))
   const [grouping, setGrouping] = useState<CapacityReportGrouping>('team')

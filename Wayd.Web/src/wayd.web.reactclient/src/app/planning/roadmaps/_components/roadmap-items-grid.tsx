@@ -241,16 +241,19 @@ const RoadmapItemsGrid: FC<RoadmapItemsGridProps> = ({
     [treeData, roadmapId, updateRoadmapItemDates, messageApi],
   )
 
+  // Stands in for the roadmap's dates until it loads.
+  const [fallbackDate] = useState(() => new Date())
+
   // Domain drives the drag clamp range; pxPerMs comes from the zoom level. Both
   // are computed the same way the chart's scale is (no duplication).
   const { domainStart, domainEnd } = useMemo(
     () =>
       computeGanttDomain(
-        roadmap?.start ?? new Date(),
-        roadmap?.end ?? new Date(),
+        roadmap?.start ?? fallbackDate,
+        roadmap?.end ?? fallbackDate,
         treeData,
       ),
-    [roadmap?.start, roadmap?.end, treeData],
+    [roadmap?.start, roadmap?.end, fallbackDate, treeData],
   )
   // Gantt zoom level (pixels per day), adjusted via toolbar +/- and
   // Ctrl/Cmd+wheel over the chart. Floored so the chart always fills the pane —
@@ -288,8 +291,8 @@ const RoadmapItemsGrid: FC<RoadmapItemsGridProps> = ({
   // Gantt chart pane (attached to the grid's right when toggled on). The hook is
   // called unconditionally (rules of hooks); the pane is only wired when shown.
   const gantt = useRoadmapGantt(
-    roadmap?.start ?? new Date(),
-    roadmap?.end ?? new Date(),
+    roadmap?.start ?? fallbackDate,
+    roadmap?.end ?? fallbackDate,
     treeData,
     {
       pxPerDay: zoom.pxPerDay,

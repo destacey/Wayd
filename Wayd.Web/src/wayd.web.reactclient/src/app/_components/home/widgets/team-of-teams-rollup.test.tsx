@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import TeamOfTeamsRollup, { rollupHeadline } from './team-of-teams-rollup'
 import {
@@ -329,5 +329,35 @@ describe('TeamOfTeamsRollup', () => {
     expect(screen.queryByText(/dependenc/)).not.toBeInTheDocument()
     expect(screen.queryByText(/risk/)).not.toBeInTheDocument()
     expect(screen.queryByText(/objective/)).not.toBeInTheDocument()
+  })
+
+  it('ages the oldest item while the page stays open', () => {
+    // Arrange
+    vi.useFakeTimers()
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    vi.setSystemTime(new Date('2026-11-10T11:59:30Z'))
+    const summary = rollup({
+      rows: [
+        row('Stuck', AttentionStatus.NeedsAttention, {
+          methodology: Methodology.Kanban,
+          flow: {
+            inProgressCount: 5,
+            oldestInProgressSince: asInstant('2026-11-01T12:00:00Z'),
+            medianCycleTimeDays: 2,
+          },
+        }),
+      ],
+    })
+    render(<TeamOfTeamsRollup rollup={summary} />)
+    const before = screen.getByRole('listitem').textContent
+
+    // Act
+    act(() => vi.advanceTimersByTime(60_000))
+
+    // Assert
+    expect(before).toContain('oldest 8 days')
+    expect(screen.getByRole('listitem')).toHaveTextContent('oldest 9 days')
   })
 })

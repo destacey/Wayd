@@ -1,0 +1,35 @@
+name: CI - Terraform
+
+on:
+    pull_request:
+        paths:
+            - ".iac/**"
+            - ".github/workflows/ci-terraform.yml"
+
+jobs:
+    validate:
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+        defaults:
+            run:
+                working-directory: .iac/wayd
+        steps:
+            - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+            # The version docker.yml deploys with.
+            - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
+              with:
+                  terraform_version: "1.14.x"
+                  terraform_wrapper: false
+
+            # Without the backend it needs no Terraform Cloud token, which a Dependabot or fork pull request is not
+            # given. Read-only, so a lock file that does not match the provider constraints fails here.
+            - name: Init
+              run: terraform init -backend=false -input=false -lockfile=readonly
+
+            - name: Validate
+              run: terraform validate -no-color
+
+            - name: Format
+              run: terraform fmt -check -diff

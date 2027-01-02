@@ -22,14 +22,15 @@ concurrency:
     cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-    # Decides which halves of the pipeline a pull request runs, from the files it changes (changed-areas.sh owns the
+    # Decides which parts of the pipeline a pull request runs, from the files it changes (changed-areas.sh owns the
     # rules). Every other event runs both: a push to main or a tag ships what it builds, and workflow_dispatch has
-    # no diff to read. The `main` ruleset requires no status checks, so a skipped job blocks nothing.
+    # no diff to read. A skipped job counts as passed in ci-passed.
     changes:
         runs-on: ubuntu-latest
         outputs:
             dotnet: ${{ steps.areas.outputs.dotnet }}
             client: ${{ steps.areas.outputs.client }}
+            docs: ${{ steps.areas.outputs.docs }}
         steps:
             # Depth 2 brings the merge commit's first parent, the base branch tip it was made from. Only a pull
             # request reads the tree.
@@ -655,6 +656,7 @@ jobs:
                       Wayd.Web/src/wayd.web.reactclient/entrypoint.sh \
                       Wayd.Web/src/wayd.web.reactclient/package.json \
                       Wayd.Web/src/wayd.web.reactclient/package-lock.json \
+                      Wayd.Web/src/wayd.web.reactclient/.npmrc \
                       '*.csproj' Directory.Build.props Directory.Build.targets Directory.Packages.props \
                       global.json nuget.config)
                   echo "$changed"
@@ -677,6 +679,59 @@ jobs:
                   DOCKERFILE: ${{ matrix.dockerfile }}
                   IMAGE: wayd-${{ matrix.name }}
               run: docker build --file "$DOCKERFILE" --tag "$IMAGE" .
+
+    # Pull requests only: proves the docs site builds. deploy-docs.yml builds and publishes it from main.
+    build-docs-site:
+        runs-on: ubuntu-latest
+        needs: [changes]
+        if: github.event_name == 'pull_request' && needs.changes.outputs.docs == 'true'
+        defaults:
+            run:
+                working-directory: docs-site
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+            - name: Setup Node.js
+              uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+              with:
+                  node-version: 26
+                  cache: npm
+                  cache-dependency-path: docs-site/package-lock.json
+
+            - name: npm ci
+              run: npm ci
+
+            - name: npm run build
+              env:
+                  # Read the releases for the changelog page without the anonymous rate limit.
+                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+              run: npm run build
+
+    # Pull requests only: the one check to require in the `main` ruleset. The jobs above cannot be required
+    # themselves: a skipped matrix job reports under a different name, so its check would never arrive. Add every
+    # new job that runs on pull requests to `needs`, or its failure blocks nothing. always() makes it run, and
+    # fail, when a job it needs did not pass; without it the job would be skipped, which GitHub counts as a pass.
+    ci-passed:
+        runs-on: ubuntu-latest
+        if: always() && github.event_name == 'pull_request'
+        needs:
+            - changes
+            - test-dotnet-unit
+            - test-dotnet-integration
+            - check-and-build-client
+            - test-client
+            - build-api-image
+            - build-client-image
+            - build-source-images
+            - build-docs-site
+        steps:
+            - name: Check that every job passed or was skipped
+              env:
+                  NEEDS: ${{ toJSON(needs) }}
+              run: |
+                  jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+                  jq -e 'all(.[]; .result == "success" or .result == "skipped")' <<< "$NEEDS" > /dev/null
 
     # Pushes and workflow_dispatch only, after every test job has passed, so an untested image is never
     # published. Skipped on pull requests, and a skipped job skips every job that needs it: `deploy`

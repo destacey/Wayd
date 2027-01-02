@@ -71,8 +71,12 @@ updates:
       groups:
           client-minor-patch:
               update-types: [minor, patch]
-              # Its update also needs src/services/api/ regenerated and committed.
-              exclude-patterns: [orval]
+              # orval: its update also needs src/services/api/ regenerated and committed.
+              # Tiptap: its updates change how the editor reads and writes Markdown, which would hold up the rest.
+              exclude-patterns: [orval, "@tiptap/*"]
+          client-tiptap-minor-patch:
+              update-types: [minor, patch]
+              patterns: ["@tiptap/*"]
           client-react-major:
               update-types: [major]
               patterns: [react, react-dom, "@types/react", "@types/react-dom"]
@@ -85,8 +89,17 @@ updates:
           client-vitest-major:
               update-types: [major]
               patterns: [vitest, "@vitest/*"]
+      # Security updates ignore these.
+      ignore:
+          # eslint-config-next accepts ESLint 10, but the import, jsx-a11y and react plugins it brings in stop at 9.
+          # Remove this when they accept 10. eslint.config.mjs will then need @eslint/eslintrc, which comes with
+          # ESLint 9 alone, in package.json or no longer imported.
+          - dependency-name: eslint
+            update-types: [version-update:semver-major]
+          # Follows the Node version the workflows and the Dockerfile use.
+          - dependency-name: "@types/node"
+            update-types: [version-update:semver-major]
 
-    # No pull request check builds the docs site: run `npm run build` in docs-site before merging.
     - package-ecosystem: npm
       directory: /docs-site
       schedule:
@@ -116,6 +129,10 @@ updates:
       groups:
           evals-minor-patch:
               update-types: [minor, patch]
+      ignore:
+          # Follows the Node version the workflows use.
+          - dependency-name: "@types/node"
+            update-types: [version-update:semver-major]
 
     # Pull requests never run the image push, the Deploy job or the docs site's deployment, so an update to an action
     # used only there is first exercised on main.

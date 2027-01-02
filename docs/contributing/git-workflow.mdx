@@ -137,7 +137,8 @@ before they merge:
 - **xunit.v3** — set `Microsoft.Testing.Extensions.HangDump` to the Microsoft.Testing.Platform version xunit
   depends on. Dependabot leaves that package alone.
 - **`docs-site`** — run `npm run build` there; no pull request check builds the site.
-- **Terraform providers** — review the provider's changelog; nothing plans the change before Deploy applies it.
+- **Terraform providers** — review the provider's changelog, and its upgrade guide for a major version. A pull
+  request check validates the configuration, but nothing plans the change before Deploy applies it.
 - **Node image** — change `node-version` in the workflows to match.
 
 The file also lists what Dependabot does not update. For some .NET packages it opens no security pull request

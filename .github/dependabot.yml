@@ -146,7 +146,7 @@ updates:
           - dependency-name: "dotnet/*"
             update-types: [version-update:semver-major]
 
-    # No pull request check plans these, and Deploy applies without showing a plan first.
+    # A pull request check validates these but plans nothing, and Deploy applies without showing a plan first.
     - package-ecosystem: terraform
       directory: /.iac/wayd
       schedule:

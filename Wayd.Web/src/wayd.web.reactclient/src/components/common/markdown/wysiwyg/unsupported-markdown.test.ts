@@ -6,7 +6,7 @@ describe('findUnsupportedMarkdown', () => {
     const markdown = [
       'Text with a note[^a] and &nbsp; here.',
       '',
-      '<!-- reviewer note -->',
+      '<!-- reviewer note --> Reviewed.',
       '',
       '<details><summary>More</summary>Hidden</details>',
       '',
@@ -46,6 +46,16 @@ describe('findUnsupportedMarkdown', () => {
     expect(found).toEqual([`HTML the editor does not support (${tag})`])
   })
 
+  it.each([
+    ['that starts a line with text after it', 'one\n<!-- c --> two'],
+    ['that starts a list item with text after it', '- <!-- c --> two'],
+    ['that is never closed', '<!-- c\n\ntwo'],
+    ['inside a block of HTML', '<p>one <!-- c --> two</p>'],
+  ])('reports a comment %s', (_, markdown) => {
+    // Arrange / Act / Assert
+    expect(findUnsupportedMarkdown(markdown)).toEqual(['HTML comments'])
+  })
+
   it('reports text after a stray backtick, which opens no code span', () => {
     // Arrange: one backtick, then a blank line, then HTML, then a real code span.
     const markdown =
@@ -83,6 +93,8 @@ describe('findUnsupportedMarkdown', () => {
     ],
     ['constructs inside double backticks', 'Write `` <kbd>`x` `` here'],
     ['constructs inside a fenced block', '```html\n<details>\n<!-- c -->\n```'],
+    ['a comment within a sentence', 'one <!-- c --> two'],
+    ['comments on their own lines', '<!-- a -->\n\none <!-- b --> two'],
     ['nothing', undefined],
   ])('finds nothing in %s', (_, markdown) => {
     // Arrange / Act / Assert

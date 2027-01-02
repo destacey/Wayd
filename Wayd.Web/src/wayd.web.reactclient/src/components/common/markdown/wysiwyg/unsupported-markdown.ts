@@ -51,6 +51,18 @@ const DROPPED_TAGS = (sanitizeSchema.tagNames ?? []).filter(
 const DROPPED_TAG = new RegExp(`<(${DROPPED_TAGS.join('|')})(?=[\\s/>])`, 'gi')
 
 /**
+ * The HTML comments the editor drops; it keeps any other as text and writes it back as a comment.
+ * Markdown reads a comment that starts a line as raw HTML along with the text after it, and Tiptap
+ * keeps only the text. The same goes for a comment inside a block of HTML, and for one that starts a
+ * line and is never closed, which hides the rest of the text.
+ */
+const DROPPED_COMMENTS = [
+  /^[ \t>*+\-\d.)]*(?:<!--(?:(?!-->)[\s\S])*-->[ \t]*)+(?!<!--)\S/m,
+  /^[ \t>*+\-\d.)]*<!--(?![\s\S]*?-->)/m,
+  /^[ \t>]*<(?:p|h[1-6]|ul|ol|li|blockquote|pre|table|thead|tbody|tr|th|td)\b(?:(?!\n[ \t]*\n)[\s\S])*?<!--/im,
+]
+
+/**
  * Markdown the renderer displays but the editor cannot keep, each with words a non-developer
  * recognises. A footnote counts only with its definition: without one, `[^1]` is literal text.
  */
@@ -62,7 +74,10 @@ const unsupportedConstructs: {
       /^ {0,3}\[\^[^\]\s]+\]:/m.test(prose) ? 'footnotes' : null,
   },
   {
-    find: (prose) => (prose.includes('<!--') ? 'HTML comments' : null),
+    find: (prose) =>
+      DROPPED_COMMENTS.some((dropped) => dropped.test(prose))
+        ? 'HTML comments'
+        : null,
   },
   {
     find: (prose) => {

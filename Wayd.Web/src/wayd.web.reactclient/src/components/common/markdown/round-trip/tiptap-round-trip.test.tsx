@@ -105,7 +105,7 @@ const casesAnEditLoses = new Set([
   'keyboard key',
   'details and summary',
   'aligned div',
-  'HTML comment',
+  'HTML comment before text on a line',
   'footnote',
   'raw image with a relative source',
 ])

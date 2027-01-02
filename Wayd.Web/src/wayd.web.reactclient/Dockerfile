@@ -7,7 +7,7 @@ FROM base AS deps
 WORKDIR /app
 
 # Install dependencies based on the preferred package manager
-COPY Wayd.Web/src/wayd.web.reactclient/package.json Wayd.Web/src/wayd.web.reactclient/package-lock.json* ./
+COPY Wayd.Web/src/wayd.web.reactclient/package.json Wayd.Web/src/wayd.web.reactclient/package-lock.json* Wayd.Web/src/wayd.web.reactclient/.npmrc ./
 RUN npm ci
 
 # Rebuild the source code only when needed

@@ -127,22 +127,41 @@ every commit on the branch follow the convention rather than relying on the pull
 ## Dependency updates
 
 Dependabot opens version updates weekly, as configured in `.github/dependabot.yml`: one pull request for an
-ecosystem's minor and patch updates, and separate ones for major versions. GitHub Actions updates all arrive
-together. Dependabot writes its own commit subjects, which may pass 72 characters. Some updates need work
-before they merge:
+ecosystem's minor and patch updates, and separate ones for major versions and for the packages its group
+excludes. GitHub Actions updates all arrive together. Dependabot writes its own commit subjects, which may pass
+72 characters. Some updates need work before they merge:
 
 - **Kiota** or **Orval** — regenerate the client it produces and commit it to the pull request's branch.
 - **EF Core** — set `Microsoft.Data.SqlClient.Extensions.Azure` to the `Microsoft.Data.SqlClient` version EF Core
   brings in. Dependabot leaves that package alone.
 - **xunit.v3** — set `Microsoft.Testing.Extensions.HangDump` to the Microsoft.Testing.Platform version xunit
   depends on. Dependabot leaves that package alone.
-- **`docs-site`** — run `npm run build` there; no pull request check builds the site.
 - **Terraform providers** — review the provider's changelog, and its upgrade guide for a major version. A pull
   request check validates the configuration, but nothing plans the change before Deploy applies it.
-- **Node image** — change `node-version` in the workflows to match.
+- **Node image** — change `node-version` in the workflows and the major version of `@types/node` in the client and
+  `evals` to match. Dependabot leaves that major alone.
+- **Tiptap** — has a pull request of its own, because an update can change the Markdown the editor writes. When a
+  round-trip test fails, decide whether the new output is acceptable before changing what the test expects.
+
+To hold a major version back, add it to `ignore` in `.github/dependabot.yml` with a comment saying what must
+change before the entry goes. ESLint is held at 9 this way. Use `update-types` rather than `versions`: for npm
+packages a security update then still arrives.
+
+The client's `.npmrc` sets `strict-peer-deps`, so `npm ci` fails when a package does not support the version of
+another that it needs. Hold the update back rather than working around the failure. An entry in `overrides` turns the
+check off for that package, so do not add one to get past it. Packages pinned to each other's exact version, such
+as Tiptap's, may need `npm install --force` to update the lock file together; that is fine when a plain `npm ci`
+then passes.
 
 The file also lists what Dependabot does not update. For some .NET packages it opens no security pull request
 either, so check the repository's Dependabot alerts.
+
+## Required check
+
+`ci-passed`, the last pull request job in `.github/workflows/docker.yml`, passes when every other pull request job in
+that workflow passed or was skipped. It is the check to require in the `main` ruleset. Add a new pull request job
+to its `needs`. The Terraform and skill evaluation workflows run only for their own paths, so it does not cover them:
+look at their results before merging.
 
 ## Workflow changes
 

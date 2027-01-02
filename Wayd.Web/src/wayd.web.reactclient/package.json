@@ -105,9 +105,6 @@
     "unist-util-visit": "^5.2.0"
   },
   "overrides": {
-    "react": "$react",
-    "@types/react": "$@types/react",
-    "@types/react-dom": "$@types/react-dom",
     "browserslist": "^4.29.0",
     "orval": {
       "js-yaml": "^4.3.3"

@@ -49,8 +49,9 @@ exactly, in the same order, or every shard fails.
 
 A pull request runs only the halves its changes can affect, decided by `.github/scripts/changed-areas.sh`: a
 change to the client alone skips the .NET jobs, and one to agent guidance, the docs site or other workflows
-skips both. Pushes to `main` and tags, and manual runs, always run everything. Any path the script does not list runs the .NET
-half, but a few files outside the .NET projects are read by .NET tests, such as
+skips both. A change to `docs/` or `docs-site/` also builds the docs site. Pushes to `main` and tags, and
+manual runs, always run both halves. Any path the script does not list runs the .NET half, but a few files
+outside the .NET projects are read by .NET tests, such as
 `docs/getting-started/mcp-server.mdx`, `evals/scenarios/` and the recipe schema under `docs-site/`. A new test
 that reads another such file must add it to the script, or a pull request changing only that file skips the
 test.

@@ -1,6 +1,7 @@
 'use client'
 
 import { FC } from 'react'
+import { useToday } from '@/src/hooks'
 import { CalendarDate, daysRemaining, percentageElapsed } from '@/src/utils'
 import { IterationState } from '../../types'
 import { MetricCard } from '.'
@@ -43,10 +44,12 @@ const DaysCountdownMetric: FC<DaysCountdownMetricProps> = ({
   labels = {},
   cardStyle,
 }) => {
+  const today = useToday()
+
   const metric = (() => {
     switch (state) {
       case IterationState.Future: {
-        const daysUntilStart = daysRemaining(startDate)
+        const daysUntilStart = daysRemaining(startDate, today)
         return {
           title: labels.future ?? 'Days Until Start',
           value: daysUntilStart,
@@ -54,8 +57,8 @@ const DaysCountdownMetric: FC<DaysCountdownMetricProps> = ({
         }
       }
       case IterationState.Active: {
-        const daysLeft = daysRemaining(endDate)
-        const percentage = percentageElapsed(startDate, endDate)
+        const daysLeft = daysRemaining(endDate, today)
+        const percentage = percentageElapsed(startDate, endDate, today)
         return {
           title: labels.active ?? 'Days Remaining',
           value: daysLeft,

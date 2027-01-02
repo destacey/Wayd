@@ -1,5 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { ProjectDetailsDto } from '@/src/services/api/wayd.schemas'
+import {
+  passMidnight,
+  startJustBeforeMidnight,
+} from '@/src/hooks/use-today-test-utils'
+import { asCalendarDate } from '@/src/utils/calendar-date'
 import ProjectDrawer from './project-drawer'
 
 vi.mock('next/link', () => {
@@ -123,6 +128,23 @@ describe('ProjectDrawer', () => {
     expect(screen.getByTestId('health-check-form')).toHaveTextContent(
       baseProject.id,
     )
+  })
+
+  it('shows the timeline once midnight passes on the start day', () => {
+    // Arrange
+    startJustBeforeMidnight(2026, 11, 11)
+    renderDrawer({
+      start: asCalendarDate('2026-11-11'),
+      end: asCalendarDate('2026-11-30'),
+    })
+    const before = screen.queryByText(/^Day /)
+
+    // Act
+    passMidnight()
+
+    // Assert
+    expect(before).toBeNull()
+    expect(screen.getByText(/^Day 2 of 20 /)).toBeInTheDocument()
   })
 
   it('withholds the health check button without leadership or the permission', () => {

@@ -10,6 +10,10 @@ import {
   StatusCategory,
   WorkItemListDto,
 } from '@/src/services/api/wayd.schemas'
+import {
+  passMidnight,
+  startJustBeforeMidnight,
+} from '@/src/hooks/use-today-test-utils'
 import { renderReportingWidget } from '../widget-display-test-utils'
 
 vi.mock('next/navigation', () => ({
@@ -390,5 +394,24 @@ describe('MyWorkItemsWidget', () => {
       // Assert
       expect(reportedState()).toBe('rows')
     })
+  })
+})
+
+describe('MyWorkItemsWidget past midnight', () => {
+  it('counts work done over the week ending on the new day', () => {
+    // Arrange
+    startJustBeforeMidnight(2026, 11, 11)
+    respond(loaded([]))
+    render(<MyWorkItemsWidget title="My work items" />)
+    const before = mockDoneCount.mock.calls.at(-1)![0]
+
+    // Act
+    passMidnight()
+
+    // Assert
+    expect(before).toBe(new Date(2026, 10, 5).toISOString())
+    expect(mockDoneCount).toHaveBeenLastCalledWith(
+      new Date(2026, 10, 6).toISOString(),
+    )
   })
 })

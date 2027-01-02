@@ -26,11 +26,12 @@ export interface CreateHealthCheckFormProps {
   onFormCancel: () => void
 }
 
+/** Each date is read when it is picked, so a tab left open past midnight counts from the right day. */
 const datePresets = [
-  { label: 'Tomorrow', value: dayjs().add(1, 'd').endOf('day') },
-  { label: '1 Week', value: dayjs().add(7, 'd').endOf('day') },
-  { label: '2 Weeks', value: dayjs().add(14, 'd').endOf('day') },
-  { label: '1 Month', value: dayjs().add(30, 'd').endOf('day') },
+  { label: 'Tomorrow', value: () => dayjs().add(1, 'd').endOf('day') },
+  { label: '1 Week', value: () => dayjs().add(7, 'd').endOf('day') },
+  { label: '2 Weeks', value: () => dayjs().add(14, 'd').endOf('day') },
+  { label: '1 Month', value: () => dayjs().add(30, 'd').endOf('day') },
 ]
 
 const CreateHealthCheckForm = ({

@@ -1,7 +1,7 @@
 'use client'
 
 import { useMessage } from '@/src/components/contexts/messaging'
-import { useModalForm } from '@/src/hooks'
+import { useModalForm, useToday } from '@/src/hooks'
 import {
   ChangeProductDependencyTermsRequest,
   DependencyStrength,
@@ -91,7 +91,7 @@ const ChangeProductDependencyTermsForm = ({
   // The current dependency ends the day before the change, so the change can fall no earlier than the day
   // after it started.
   const earliest = parseCalendarDate(dependency.startsOn).add(1, 'day')
-  const startedToday = earliest.isAfter(dayjs(), 'day')
+  const startedToday = earliest.isAfter(useToday(), 'day')
 
   // Filling in styles nobody had recorded changed nothing about the dependency, so the API records it in
   // place and keeps one period. A date would be meaningless, and the day-after rule does not apply.

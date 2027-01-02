@@ -12,6 +12,8 @@ import {
   InboxOutlined,
 } from '@ant-design/icons'
 import { WaydList } from '@/src/components/common'
+import { useToday } from '@/src/hooks'
+import { type CalendarDate, parseCalendarDate } from '@/src/utils/calendar-date'
 import { Empty, Flex, Tooltip, Typography, theme } from 'antd'
 import dayjs from 'dayjs'
 import Link from 'next/link'
@@ -43,9 +45,9 @@ const appearance = (alias: ProductStatusAlias) => {
  * A feed is read as "what just happened", so repeating today's date on every row is noise — but
  * dropping the day entirely makes yesterday look like this morning.
  */
-const when = (changedOn: string | Date): string => {
+const when = (changedOn: string | Date, todayDate: CalendarDate): string => {
   const at = dayjs(changedOn)
-  const today = dayjs()
+  const today = parseCalendarDate(todayDate)
 
   if (at.isSame(today, 'day')) return at.format('HH:mm')
   if (at.isSame(today.subtract(1, 'day'), 'day'))
@@ -61,8 +63,8 @@ const href = (event: RecentDeliveryEventDto): string =>
     : `/product-management/versions/${event.recordKey}`
 
 /** The line under the title: what happened, when, and whatever context that state needs. */
-const detail = (event: RecentDeliveryEventDto): string => {
-  const parts = [event.statusName, when(event.changedOn)]
+const detail = (event: RecentDeliveryEventDto, today: CalendarDate): string => {
+  const parts = [event.statusName, when(event.changedOn, today)]
 
   if (event.kind === DeliveryRecordKind.ReleasePackage) {
     parts.unshift(
@@ -95,6 +97,7 @@ export interface RecentDeliveryActivityProps {
  */
 const RecentDeliveryActivity = ({ events }: RecentDeliveryActivityProps) => {
   const { token } = theme.useToken()
+  const today = useToday()
 
   if (events.length === 0) {
     return (
@@ -143,7 +146,7 @@ const RecentDeliveryActivity = ({ events }: RecentDeliveryActivityProps) => {
                     type={tone === 'danger' ? 'danger' : 'secondary'}
                     style={{ fontSize: 12 }}
                   >
-                    {detail(event)}
+                    {detail(event, today)}
                   </Text>
                 </Tooltip>
               </Flex>

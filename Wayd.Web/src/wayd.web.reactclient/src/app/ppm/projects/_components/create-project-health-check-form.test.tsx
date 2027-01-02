@@ -1,4 +1,6 @@
-import { render } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { startClockAt } from '@/src/hooks/use-today-test-utils'
 import dayjs, { type Dayjs } from 'dayjs'
 import type { ApiResponseError } from '@/src/services/api-fetch'
 import type { UseModalFormOptions } from '@/src/hooks'
@@ -88,6 +90,25 @@ describe('CreateProjectHealthCheckForm', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     captured.options = undefined
+  })
+
+  it('counts a preset from the day it is picked, not the day the page loaded', async () => {
+    // Arrange
+    startClockAt(new Date(2026, 2, 10, 12))
+    render(
+      <CreateProjectHealthCheckForm
+        projectId="p-1"
+        onFormCreate={vi.fn()}
+        onFormCancel={vi.fn()}
+      />,
+    )
+
+    // Act
+    await userEvent.click(screen.getByLabelText('Expiration'))
+    await userEvent.click(await screen.findByText('Tomorrow'))
+
+    // Assert
+    expect(screen.getByLabelText('Expiration')).toHaveValue('2026-03-11 23:59')
   })
 
   it('creates the health check for the project', async () => {

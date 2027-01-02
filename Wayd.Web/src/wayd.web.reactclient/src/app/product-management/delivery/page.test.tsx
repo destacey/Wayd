@@ -1,6 +1,10 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { refused } from '@/src/services/api-response-error-test-utils'
+import {
+  passMidnight,
+  startJustBeforeMidnight,
+} from '@/src/hooks/use-today-test-utils'
 import DeliveryPage from './page'
 
 interface QueryState {
@@ -14,6 +18,7 @@ interface QueryState {
 
 let mockOverview: QueryState
 let mockRecent: QueryState
+const mockOverviewArgs = vi.fn()
 const refetchOverview = vi.fn()
 const refetchRecent = vi.fn()
 
@@ -28,12 +33,15 @@ vi.mock(
   import('@/src/store/features/product-management/delivery-overview-api'),
   async (importOriginal) => ({
     ...(await importOriginal()),
-    useGetDeliveryOverviewQuery: (() => ({
-      isLoading: false,
-      isFetching: false,
-      ...mockOverview,
-      refetch: refetchOverview,
-    })) as unknown as typeof import('@/src/store/features/product-management/delivery-overview-api').useGetDeliveryOverviewQuery,
+    useGetDeliveryOverviewQuery: ((args: unknown) => {
+      mockOverviewArgs(args)
+      return {
+        isLoading: false,
+        isFetching: false,
+        ...mockOverview,
+        refetch: refetchOverview,
+      }
+    }) as unknown as typeof import('@/src/store/features/product-management/delivery-overview-api').useGetDeliveryOverviewQuery,
     useGetRecentDeliveryEventsQuery: (() => ({
       isLoading: false,
       isFetching: false,
@@ -92,6 +100,23 @@ describe('DeliveryPage', () => {
     // Assert
     expect(screen.getByText('Overview tiles')).toBeInTheDocument()
     expect(screen.getByText('Recent feed')).toBeInTheDocument()
+  })
+
+  it('asks for the window ending on the new day once midnight passes', () => {
+    // Arrange
+    startJustBeforeMidnight(2026, 3, 10)
+    render(<DeliveryPage />)
+    const before = mockOverviewArgs.mock.calls.at(-1)![0]
+
+    // Act
+    passMidnight()
+
+    // Assert
+    expect(before).toMatchObject({ from: '2026-02-25', to: '2026-03-10' })
+    expect(mockOverviewArgs.mock.calls.at(-1)![0]).toMatchObject({
+      from: '2026-02-26',
+      to: '2026-03-11',
+    })
   })
 
   it.each([

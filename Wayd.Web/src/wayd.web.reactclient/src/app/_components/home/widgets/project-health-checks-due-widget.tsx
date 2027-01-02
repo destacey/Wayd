@@ -209,12 +209,13 @@ const ProjectHealthChecksDueWidget: FC<HomeWidgetProps> = ({
 /** Active projects the caller owns or manages with no current health check. */
 export const ProjectHealthChecksDueTile: FC<HomeTileProps> = ({ title }) => {
   const { data, isLoading, isError, leadsNone } = useLedProjects()
+  const now = useNow()
   // A failed refetch keeps the last good data; showing it would pass off an old count as current.
   const value = isError
     ? undefined
     : leadsNone
       ? 0
-      : data?.filter((p) => lacksCurrentHealthCheck(p, new Date())).length
+      : data?.filter((p) => lacksCurrentHealthCheck(p, now)).length
   return (
     <AttentionTile
       title={title}

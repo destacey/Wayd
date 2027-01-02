@@ -1,6 +1,11 @@
 import type { Mock } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
+import type { Dayjs } from 'dayjs'
+import {
+  passMidnight,
+  startJustBeforeMidnight,
+} from '@/src/hooks/use-today-test-utils'
 import ProjectsDashboardPage from './page'
 import {
   ProjectMemberRole,
@@ -52,6 +57,11 @@ vi.mock(import('@/src/hooks'), async () => {
   const { useState } = await vi.importActual<typeof import('react')>('react')
   return {
     useDocumentTitle: vi.fn(),
+    useToday: (
+      await vi.importActual<typeof import('@/src/hooks/use-today')>(
+        '@/src/hooks/use-today',
+      )
+    ).useToday,
     useDebounce: <T,>(value: T) => value,
     useRemainingHeight: () => [vi.fn(), 600],
     useLinkedEmployee: () => ({
@@ -128,13 +138,16 @@ vi.mock('./_components/breakdown-strip', () => {
 vi.mock('./_components/projects-dashboard-grid', () => {
   const MockGrid = ({
     employeeId,
+    today,
     onViewChange,
   }: {
     employeeId: string | null
+    today: Dayjs
     onViewChange: (view: string) => void
   }) => (
     <div data-testid="list">
       {employeeId ?? 'none'}
+      <span data-testid="today">{today.format('YYYY-MM-DD')}</span>
       <button type="button" onClick={() => onViewChange('Card')}>
         show cards
       </button>
@@ -232,6 +245,20 @@ describe('ProjectsDashboardPage', () => {
     expect(options.skip).toBe(false)
     expect(screen.getByTestId('list')).toHaveTextContent('me')
     expect(screen.queryByTestId('breakdowns')).not.toBeInTheDocument()
+  })
+
+  it('reads the projects against the new day once midnight passes', () => {
+    // Arrange
+    startJustBeforeMidnight(2026, 3, 10)
+    render(<ProjectsDashboardPage />)
+    const before = screen.getByTestId('today').textContent
+
+    // Act
+    passMidnight()
+
+    // Assert
+    expect(before).toBe('2026-03-10')
+    expect(screen.getByTestId('today')).toHaveTextContent('2026-03-11')
   })
 
   it('reads the person scope from the URL and passes that employee to the queries', () => {

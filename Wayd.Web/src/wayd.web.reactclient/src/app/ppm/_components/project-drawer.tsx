@@ -18,6 +18,7 @@ import StageTimeline from './stage-timeline'
 import { MarkdownRenderer } from '@/src/components/common/markdown'
 import useAuth from '@/src/components/contexts/auth'
 import { useMessage } from '@/src/components/contexts/messaging'
+import { useToday } from '@/src/hooks'
 import { useGetProjectQuery } from '@/src/store/features/ppm/projects-api'
 import {
   apiErrorMessage,
@@ -25,7 +26,6 @@ import {
   parseCalendarDate,
 } from '@/src/utils'
 import { Button, Divider, Drawer, Flex } from 'antd'
-import dayjs from 'dayjs'
 import { WaydTooltip } from '@/src/components/common'
 import { projectHelpText } from '../projects/_components/project-help-text'
 import CreateProjectHealthCheckForm from '../projects/_components/create-project-health-check-form'
@@ -89,9 +89,10 @@ const ProjectDrawer: FC<ProjectDrawerProps> = ({
     ...(projectData?.strategicInitiatives ?? []),
   ].sort((a, b) => caseInsensitiveCompare(a.name, b.name))
 
+  const today = useToday()
   const hasStarted =
     projectData?.start &&
-    parseCalendarDate(projectData.start).isBefore(dayjs(), 'day')
+    parseCalendarDate(projectData.start).isBefore(today, 'day')
 
   const hasNarrative = !!(
     projectData?.description ||
@@ -102,7 +103,7 @@ const ProjectDrawer: FC<ProjectDrawerProps> = ({
   const timelineFormat =
     projectData?.start &&
     projectData.end &&
-    parseCalendarDate(projectData.start).isSame(dayjs(), 'year')
+    parseCalendarDate(projectData.start).isSame(today, 'year')
       ? 'MMM D'
       : 'MMM D, YYYY'
 

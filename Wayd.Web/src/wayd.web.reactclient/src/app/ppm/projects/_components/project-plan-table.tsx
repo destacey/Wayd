@@ -1,7 +1,9 @@
 'use client'
 
 import { ProjectPlanNodeDto } from '@/src/services/api/wayd.schemas'
+import { useToday } from '@/src/hooks'
 import { useRef, useState } from 'react'
+import { scheduledOn } from './project-plan-schedule'
 import { Descriptions, Typography } from 'antd'
 import dayjs from 'dayjs'
 import { toCalendarDate } from '@/src/utils/calendar-date'
@@ -182,6 +184,7 @@ const ProjectPlanTable = ({
   const { data: taskTypeOptions = [] } = useGetTaskTypeOptionsQuery()
   const { data: employeeOptions = [] } = useGetEmployeeOptionsQuery(false)
   const { data: deliverables = [] } = useGetProjectDeliverablesQuery(projectId)
+  const today = useToday()
   const deliverableNames = new Map(deliverables.map((d) => [d.id, d.name]))
 
   const milestoneTypeId = taskTypeOptions.find(
@@ -505,7 +508,7 @@ const ProjectPlanTable = ({
     <>
       <WaydGrid<ProjectPlanNodeDto>
         ref={gridRef}
-        data={tasks}
+        data={scheduledOn(tasks, today)}
         getSubRows={(row) => row.children as ProjectPlanNodeDto[]}
         isLoading={isLoading}
         columns={columns}

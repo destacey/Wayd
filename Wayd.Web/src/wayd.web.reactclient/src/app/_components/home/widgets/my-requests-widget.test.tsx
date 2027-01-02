@@ -14,6 +14,10 @@ import {
   ProjectDeliverableStatusAlias,
   StatusCategory,
 } from '@/src/services/api/wayd.schemas'
+import {
+  passMidnight,
+  startJustBeforeMidnight,
+} from '@/src/hooks/use-today-test-utils'
 import { renderReportingWidget } from '../widget-display-test-utils'
 
 vi.mock('@/src/store/features/demand-management/demand-management-api', () => ({
@@ -478,5 +482,28 @@ describe('MyRequestsWidget', () => {
 
     // Assert
     expect(reportedState()).toBe('empty')
+  })
+})
+
+describe('MyRequestsWidget past midnight', () => {
+  it('moves the window for closed requests to the new day', () => {
+    // Arrange
+    startJustBeforeMidnight(2026, 11, 11)
+    mockRequests.mockReturnValue(loaded([]))
+    mockOutcomes.mockReturnValue(loaded([]))
+    render(<MyRequestsWidget title="My requests" />)
+    const before = mockRequests.mock.calls.at(-1)![0]
+
+    // Act
+    passMidnight()
+
+    // Assert
+    const args = {
+      mine: true,
+      closedSince: new Date(2026, 9, 13).toISOString(),
+    }
+    expect(before.closedSince).toBe(new Date(2026, 9, 12).toISOString())
+    expect(mockRequests).toHaveBeenLastCalledWith(args)
+    expect(mockOutcomes).toHaveBeenLastCalledWith(args)
   })
 })

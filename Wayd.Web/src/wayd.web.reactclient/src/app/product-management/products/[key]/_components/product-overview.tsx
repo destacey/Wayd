@@ -6,6 +6,7 @@ import {
   ProductDto,
   VersionDto,
 } from '@/src/services/api/wayd.schemas'
+import { useToday } from '@/src/hooks'
 import { Col, Row } from 'antd'
 import ProductDependencyMapCard from './product-dependency-map-card'
 import { countReleasedWithin } from './version-cadence'
@@ -64,7 +65,11 @@ const ProductOverview = ({
 }: ProductOverviewProps) => {
   const releasableChildren = childProducts.filter((c) => c.isReleasable).length
 
-  const releasedInWindow = countReleasedWithin(versions, RELEASE_WINDOW_DAYS)
+  const releasedInWindow = countReleasedWithin(
+    versions,
+    RELEASE_WINDOW_DAYS,
+    useToday(),
+  )
 
   return (
     <Row gutter={[16, 16]}>

@@ -12,8 +12,8 @@ import TimelineProgress from '@/src/components/common/planning/timeline-progress
 import { RecordFactsGroup } from '@/src/components/common/record'
 import { StrategicInitiativeDetailsDto } from '@/src/services/api/wayd.schemas'
 import { Divider, Flex } from 'antd'
-import dayjs from 'dayjs'
 import Link from 'next/link'
+import { useToday } from '@/src/hooks'
 import { parseCalendarDate } from '@/src/utils'
 import RecordRoleList from '../../../_components/record-role-list'
 
@@ -31,14 +31,15 @@ export interface StrategicInitiativeFactsProps {
 const StrategicInitiativeFacts = ({
   strategicInitiative,
 }: StrategicInitiativeFactsProps) => {
+  const today = useToday()
   const hasStarted =
     strategicInitiative.start &&
-    parseCalendarDate(strategicInitiative.start).isBefore(dayjs(), 'day')
+    parseCalendarDate(strategicInitiative.start).isBefore(today, 'day')
 
   const timelineFormat =
     strategicInitiative.start &&
     strategicInitiative.end &&
-    parseCalendarDate(strategicInitiative.start).isSame(dayjs(), 'year')
+    parseCalendarDate(strategicInitiative.start).isSame(today, 'year')
       ? 'MMM D'
       : 'MMM D, YYYY'
 

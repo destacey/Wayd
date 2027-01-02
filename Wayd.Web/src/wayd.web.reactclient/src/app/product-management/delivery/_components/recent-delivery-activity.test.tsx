@@ -5,8 +5,12 @@ import {
 } from '@/src/services/api/wayd.schemas'
 import { render, screen } from '@testing-library/react'
 import dayjs from 'dayjs'
+import {
+  passMidnight,
+  startJustBeforeMidnight,
+} from '@/src/hooks/use-today-test-utils'
 import RecentDeliveryActivity from './recent-delivery-activity'
-import { asInstant } from '@/src/utils/instant'
+import { asInstant, toInstant } from '@/src/utils/instant'
 
 const event = (
   overrides: Partial<RecentDeliveryEventDto> = {},
@@ -31,6 +35,24 @@ describe('RecentDeliveryActivity', () => {
     // Assert
     expect(screen.getByText('checkout-api')).toBeInTheDocument()
     expect(screen.getByText('4.8.2')).toBeInTheDocument()
+  })
+
+  it("marks today's event as yesterday's once midnight passes", () => {
+    // Arrange
+    startJustBeforeMidnight(2026, 4, 20)
+    render(
+      <RecentDeliveryActivity
+        events={[event({ changedOn: toInstant(new Date(2026, 3, 20, 9, 42)) })]}
+      />,
+    )
+    const before = screen.queryByText('Released · 09:42')
+
+    // Act
+    passMidnight()
+
+    // Assert
+    expect(before).not.toBeNull()
+    expect(screen.getByText('Released · Yest. 09:42')).toBeInTheDocument()
   })
 
   it('links a version to its record and a package to its own', () => {

@@ -21,6 +21,7 @@ import {
 import { Flex, Tag, Typography } from 'antd'
 import Link from 'next/link'
 import { FC } from 'react'
+import { useNow } from '@/src/hooks'
 import WidgetCard, { WidgetEmpty, WidgetError } from '../widget-card'
 import {
   daysOf,
@@ -184,9 +185,10 @@ const MyRequestsWidget: FC<HomeWidgetProps> = ({ title, settings }) => {
     CLOSED_WINDOW_SETTING,
     RECENTLY_CLOSED_DAYS,
   )
+  const now = useNow()
   const args = openOnly
     ? { mine: true, openOnly: true }
-    : { mine: true, closedSince: recentlyClosedSince(closedDays) }
+    : { mine: true, closedSince: recentlyClosedSince(closedDays, now) }
   const requests = useGetIntakeRequestsQuery(args)
   // Outcomes are extra: without them the requests still show their status.
   const { data: outcomes } = useGetIntakeRequestOutcomesQuery(args)

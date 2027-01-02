@@ -1,4 +1,5 @@
-import { asInstant } from '@/src/utils/instant'
+import { asCalendarDate } from '@/src/utils/calendar-date'
+import { toInstant } from '@/src/utils/instant'
 import { VersionDto } from '@/src/services/api/wayd.schemas'
 import dayjs from 'dayjs'
 import { countReleasedWithin } from './version-cadence'
@@ -12,8 +13,10 @@ const version = (overrides: Partial<VersionDto> = {}): VersionDto =>
     ...overrides,
   }) as VersionDto
 
+const TODAY = asCalendarDate('2026-07-01')
+
 const daysAgo = (days: number) =>
-  asInstant(dayjs().subtract(days, 'day').toISOString())
+  toInstant(dayjs('2026-07-01T12:00:00').subtract(days, 'day'))
 
 describe('countReleasedWithin', () => {
   it('counts a version shipped inside the window', () => {
@@ -21,6 +24,7 @@ describe('countReleasedWithin', () => {
     const count = countReleasedWithin(
       [version({ releasedAt: daysAgo(10) })],
       90,
+      TODAY,
     )
 
     // Assert
@@ -32,6 +36,7 @@ describe('countReleasedWithin', () => {
     const count = countReleasedWithin(
       [version({ releasedAt: daysAgo(120) })],
       90,
+      TODAY,
     )
 
     // Assert
@@ -43,6 +48,7 @@ describe('countReleasedWithin', () => {
     const count = countReleasedWithin(
       [version({ releasedAt: daysAgo(90) })],
       90,
+      TODAY,
     )
 
     // Assert
@@ -59,7 +65,7 @@ describe('countReleasedWithin', () => {
     ]
 
     // Act
-    const count = countReleasedWithin(versions, 90)
+    const count = countReleasedWithin(versions, 90, TODAY)
 
     // Assert
     expect(count).toBe(1)
@@ -67,7 +73,7 @@ describe('countReleasedWithin', () => {
 
   it('returns zero when there are no versions at all', () => {
     // Arrange / Act
-    expect(countReleasedWithin(undefined, 90)).toBe(0)
-    expect(countReleasedWithin([], 90)).toBe(0)
+    expect(countReleasedWithin(undefined, 90, TODAY)).toBe(0)
+    expect(countReleasedWithin([], 90, TODAY)).toBe(0)
   })
 })

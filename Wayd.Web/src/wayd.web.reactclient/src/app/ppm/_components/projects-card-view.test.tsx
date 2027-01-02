@@ -1,9 +1,15 @@
 import { render, screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
+import {
+  passMidnight,
+  startJustBeforeMidnight,
+} from '@/src/hooks/use-today-test-utils'
+import { asCalendarDate } from '@/src/utils/calendar-date'
 import ProjectsCardView from './projects-card-view'
 import { ProjectListDto } from '@/src/services/api/wayd.schemas'
 
-vi.mock('antd', () => ({
+vi.mock('antd', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('antd')>()),
   Card: ({ children, onClick }: any) => <div onClick={onClick}>{children}</div>,
   Flex: ({ children }: any) => <div>{children}</div>,
   Segmented: ({ value, onChange, options }: any) => (
@@ -31,7 +37,9 @@ vi.mock('@/src/components/common', () => ({
 }))
 
 vi.mock('@/src/components/common/planning/timeline-progress', () => {
-  const MockTimelineProgress = () => <div data-testid="timeline-progress" />
+  const MockTimelineProgress = ({ dateFormat }: { dateFormat: string }) => (
+    <div data-testid="timeline-progress">{dateFormat}</div>
+  )
   MockTimelineProgress.displayName = 'MockTimelineProgress'
   return { default: MockTimelineProgress }
 })
@@ -94,6 +102,35 @@ describe('ProjectsCardView', () => {
       'Beta Project',
       'Gamma Project',
     ])
+  })
+
+  it('adds the year to the dates once midnight passes into the next one', () => {
+    // Arrange
+    startJustBeforeMidnight(2026, 12, 31)
+    render(
+      <ProjectsCardView
+        projects={[
+          createProject({
+            key: 'ALPHA',
+            name: 'Alpha Project',
+            start: asCalendarDate('2026-01-05'),
+            end: asCalendarDate('2027-03-31'),
+          }),
+        ]}
+        isLoading={false}
+        onCardClick={vi.fn()}
+      />,
+    )
+    const before = screen.getByTestId('timeline-progress').textContent
+
+    // Act
+    passMidnight()
+
+    // Assert
+    expect(before).toBe('MMM D')
+    expect(screen.getByTestId('timeline-progress')).toHaveTextContent(
+      'MMM D, YYYY',
+    )
   })
 
   it('sorts projects by rank when selected', async () => {

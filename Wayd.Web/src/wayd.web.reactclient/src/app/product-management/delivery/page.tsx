@@ -7,7 +7,7 @@ import {
   ViewAllLink,
 } from '@/src/components/common'
 import { authorizePage, requireFeatureFlag } from '@/src/components/hoc'
-import { useDocumentTitle } from '@/src/hooks'
+import { useDocumentTitle, useToday } from '@/src/hooks'
 import {
   useGetDeliveryOverviewQuery,
   useGetRecentDeliveryEventsQuery,
@@ -23,8 +23,8 @@ import {
   Skeleton,
   Space,
 } from 'antd'
-import dayjs from 'dayjs'
 import { FC, useState } from 'react'
+import { addCalendarDays } from '@/src/utils/calendar-date'
 import { ProductTreeSelect } from '../_components'
 import {
   DeliveryOverviewTiles,
@@ -45,10 +45,8 @@ const DeliveryPage: FC = () => {
   const [windowDays, setWindowDays] = useState<number>(14)
   const [productId, setProductId] = useState<string | undefined>()
 
-  const to = dayjs().format('YYYY-MM-DD')
-  const from = dayjs()
-    .subtract(windowDays - 1, 'day')
-    .format('YYYY-MM-DD')
+  const to = useToday()
+  const from = addCalendarDays(to, 1 - windowDays)
 
   const {
     data: overview,

@@ -15,6 +15,7 @@ import {
 } from '@/src/store/features/user-management/me-api'
 import { Typography } from 'antd'
 import { FC } from 'react'
+import { useNow } from '@/src/hooks'
 import WidgetCard, { WidgetEmpty, WidgetError } from '../widget-card'
 import {
   daysOf,
@@ -138,7 +139,7 @@ const MyWorkItemsWidget: FC<HomeWidgetProps> = ({ title, settings }) => {
   // The done count is extra: without it the open work still shows. Like the
   // other widgets' counts, it shows only above zero.
   const { data: doneCount = 0 } = useGetMyDoneWorkItemCountQuery(
-    recentlyDoneSince(doneDays),
+    recentlyDoneSince(doneDays, useNow()),
   )
   const openWording = includeProposed
     ? 'in progress or proposed'

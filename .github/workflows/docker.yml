@@ -230,7 +230,7 @@ jobs:
     # The client runs as parallel jobs: this one for the static checks and the production build, and
     # test-client for the Vitest suite in shards. Neither waits for the other; both gate the image build.
     #
-    # The ESLint and Next.js caches are saved only by main-branch pushes, under a key that ends in the commit,
+    # The Next.js cache is saved only by main-branch pushes, under a key that ends in the commit,
     # and every run restores the newest one by prefix: a cache key is never overwritten, so a fixed key would
     # freeze on its first entry. PRs restore main's entries but save none: a PR's entry is visible only to its
     # own branch, and the build cache runs to hundreds of MB, so per-push PR entries would fill the
@@ -269,27 +269,8 @@ jobs:
                       exit 1
                   fi
 
-            # A lint result depends on the plugins and the config as well as the file, so both are in the
-            # key; a change to either starts a cold cache rather than reusing results it would contradict.
-            - name: Restore ESLint cache
-              uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-              with:
-                  path: ${{ runner.temp }}/eslintcache
-                  key: eslint-${{ hashFiles('Wayd.Web/src/wayd.web.reactclient/package-lock.json', 'Wayd.Web/src/wayd.web.reactclient/eslint.config.mjs') }}-${{ github.sha }}
-                  restore-keys: eslint-${{ hashFiles('Wayd.Web/src/wayd.web.reactclient/package-lock.json', 'Wayd.Web/src/wayd.web.reactclient/eslint.config.mjs') }}-
-
-            # --cache-strategy content: checkout stamps every file with the current time, so ESLint's default
-            # (modification time) would see every file as changed. The config has no type-aware rules, so a
-            # file's result depends on that file alone and a cached result cannot go stale through an import.
             - name: npm run lint
-              run: npm run lint -- --cache --cache-strategy content --cache-location "$RUNNER_TEMP/eslintcache"
-
-            - name: Save ESLint cache
-              if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-              uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-              with:
-                  path: ${{ runner.temp }}/eslintcache
-                  key: eslint-${{ hashFiles('Wayd.Web/src/wayd.web.reactclient/package-lock.json', 'Wayd.Web/src/wayd.web.reactclient/eslint.config.mjs') }}-${{ github.sha }}
+              run: npm run lint
 
             # Holds Turbopack's persistent build cache, which Next 16 writes on every `next build` and keeps
             # when it cleans .next. Next validates each entry itself, so an older one costs a cold build at worst.

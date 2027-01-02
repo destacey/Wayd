@@ -17,6 +17,7 @@ export {
   startOfCalendarDate,
   toCalendarDate,
   todayCalendarDate,
+  todayInZone,
 } from './calendar-date'
 export { getSortedNames, getSortedNameList } from './get-sorted-names'
 export {

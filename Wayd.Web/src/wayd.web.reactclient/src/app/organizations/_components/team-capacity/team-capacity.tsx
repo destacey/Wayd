@@ -21,8 +21,7 @@ import {
   formErrorFeedback,
   parseCalendarDate,
   toCalendarDate,
-  calendarDateInZone,
-  todayCalendarDate,
+  todayInZone,
 } from '@/src/utils'
 import {
   CapacityTeamType,
@@ -90,9 +89,7 @@ type OpenForm =
  * read-only, and its totals include them.
  */
 const TeamCapacity = ({ team, teamType, cadence, timeZone }: Props) => {
-  const today = timeZone
-    ? calendarDateInZone(new Date(), timeZone)
-    : todayCalendarDate()
+  const today = todayInZone(timeZone)
   const currentMonth = monthOf(today)
   const currentPeriod = cadence ? cadencePeriodOf(today, cadence) : undefined
   const [range, setRange] = useState<CapacityRange>(

@@ -20,7 +20,7 @@ The root [AGENTS.md](../../../AGENTS.md) covers the client's conventions (API ca
 ### Components
 
 - **`Wayd*` marks a house component**, whether it wraps a library or is fully custom (`WaydDateRange` wraps nothing). Reach for one before the library it wraps, and keep the prefix when a component stops wrapping anything.
-- **Lint rejects antd `Table` and `List`.** Use `WaydGrid` (`variant="simple"` outside list pages) and `WaydList`. `legacyAntdTableFiles` in `eslint.config.mjs` only shrinks — never add a file to it.
+- **Lint rejects antd `Table` and `List`.** Use `WaydGrid` (`variant="simple"` outside list pages) and `WaydList`. `legacyAntdTableFiles` in `oxlint.config.mts` only shrinks — never add a file to it.
 - **Lint rejects a component imported from `antd/es/*` or `antd/lib/*`.** Import it from `antd` (`const { TextArea } = Input`): a deep path can load a second copy of antd's contexts, so the component ignores `<Form disabled>`, `size` and `ConfigProvider` — always under Vitest, and possibly in the Next.js bundle for an `antd/lib` path. `import type` from a deep path is allowed; prefer `antd` where it exports the type.
 - **WaydGrid must be a block-level child.** As a flex item of a container with no defined height (`<Flex vertical>` inside a card body), it collapses to its toolbar: the virtualizer sees a 0px viewport and renders no rows while the toolbar still counts them. An explicit `height` does not help. Mirror `src/app/account/profile/claims-grid.tsx`.
 - **A controlled `Popover`/`Dropdown` flickers when its trigger DOM node is replaced** between renders — rc-trigger reads the remount as a click outside, whatever `open` says. Keep one stable trigger element and swap only its children; it shows up only when a state boundary is crossed.

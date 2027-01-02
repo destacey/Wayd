@@ -428,7 +428,7 @@ const ConsentPage = () => {
     <main className={styles.page}>
       <Card className={styles.card}>
         <div className={styles.brand}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {/* oxlint-disable-next-line nextjs/no-img-element */}
           <img src="/wayd-icon.png" alt="" className={styles.brandIcon} />
           <Text type="secondary">Wayd</Text>
         </div>

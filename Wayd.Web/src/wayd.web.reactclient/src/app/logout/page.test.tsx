@@ -7,7 +7,7 @@ vi.mock('./page', () => {
     default: function LogoutPage() {
       return (
         <div>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {/* oxlint-disable-next-line nextjs/no-img-element */}
           <img src="/wayd-icon.png" alt="Wayd" />
           <span>wayd</span>
           <h1>Signing out...</h1>

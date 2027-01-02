@@ -29,6 +29,7 @@ import {
   UserAccountActionForm,
   useUserAccountActions,
 } from './_components'
+import { isLockedOut } from './_components/is-locked-out'
 import type { ItemType } from 'antd/es/menu/interface'
 
 const UsersListPage = () => {
@@ -75,8 +76,7 @@ const UsersListPage = () => {
                 firstName: user.firstName!,
                 lastName: user.lastName!,
                 isActive: user.isActive,
-                isLockedOut:
-                  !!user.lockoutEnd && new Date(user.lockoutEnd) > new Date(),
+                isLockedOut: isLockedOut(user),
               }),
             )
           }

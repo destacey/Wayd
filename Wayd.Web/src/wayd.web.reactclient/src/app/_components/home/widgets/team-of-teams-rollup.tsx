@@ -8,6 +8,7 @@ import {
 } from '@/src/services/api/wayd.schemas'
 import useAuth from '@/src/components/contexts/auth'
 import WaydTooltip from '@/src/components/common/wayd-tooltip'
+import { useNow } from '@/src/hooks'
 import { teamUrl } from '@/src/utils'
 import { Badge, Button, Flex, Tag, Typography } from 'antd'
 import Link from 'next/link'
@@ -184,8 +185,10 @@ export interface TeamOfTeamsRollupProps {
  */
 const TeamOfTeamsRollup: FC<TeamOfTeamsRollupProps> = ({
   rollup,
-  now = new Date(),
+  now: pinnedNow,
 }) => {
+  const currentTime = useNow()
+  const now = pinnedNow ?? currentTime
   const [showOnTrack, setShowOnTrack] = useState(false)
   const { hasPermissionClaim } = useAuth()
   const canViewSprints = hasPermissionClaim('Permissions.Iterations.View')

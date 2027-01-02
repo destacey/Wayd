@@ -1,6 +1,6 @@
 'use client'
 'use no memo'
-/* eslint-disable react-hooks/exhaustive-deps, react-hooks/refs */
+/* oxlint-disable react/refs */
 
 import { useEffect, useRef, useState } from 'react'
 import styles from './diagnostic-canvas.module.css'

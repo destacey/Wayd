@@ -35,7 +35,7 @@ import {
   TEAM_PREDICTABILITY,
   TEAM_SAY_DO,
 } from '@/src/components/common/work/team-metric-window.start'
-import { calendarDateInZone, todayCalendarDate } from '@/src/utils'
+import { todayInZone } from '@/src/utils'
 import { Card, Col, Flex, Row, Skeleton, Typography } from 'antd'
 import { useMemo } from 'react'
 
@@ -111,9 +111,7 @@ const TeamOverview = ({
   // Today in the team's own time zone, as the Capacity tab reads it, so the
   // tile and the tab agree on which allocations are current.
   const timeZone = team.operatingModel?.timeZone
-  const today = timeZone
-    ? calendarDateInZone(new Date(), timeZone)
-    : todayCalendarDate()
+  const today = todayInZone(timeZone)
 
   // `isFetching` rather than `isLoading`, which is true only on the first
   // load: when the date rolls over, `currentData` empties while the new day

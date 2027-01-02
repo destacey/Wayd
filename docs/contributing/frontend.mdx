@@ -40,8 +40,8 @@ wayd.web.reactclient/
 | `npm run dev` | Deletes `.next`, rebuilds the docs search index, then runs `next dev --turbopack` |
 | `npm run build` | Rebuilds the search index and runs `typecheck` before `next build` (`output: 'standalone'`) |
 | `npm run typecheck` | `tsc --noEmit` |
-| `npm run lint` | `eslint .` — the whole client, even when given paths |
-| `npm run lint:deprecations` | Uses of `@deprecated` APIs (type-aware, slower) |
+| `npm run lint` | Oxlint (`oxlint.config.mts`) over the whole client, or the paths given after `--` |
+| `npm run lint:deprecations` | Uses of `@deprecated` APIs (type-aware, slower; `oxlint.deprecations.config.mts`) |
 | `npm test` | Vitest, run once; `npm run test:watch` reruns on change, `npm run test:docs` runs the docs suite on its own config |
 | `npm run generate:api` | Regenerates the API client in `src/services/api/` from the API spec |
 | `npm run generate:import-templates` | Regenerates the CSV import templates from the API spec |

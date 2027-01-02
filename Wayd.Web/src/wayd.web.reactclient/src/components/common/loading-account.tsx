@@ -39,7 +39,7 @@ const LoadingAccount: FC<LoadingAccountProps> = (props) => {
       <div className={styles.card}>
         <div className={styles.content}>
           <div className={styles.logo}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {/* oxlint-disable-next-line nextjs/no-img-element */}
             <img src="/wayd-icon.png" alt="Wayd" className={styles.logoIcon} />
             <div className={styles.logoDivider} />
             <span className={styles.logoText}>wayd</span>

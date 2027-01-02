@@ -582,7 +582,7 @@ function GridBody<T extends RowData>({
   // expand/collapse flows through naturally as a count change. Offsets render
   // as spacer rows (real <tr>s) so the body stays a genuine table — colgroup
   // column alignment with the header table is untouched.
-  // eslint-disable-next-line react-hooks/incompatible-library -- the rule flags TanStack Virtual as compiler-incompatible; the virtualizer is read through its own hook each render, so there is no cached instance to go stale
+  // oxlint-disable-next-line react/incompatible-library -- the rule flags TanStack Virtual as compiler-incompatible; the virtualizer is read through its own hook each render, so there is no cached instance to go stale
   const rowVirtualizer = useVirtualizer({
     count: rows.length,
     // The focused row stays rendered while scrolled away, so it keeps DOM

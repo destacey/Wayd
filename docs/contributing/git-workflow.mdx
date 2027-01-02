@@ -144,7 +144,7 @@ excludes. GitHub Actions updates all arrive together. Dependabot writes its own 
   round-trip test fails, decide whether the new output is acceptable before changing what the test expects.
 
 To hold a major version back, add it to `ignore` in `.github/dependabot.yml` with a comment saying what must
-change before the entry goes. ESLint is held at 9 this way. Use `update-types` rather than `versions`: for npm
+change before the entry goes. `@types/node` is held this way. Use `update-types` rather than `versions`: for npm
 packages a security update then still arrives.
 
 The client's `.npmrc` sets `strict-peer-deps`, so `npm ci` fails when a package does not support the version of

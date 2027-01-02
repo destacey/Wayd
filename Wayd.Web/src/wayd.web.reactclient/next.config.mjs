@@ -38,15 +38,6 @@ const nextConfig = {
     // header instead; the meta tag is the full page load.
     clientTraceMetadata: ['traceparent', 'tracestate'],
     optimizePackageImports: ['antd', '@ant-design/icons', '@ant-design/charts'],
-    // typescript-eslint has no TS 7 support yet (typescript-eslint#10940), so
-    // `typescript` is aliased to @typescript/typescript6 and the real TS 7
-    // compiler is installed as @typescript/native (see package.json).
-    //
-    // Next's default CLI type-check shells out to `bin.tsc` of whatever the
-    // `typescript` package resolves to, and the alias publishes `bin.tsc6`
-    // instead — so that lookup fails. Using the JS compiler API keeps Next's
-    // build-time type checking enabled, since the alias does provide it.
-    useTypeScriptCli: false,
   },
   poweredByHeader: false,
   // Every response, assets included. HSTS is added only for a production build.

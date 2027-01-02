@@ -12,6 +12,7 @@ import {
   useGetUserQuery,
   useLazyGetUserActivitiesQuery,
 } from '@/src/store/features/user-management/users-api'
+import { isLockedOut } from '../_components/is-locked-out'
 import { isOwnAccount } from '../_components/is-own-account'
 import {
   ACTIVITY_LOG_PAGE_SIZE,
@@ -135,8 +136,7 @@ const UserDetailsPage = (props: { params: Promise<{ id: string }> }) => {
           firstName: user.firstName!,
           lastName: user.lastName!,
           isActive: user.isActive,
-          isLockedOut:
-            !!user.lockoutEnd && new Date(user.lockoutEnd) > new Date(),
+          isLockedOut: isLockedOut(user),
         }),
       )
     }

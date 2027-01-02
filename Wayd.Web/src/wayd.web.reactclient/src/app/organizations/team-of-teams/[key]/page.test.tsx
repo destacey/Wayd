@@ -4,11 +4,12 @@ import { Suspense } from 'react'
 import type { RecordSection } from '@/src/components/common/record'
 import TeamOfTeamsDetailsPage from './page'
 
+let mockSection = 'ownership'
 vi.mock('next/navigation', () => ({
   notFound: vi.fn(),
   usePathname: () => '/organizations/team-of-teams/14',
   useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
-  useSearchParams: () => new URLSearchParams('section=ownership'),
+  useSearchParams: () => new URLSearchParams({ section: mockSection }),
 }))
 
 vi.mock('@/src/components/contexts/auth', () => ({
@@ -19,7 +20,9 @@ let mockFlagOn = true
 vi.mock(import('@/src/hooks'), async (importOriginal) => ({
   ...(await importOriginal()),
   useFeatureFlag: (name: string) => ({
-    isEnabled: name === 'business-organizations' && mockFlagOn,
+    isEnabled:
+      name === 'team-capacity-management' ||
+      (name === 'business-organizations' && mockFlagOn),
     isLoading: false,
   }),
 }))
@@ -42,7 +45,7 @@ vi.mock('@/src/components/common/record', () => ({
         ))}
       </ul>
       <header>{sectionActions}</header>
-      {children('ownership')}
+      {children(mockSection)}
     </>
   ),
 }))
@@ -63,7 +66,21 @@ vi.mock(
   () => ({ default: () => false }),
 )
 
+const { Zone } = vi.hoisted(() => ({
+  Zone: ({ timeZone }: { timeZone?: string }) => (
+    <div>{`Capacity in ${timeZone ?? "the viewer's zone"}`}</div>
+  ),
+}))
+vi.mock(
+  '@/src/app/organizations/_components/team-capacity/team-capacity',
+  () => ({ default: Zone }),
+)
+vi.mock('@/src/app/organizations/_components/capacity-report', () => ({
+  default: Zone,
+}))
+
 const mockTeam = vi.hoisted(() => vi.fn())
+const mockOperatingModels = vi.hoisted(() => vi.fn())
 vi.mock(
   import('@/src/store/features/organizations/team-api'),
   async (importOriginal) =>
@@ -72,7 +89,7 @@ vi.mock(
       useGetTeamOfTeamsDetailsQuery: mockTeam,
       useGetTeamOfTeamsMembershipsQuery: () => ({}),
       useGetTeamOfTeamsRisksQuery: () => ({}),
-      useGetTeamOfTeamsOperatingModelsQuery: () => ({}),
+      useGetTeamOfTeamsOperatingModelsQuery: mockOperatingModels,
       useGetTeamOfTeamsActivitiesQuery: () => ({}),
       useLazyGetTeamOfTeamsActivitiesQuery: () => [vi.fn()],
     }) as unknown as typeof import('@/src/store/features/organizations/team-api'),
@@ -102,6 +119,11 @@ const renderPage = async (owner: unknown) => {
     )
   })
 }
+
+beforeEach(() => {
+  mockSection = 'ownership'
+  mockOperatingModels.mockReturnValue({})
+})
 
 describe('TeamOfTeamsDetailsPage ownership', () => {
   beforeEach(() => {
@@ -151,3 +173,64 @@ describe('TeamOfTeamsDetailsPage ownership', () => {
     expect(screen.queryByRole('button', { name: /Change Owner/ })).toBeNull()
   })
 })
+
+describe.each(['capacity', 'capacity-report'])(
+  'TeamOfTeamsDetailsPage %s',
+  (section) => {
+    beforeEach(() => {
+      mockSection = section
+    })
+
+    it("counts days in the current operating model's time zone", async () => {
+      // Arrange
+      mockOperatingModels.mockReturnValue({
+        data: [
+          { isCurrent: false, timeZone: 'America/Chicago' },
+          { isCurrent: true, timeZone: 'Pacific/Auckland' },
+        ],
+        isLoading: false,
+      })
+
+      // Act
+      await renderPage(null)
+
+      // Assert
+      expect(
+        await screen.findByText('Capacity in Pacific/Auckland'),
+      ).toBeInTheDocument()
+      expect(mockOperatingModels).toHaveBeenLastCalledWith('team-1', {
+        skip: false,
+      })
+    })
+
+    it('waits for the time zone, which decides the range it opens on', async () => {
+      // Arrange
+      mockOperatingModels.mockReturnValue({ data: undefined, isLoading: true })
+
+      // Act
+      await renderPage(null)
+
+      // Assert
+      expect(screen.queryByText(/^Capacity in/)).toBeNull()
+    })
+
+    it.each([
+      ['there are no operating models', { data: [], isLoading: false }],
+      [
+        'the operating models fail to load',
+        { data: undefined, isLoading: false, isError: true },
+      ],
+    ])("falls back to the viewer's zone when %s", async (_, result) => {
+      // Arrange
+      mockOperatingModels.mockReturnValue(result)
+
+      // Act
+      await renderPage(null)
+
+      // Assert
+      expect(
+        await screen.findByText("Capacity in the viewer's zone"),
+      ).toBeInTheDocument()
+    })
+  },
+)

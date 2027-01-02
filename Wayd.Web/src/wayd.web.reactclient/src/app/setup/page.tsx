@@ -231,7 +231,7 @@ export default function SetupPage() {
         <div style={styles.rightPanel}>
           <div style={styles.rightPanelContent}>
             <div style={styles.logo}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {/* oxlint-disable-next-line nextjs/no-img-element */}
               <img src="/wayd-icon.png" alt="wayd" style={styles.logoIcon} />
               <div style={styles.logoDivider} />
               <span style={styles.logoText}>wayd</span>

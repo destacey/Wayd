@@ -46,7 +46,6 @@ This file captures compact repo-specific lessons that future coding agents shoul
 - Optional/heavy reports and grids are commonly loaded with `next/dynamic` and `ssr: false`.
 - Detail pages use `RecordLayout`: sections in a rail, with reports as rail entries in a **Reports** group, never appended tabs; `PageActions` holds the record-level actions. See `docs/contributing/record-pages.mdx`.
 - Ant Design theme tokens and CSS variables are preferred. Do not hardcode visual colors.
-- The frontend lint script runs `eslint .` even when file paths are passed, so unrelated warnings may appear.
 
 ## Testing Notes
 

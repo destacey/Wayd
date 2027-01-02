@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { Tooltip } from '@antv/component'
-// eslint-disable-next-line no-restricted-imports -- the check plots runs on config functions, imported to run it
+// oxlint-disable-next-line no-restricted-imports -- the check plots runs on config functions, imported to run it
 import { isValidElement } from '@ant-design/plots/lib/util/is-valid-element'
 import { renderChartTooltip, withTextTooltip } from './chart-tooltip'
 

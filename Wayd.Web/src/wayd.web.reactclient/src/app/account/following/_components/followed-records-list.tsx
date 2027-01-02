@@ -122,7 +122,7 @@ const FollowedRecordsList = ({
     }
   }, [hasRecords])
 
-  // eslint-disable-next-line react-hooks/incompatible-library -- the rule flags TanStack Virtual as compiler-incompatible; this component opts out of the compiler with 'use no memo', so there is no cached instance to go stale
+  // oxlint-disable-next-line react/incompatible-library -- the rule flags TanStack Virtual as compiler-incompatible; this component opts out of the compiler with 'use no memo', so there is no cached instance to go stale
   const virtualizer = useVirtualizer({
     count: records.length,
     getScrollElement: () => scrollElement,

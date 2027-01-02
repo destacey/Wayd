@@ -172,6 +172,7 @@ const GlobalSearchModal: FC<GlobalSearchModalProps> = memo(
         // A keyboard shortcut may ask for a scope; otherwise the last one used stays.
         const requested = consumeRequestedScope?.()
         if (requested) {
+          // oxlint-disable-next-line react/set-state-in-effect -- opening the modal starts a new search
           setScope(requested)
         }
         setSearchTerm('')
@@ -182,6 +183,7 @@ const GlobalSearchModal: FC<GlobalSearchModalProps> = memo(
     }, [open, consumeRequestedScope])
 
     useEffect(() => {
+      // oxlint-disable-next-line react/set-state-in-effect -- a new scope has its own categories and results
       setActiveTab('all')
       setActiveIndex(-1)
       if (searchTerm.length >= 2) {
@@ -194,7 +196,7 @@ const GlobalSearchModal: FC<GlobalSearchModalProps> = memo(
           setDocsData(searchDocsLocally(docsIndex, searchTerm, maxResults))
         }
       }
-    }, [scope]) // eslint-disable-line react-hooks/exhaustive-deps
+    }, [scope]) // oxlint-disable-line react/exhaustive-deps
 
     const visibleItems = (() => {
       if (!data?.categories) return []
@@ -215,6 +217,7 @@ const GlobalSearchModal: FC<GlobalSearchModalProps> = memo(
     })()
 
     useEffect(() => {
+      // oxlint-disable-next-line react/set-state-in-effect -- the highlighted result belongs to the previous list
       setActiveIndex(-1)
     }, [searchTerm, activeTab])
 

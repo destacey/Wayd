@@ -697,7 +697,7 @@ export default function LoginPage() {
           <div className={styles.rightPanelContent}>
             {/* Logo */}
             <div className={styles.logo}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {/* oxlint-disable-next-line nextjs/no-img-element */}
               <img
                 src="/wayd-icon.png"
                 alt="wayd"

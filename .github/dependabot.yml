@@ -6,7 +6,6 @@
 # Not covered here, so updated by hand:
 #   - the `#:package` lines in .github/scripts/ensure-api-database-user.cs
 #   - pins in Directory.Packages.props that no project references, such as YamlDotNet
-#   - the client's `npm:` aliases, typescript and @typescript/native
 #   - the SDK in global.json, and the SQL Server image the integration tests run
 #   - the MCP servers pinned in .mcp.json and .vscode/mcp.json
 #   - tool versions named in workflow steps, such as terraform_version
@@ -80,9 +79,6 @@ updates:
           client-react-major:
               update-types: [major]
               patterns: [react, react-dom, "@types/react", "@types/react-dom"]
-          client-next-major:
-              update-types: [major]
-              patterns: [next, eslint-config-next]
           client-tiptap-major:
               update-types: [major]
               patterns: ["@tiptap/*"]
@@ -91,11 +87,6 @@ updates:
               patterns: [vitest, "@vitest/*"]
       # Security updates ignore these because they use `update-types`; an entry with `versions` blocks those too.
       ignore:
-          # eslint-config-next accepts ESLint 10, but the import, jsx-a11y and react plugins it brings in stop at 9.
-          # Remove this when they accept 10. eslint.config.mjs will then need @eslint/eslintrc, which comes with
-          # ESLint 9 alone, in package.json or no longer imported.
-          - dependency-name: eslint
-            update-types: [version-update:semver-major]
           # Follows the Node version the workflows and the Dockerfile use.
           - dependency-name: "@types/node"
             update-types: [version-update:semver-major]

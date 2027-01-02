@@ -60,6 +60,6 @@ public sealed record DependencyDto : IMapFrom<WorkItemDependency>
             .Map(dest => dest.LinkType, src => SimpleNavigationDto.FromEnum(src.LinkType))
             .Map(dest => dest.State, src => SimpleNavigationDto.FromEnum(src.State))
             .Map(dest => dest.Health, src => SimpleNavigationDto.FromEnum(src.Health))
-            .Map(dest => dest.CreatedBy, src => src.CreatedBy == null ? null : EmployeeNavigationDto.From(src.CreatedBy));
+            .Map(dest => dest.CreatedBy, src => src.CreatedBy);
     }
 }

@@ -1,6 +1,5 @@
 ﻿using Wayd.Common.Application.Dtos;
 using Wayd.Common.Application.Employees.Dtos;
-using Wayd.Common.Domain.Enums.Planning;
 using Wayd.Work.Application.Iterations.Dtos;
 using Wayd.Work.Application.WorkProjects.Dtos;
 using Wayd.Work.Application.Workspaces.Dtos;
@@ -89,14 +88,10 @@ public sealed record WorkItemBacklogItemDto : IMapFrom<WorkItem>
             .Map(dest => dest.Type, src => src.Type.Name)
             .Map(dest => dest.Status, src => src.StatusName)
             .Map(dest => dest.StatusCategory, src => SimpleNavigationDto.FromEnum(src.StatusCategory))
-            .Map(dest => dest.Sprint, src => src.Iteration != null && src.Iteration.Type == IterationType.Sprint ? src.Iteration : null)
-            .Map(dest => dest.AssignedTo, src => src.AssignedTo == null ? null : EmployeeNavigationDto.From(src.AssignedTo))
-            .Map(dest => dest.Project, src => src.Project != null
-                ? src.Project
-                : src.ParentProject != null
-                    ? src.ParentProject
-                    : null)
+            .Map(dest => dest.Sprint, WorkItemProjections.Sprint)
+            .Map(dest => dest.AssignedTo, src => src.AssignedTo)
+            .Map(dest => dest.Project, WorkItemProjections.Project)
             .Map(dest => dest.SourceLink, src => src.Workspace.SourceSystem == null ? null : SourceLinkDto.Create(src.Workspace.SourceSystem.WorkItemUrlTemplate, src.Workspace.SourceSystem.SystemName, src.ExternalId))
-            .Map(dest => dest.Tags, src => src.Tags.Select(t => t.Value).ToList());
+            .Map(dest => dest.Tags, WorkItemProjections.Tags);
     }
 }

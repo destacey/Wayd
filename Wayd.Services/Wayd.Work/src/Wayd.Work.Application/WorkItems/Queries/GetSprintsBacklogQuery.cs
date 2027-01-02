@@ -30,7 +30,7 @@ public sealed class GetSprintsBacklogQueryHandler(
         // Get all work items for the sprints in a single query
         var workItems = await _workDbContext.WorkItems
             .Where(w => w.IterationId.HasValue && sprintIds.Contains(w.IterationId.Value))
-            .ProjectToType<SprintBacklogItemDto>()
+            .ProjectWorkItemsTo<SprintBacklogItemDto>()
             .ToListAsync(cancellationToken);
 
         if (workItems.Count == 0)

@@ -61,7 +61,7 @@ public sealed class GetChildWorkItemsQueryHandler(IWorkDbContext workDbContext, 
             .Where(w => w.ParentId == workItemId)
             .OrderBy(w => w.StackRank)
             .ThenBy(w => w.Id)
-            .ProjectToType<WorkItemListDto>()
+            .ProjectWorkItemsTo<WorkItemListDto>()
             .ToListAsync(cancellationToken);
     }
 }

@@ -19,7 +19,7 @@ public sealed record WorkItemLinkDto : IMapFrom<WorkItemLink>
     {
         config.NewConfig<WorkItemLink, WorkItemLinkDto>()
             .Map(dest => dest.LinkType, src => SimpleNavigationDto.FromEnum(src.LinkType))
-            .Map(dest => dest.CreatedBy, src => src.CreatedBy == null ? null : EmployeeNavigationDto.From(src.CreatedBy))
-            .Map(dest => dest.RemovedBy, src => src.RemovedBy == null ? null : EmployeeNavigationDto.From(src.RemovedBy));
+            .Map(dest => dest.CreatedBy, src => src.CreatedBy)
+            .Map(dest => dest.RemovedBy, src => src.RemovedBy);
     }
 }

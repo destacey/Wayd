@@ -15,7 +15,9 @@ public sealed class GetExternalObjectWorkItemsQueryHandler(IWorkDbContext workDb
             .Where(e => e.ReferenceLinks.Any(sl => sl.ObjectId == request.ObjectId));
 
         var workItems = await query
-            .ProjectToType<WorkItemListDto>()
+            // Stable, so callers that sort by a value several items share still return one order.
+            .OrderBy(w => w.Id)
+            .ProjectWorkItemsTo<WorkItemListDto>()
             .ToListAsync(cancellationToken);
 
         if (workItems.Count == 0)

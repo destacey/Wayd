@@ -76,9 +76,21 @@ public sealed class GetWorkTypeLevelQueryHandler(IWorkDbContext workDbContext)
 }
 ```
 
-A query that projects to DTOs, scalars or anonymous types holding no entity instance (`Select`,
-`ProjectToType`) takes no `AsNoTracking()`: there is nothing to track. A query that returns entities it only
-reads still takes `AsNoTracking()`.
+A projection (`Select`, `ProjectToType`) that reads only columns takes no `AsNoTracking()`: there is nothing to
+track. A query that returns entities it only reads still takes `AsNoTracking()`.
+
+Passing an entity to a C# method in a projection makes EF Core build the entity and track it, even when the result
+holds only DTOs. For an owned entity read without its owner, EF Core throws instead, and only against a real
+provider. `WorkItemProjections.Tags` passes one on purpose, to read the JSON column once, so project work items to a
+DTO with tags through `ProjectWorkItemsTo<TDto>()`, which adds `AsNoTracking()`.
+
+Map a reference to another record with `.Map(dest => dest.AssignedTo, src => src.AssignedTo)`: Mapster applies the
+reference DTO's own configuration, so the query reads only the columns it names. These read more than they return:
+
+- Passing the entity to a method, as in `EmployeeNavigationDto.From(src.AssignedTo)`, reads every column it has.
+- A conditional entity, `condition ? src.Iteration : null` or a condition passed to `Map`, does too. Name the
+  columns in an expression instead, as `WorkItemProjections.Sprint` does.
+- A `Select` over a JSON-mapped collection repeats the row for each element.
 
 ### What a save commits
 

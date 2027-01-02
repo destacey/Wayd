@@ -4,7 +4,8 @@
 // Creates the API's managed identity as db_owner, if it is not one already. Run by the deploy job
 // after `azure/login`, from outside the repository so Directory.Packages.props does not apply.
 // A SQL login cannot create an Entra user: the signed-in principal must be in the SQL server's
-// Entra admin group. Entra can take a moment to show a new identity, so login is retried.
+// Entra admin group. Entra can take a moment to show a new identity, and a paused serverless database to resume
+// (40613), so login is retried.
 
 using System.Text.RegularExpressions;
 using Azure.Core;
@@ -47,17 +48,18 @@ for (var attempt = 1; attempt <= 6; attempt++)
         Console.WriteLine($"Database user [{identity}] is db_owner on {database}.");
         return;
     }
-    catch (SqlException exception) when (attempt < 6 && exception.Number is 18456 or 40615 or 33130 or 33134)
+    catch (SqlException exception) when (exception.Number is 18456 or 40613 or 40615 or 33130 or 33134)
     {
         last = exception;
-        Console.WriteLine($"Attempt {attempt} could not connect ({exception.Number}). Waiting for Entra.");
-        await Task.Delay(TimeSpan.FromSeconds(10));
+        Console.WriteLine($"Attempt {attempt} could not connect ({exception.Number}).");
+        if (attempt < 6)
+            await Task.Delay(TimeSpan.FromSeconds(10));
     }
 }
 
 throw new InvalidOperationException(
     "Could not create the API's database user. The deploy service principal must be a member of the SQL " +
-    "server's Entra admin group, and the identity must exist. See .iac/wayd/README.md.",
+    "server's Entra admin group, the identity must exist, and the database must be online. See .iac/wayd/README.md.",
     last);
 
 static string Require(string name) =>

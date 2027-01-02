@@ -36,7 +36,7 @@
     "babel-plugin-react-compiler": "^1.0.0",
     "baseline-browser-mapping": "^2.11.42",
     "esbuild": "^0.28.1",
-    "eslint": "9.39.5",
+    "eslint": "10.17.0",
     "eslint-config-next": "16.5.1",
     "eslint-config-prettier": "10.1.9",
     "eslint-plugin-unused-imports": "^4.4.1",

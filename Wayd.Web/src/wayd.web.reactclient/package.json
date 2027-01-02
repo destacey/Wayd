@@ -106,8 +106,8 @@
   },
   "overrides": {
     "react": "$react",
-    "@types/react": "19.3.3",
-    "@types/react-dom": "19.3.0",
+    "@types/react": "$@types/react",
+    "@types/react-dom": "$@types/react-dom",
     "browserslist": "^4.29.0",
     "orval": {
       "js-yaml": "^4.3.3"

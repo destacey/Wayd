@@ -1,11 +1,15 @@
 # Weekly version updates. Minor and patch updates to one ecosystem arrive as one pull request; a major version gets its
-# own, except for packages that only work at matching versions. `cooldown` leaves a new release a week to be found
-# broken or compromised. Security updates ignore the schedule, the groups and the cooldown.
+# own, except for packages that only work at matching versions and for actions, which all arrive together. `cooldown`
+# leaves a new release a week to be found broken or compromised. Security updates ignore the schedule, the groups and
+# the cooldown.
 #
-# Each `ignore` below lists update-types because a bare dependency name would also stop security updates.
-#
-# Not covered here, so updated by hand: the `#:package` lines in .github/scripts/ensure-api-database-user.cs, the MCP
-# servers pinned in .mcp.json and .vscode/mcp.json, and tool versions named inside workflow `run:` steps.
+# Not covered here, so updated by hand:
+#   - the `#:package` lines in .github/scripts/ensure-api-database-user.cs
+#   - pins in Directory.Packages.props that no project references, such as YamlDotNet
+#   - the client's `npm:` aliases, typescript and @typescript/native
+#   - the SDK in global.json, and the SQL Server image the integration tests run
+#   - the MCP servers pinned in .mcp.json and .vscode/mcp.json
+#   - tool versions named in workflow steps, such as terraform_version
 version: 2
 updates:
     # Directory.Packages.props and .config/dotnet-tools.json.
@@ -28,6 +32,8 @@ updates:
           wolverine-major:
               update-types: [major]
               patterns: ["WolverineFx*"]
+      # Dependabot's NuGet updater applies these to security updates too, unlike its other updaters: an alert whose fix
+      # is ignored here gets no pull request and is fixed by hand.
       ignore:
           # Each follows the version another package brings in; Directory.Packages.props says which.
           - dependency-name: Microsoft.Data.SqlClient.Extensions.Azure
@@ -111,8 +117,8 @@ updates:
           evals-minor-patch:
               update-types: [minor, patch]
 
-    # Pull requests never run the image push or the Deploy job, so an update to an action used only there is first
-    # exercised on main.
+    # Pull requests never run the image push, the Deploy job or the docs site's deployment, so an update to an action
+    # used only there is first exercised on main.
     - package-ecosystem: github-actions
       directory: /
       schedule:
@@ -122,11 +128,8 @@ updates:
       commit-message:
           prefix: ci
       groups:
-          actions-minor-patch:
-              update-types: [minor, patch]
-          artifact-actions-major:
-              update-types: [major]
-              patterns: [actions/upload-artifact, actions/download-artifact]
+          actions:
+              patterns: ["*"]
 
     - package-ecosystem: docker
       directories:

@@ -236,6 +236,58 @@ describe('TeamOverview', () => {
     })
   })
 
+  it("offers a retry when the new day's capacity fails to load", async () => {
+    // Arrange
+    // 10:59:30 UTC is half a minute before midnight in Auckland (UTC+13).
+    vi.useFakeTimers({
+      now: new Date('2026-03-10T10:59:30Z'),
+      toFake: ['Date', 'setInterval', 'clearInterval'],
+    })
+    const refetch = vi.fn()
+    mockCapacity.mockImplementation(({ from }: { from: string }) =>
+      from === '2026-03-10'
+        ? { currentData: { people: [person(100)] }, isFetching: false }
+        : {
+            currentData: undefined,
+            isFetching: false,
+            error: { kind: 'network', message: 'Failed to fetch' },
+            refetch,
+          },
+    )
+    renderOverview(true, {
+      ...team,
+      operatingModel: { timeZone: 'Pacific/Auckland' },
+    } as TeamDetailsDto)
+    const before = screen.queryByRole('button', { name: 'Capacity' })
+
+    // Act
+    act(() => vi.advanceTimersByTime(60_000))
+    await userEvent.click(screen.getByRole('button', { name: /Retry/ }))
+
+    // Assert
+    expect(before).not.toBeNull()
+    expect(screen.getByText('Failed to load the capacity.')).toBeInTheDocument()
+    expect(screen.queryByText('Capacity')).toBeNull()
+    expect(refetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the capacity error up, without a loading tile, while a retry runs', () => {
+    // Arrange
+    mockCapacity.mockReturnValue({
+      currentData: undefined,
+      isFetching: true,
+      error: { kind: 'network', message: 'Failed to fetch' },
+      refetch: vi.fn(),
+    })
+
+    // Act
+    renderOverview()
+
+    // Assert
+    expect(screen.getByText('Failed to load the capacity.')).toBeInTheDocument()
+    expect(screen.queryByText('Capacity')).toBeNull()
+  })
+
   it('shows a skeleton while the capacity loads', () => {
     // Arrange
     mockCapacity.mockReturnValue({ currentData: undefined, isFetching: true })

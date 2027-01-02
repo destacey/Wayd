@@ -116,12 +116,15 @@ const TeamOverview = ({
   // `isFetching` rather than `isLoading`, which is true only on the first
   // load: when the date rolls over, `currentData` empties while the new day
   // loads, and the tile would vanish instead of showing its skeleton.
-  const { currentData: capacity, isFetching: capacityFetching } =
-    useGetTeamCapacityQuery(
-      { teamId: team.id, teamType: 'Team', from: today, to: today },
-      { skip: !capacityEnabled || !team.id },
-    )
-  const capacityLoading = capacityFetching && !capacity
+  const capacityQuery = useGetTeamCapacityQuery(
+    { teamId: team.id, teamType: 'Team', from: today, to: today },
+    { skip: !capacityEnabled || !team.id },
+  )
+  const capacity = capacityQuery.currentData
+  const capacityFailed =
+    capacityEnabled && !capacity && loadFailed(capacityQuery)
+  const capacityLoading =
+    capacityQuery.isFetching && !capacity && !capacityFailed
 
   const sortedMembers = useMemo(
     () =>
@@ -184,6 +187,12 @@ const TeamOverview = ({
         <LoadFailedAlert
           query={backlogQuery}
           title="Failed to load the backlog count."
+        />
+      )}
+      {capacityFailed && (
+        <LoadFailedAlert
+          query={capacityQuery}
+          title="Failed to load the capacity."
         />
       )}
       {/* Tiles that would only ever read zero are omitted — an overview should

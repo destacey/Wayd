@@ -352,6 +352,7 @@ export const CycleTimeReport: FC<CycleTimeReportProps> = ({
   // If it fails to load, the report opens without it.
   if (isLoading) return <Skeleton active />
 
+  // Not `useToday`: this only sets the range the report opens at, which midnight must not move.
   const today = timeZone ? todayInZone(timeZone) : undefined
 
   return (

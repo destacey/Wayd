@@ -540,9 +540,23 @@ export const roundTripCases: RoundTripCase[] = [
   {
     name: 'HTML comment',
     markdown: 'Visible <!-- hidden --> text',
-    expected: 'normalized',
+    expected: 'exact',
+    handling: 'configure',
+    note: 'Tiptap writes `&lt;!--`, which would show it to readers; `installMinimalMarkdownEscaping` keeps the comment.',
+  },
+  {
+    name: 'HTML comment on its own line',
+    markdown: 'before\n\n<!-- a *hidden* R&D note\nin [two] lines -->\n\nafter',
+    expected: 'exact',
+    handling: 'configure',
+    note: 'Kept whole, with nothing inside it escaped.',
+  },
+  {
+    name: 'HTML comment before text on a line',
+    markdown: '<!-- hidden --> text',
+    expected: 'formatting-lost',
     handling: 'preserve',
-    note: 'Comment deleted. Never displayed, but an author may rely on it.',
+    note: 'Comment deleted, and the text after it becomes a paragraph.',
   },
   {
     name: 'script tag',

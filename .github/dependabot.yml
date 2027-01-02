@@ -1,7 +1,7 @@
-# Weekly version updates. Minor and patch updates to one ecosystem arrive as one pull request; a major version gets its
-# own, except for packages that only work at matching versions and for actions, which all arrive together. `cooldown`
-# leaves a new release a week to be found broken or compromised. Security updates ignore the schedule, the groups and
-# the cooldown.
+# Weekly version updates. Minor and patch updates to one ecosystem arrive as one pull request, except those its group
+# excludes; a major version gets its own, except for packages that only work at matching versions and for actions,
+# which all arrive together. `cooldown` leaves a new release a week to be found broken or compromised. Security updates
+# ignore the schedule, the groups and the cooldown.
 #
 # Not covered here, so updated by hand:
 #   - the `#:package` lines in .github/scripts/ensure-api-database-user.cs
@@ -89,7 +89,7 @@ updates:
           client-vitest-major:
               update-types: [major]
               patterns: [vitest, "@vitest/*"]
-      # Security updates ignore these.
+      # Security updates ignore these because they use `update-types`; an entry with `versions` blocks those too.
       ignore:
           # eslint-config-next accepts ESLint 10, but the import, jsx-a11y and react plugins it brings in stop at 9.
           # Remove this when they accept 10. eslint.config.mjs will then need @eslint/eslintrc, which comes with

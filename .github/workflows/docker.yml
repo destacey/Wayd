@@ -23,7 +23,7 @@ concurrency:
 
 jobs:
     # Decides which parts of the pipeline a pull request runs, from the files it changes (changed-areas.sh owns the
-    # rules). Every other event runs both: a push to main or a tag ships what it builds, and workflow_dispatch has
+    # rules). Every other event runs both halves: a push to main or a tag ships what it builds, and workflow_dispatch has
     # no diff to read. A skipped job counts as passed in ci-passed.
     changes:
         runs-on: ubuntu-latest
@@ -41,7 +41,7 @@ jobs:
                   fetch-depth: 2
 
             # The checkout is the PR's merge commit, so its diff against its first parent is the PR's change.
-            - name: Decide which halves to run
+            - name: Decide which parts to run
               id: areas
               shell: bash
               run: |
@@ -708,13 +708,14 @@ jobs:
                   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
               run: npm run build
 
-    # Pull requests only: the one check to require in the `main` ruleset. The jobs above cannot be required
-    # themselves: a skipped matrix job reports under a different name, so its check would never arrive. Add every
-    # new job that runs on pull requests to `needs`, or its failure blocks nothing. always() makes it run, and
-    # fail, when a job it needs did not pass; without it the job would be skipped, which GitHub counts as a pass.
+    # The one check to require in the `main` ruleset. The jobs above cannot be required themselves: a skipped
+    # matrix job reports under a different name, so its check would never arrive. Add every new job that runs on
+    # pull requests to `needs`, or its failure blocks nothing. always() makes it run, and fail, when a job it needs
+    # did not pass; without it the job would be skipped, which GitHub counts as a pass. It runs on every event for
+    # the same reason: a tag pushed to a pull request's commit would otherwise report it there as skipped.
     ci-passed:
         runs-on: ubuntu-latest
-        if: always() && github.event_name == 'pull_request'
+        if: always()
         needs:
             - changes
             - test-dotnet-unit

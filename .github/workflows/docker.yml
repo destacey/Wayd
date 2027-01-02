@@ -507,7 +507,7 @@ jobs:
                   done
 
             - name: Install ReportGenerator
-              run: dotnet tool install --global dotnet-reportgenerator-globaltool
+              run: dotnet tool install --global dotnet-reportgenerator-globaltool --version 5.6.5
 
             # Split into two invocations deliberately. The markdown summary + merged Cobertura take ~3s; the
             # per-class HTML takes minutes on a codebase this size (a page per class, thousands of them). Doing
@@ -717,7 +717,7 @@ jobs:
                   IMAGE_NAME: ${{ matrix.name }}
               run: mkdir "$RUNNER_TEMP/$IMAGE_NAME-image" && tar -xf "$RUNNER_TEMP/$IMAGE_NAME-image.tar" -C "$RUNNER_TEMP/$IMAGE_NAME-image"
 
-            # Every run that reaches `deploy` must push: the apply passes -var="docker_tag=sha-${{ github.sha }}",
+            # Every run that reaches `deploy` must push: the apply sets docker_tag to sha-${{ github.sha }},
             # so a suppressed push would point the container app at a tag that was never published.
             - name: Log in to the GitHub Container Registry
               uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
@@ -816,7 +816,13 @@ jobs:
               working-directory: .iac/wayd
               env:
                   TF_TOKEN_app_terraform_io: ${{ secrets.TF_API_TOKEN }}
-              run: terraform apply -auto-approve -var="docker_tag=sha-${{ github.sha }}" -var="sql_admin_pass=${{ secrets.SQL_ADMIN_PASSWORD }}" -var="local_jwt_secret=${{ secrets.LOCAL_JWT_SECRET }}" -var="dataprotection_master_key=${{ secrets.DATAPROTECTION_MASTER_KEY }}" -var="deploy_service_principal_client_id=${{ secrets.AZURE_CLIENT_ID }}"
+                  # Terraform reads TF_VAR_<name> as the variable <name> and sends it with the Terraform Cloud run.
+                  TF_VAR_docker_tag: sha-${{ github.sha }}
+                  TF_VAR_sql_admin_pass: ${{ secrets.SQL_ADMIN_PASSWORD }}
+                  TF_VAR_local_jwt_secret: ${{ secrets.LOCAL_JWT_SECRET }}
+                  TF_VAR_dataprotection_master_key: ${{ secrets.DATAPROTECTION_MASTER_KEY }}
+                  TF_VAR_deploy_service_principal_client_id: ${{ secrets.AZURE_CLIENT_ID }}
+              run: terraform apply -auto-approve
 
             - name: Terraform Output
               id: tfoutputs
@@ -889,8 +895,10 @@ jobs:
                   dotnet run ./ensure-api-database-user.cs
 
             - name: Run migrations
+              env:
+                  SQL_CONNECTION_STRING: ${{ steps.tfoutputs.outputs.sql_server_connection_string }}
               run: |
-                  dotnet ef database update --no-build --configuration Release --connection "${{ steps.tfoutputs.outputs.sql_server_connection_string }}" --startup-project Wayd.Web/src/Wayd.Web.Api/Wayd.Web.Api.csproj --project Wayd.Infrastructure/src/Wayd.Infrastructure.Migrators.MSSQL/Wayd.Infrastructure.Migrators.MSSQL.csproj
+                  dotnet ef database update --no-build --configuration Release --connection "$SQL_CONNECTION_STRING" --startup-project Wayd.Web/src/Wayd.Web.Api/Wayd.Web.Api.csproj --project Wayd.Infrastructure/src/Wayd.Infrastructure.Migrators.MSSQL/Wayd.Infrastructure.Migrators.MSSQL.csproj
 
             - name: Close SQL firewall
               # always(): a failed or cancelled run must not leave the database open to its runner's IP.

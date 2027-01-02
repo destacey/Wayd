@@ -1,5 +1,5 @@
 #:package Azure.Identity@1.21.0
-#:package Microsoft.Data.SqlClient@6.1.3
+#:package Microsoft.Data.SqlClient@7.1.2
 
 // Creates the API's managed identity as db_owner, if it is not one already. Run by the deploy job
 // after `azure/login`, from outside the repository so Directory.Packages.props does not apply.
